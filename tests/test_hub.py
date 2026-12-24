@@ -125,6 +125,22 @@ def test_keys_do_not_follow_a_redirect():
     assert seen == ["/a"]
 
 
+def test_a_header_cannot_bring_another_one():
+    from homehub.server import Handler
+
+    class Fake(Handler):
+        def __init__(self):
+            self.request_version, self._headers_buffer = "HTTP/1.1", []
+    fake = Fake()
+    fake.send_header("Content-Type", "text/plain\r\nSet-Cookie: a=b")
+    assert b"".join(fake._headers_buffer).count(b"\r\n") == 1
+
+
+def test_icons(web):
+    r = web("GET", "/web/icon-180.png")
+    assert r.status == 200 and r.getheader("Content-Type") == "image/png"
+
+
 def test_address_for_other_devices(web):
     assert web("GET", "/api/settings", None, {"Host": "192.168.1.7:8090"}).data["address"] == "http://192.168.1.7:8090"
     assert web("GET", "/api/settings", None, {"Host": "hub.local"}).data["address"] == "http://hub.local"

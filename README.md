@@ -46,6 +46,8 @@ docker compose up -d
 3. **Photo frame:** open that address on the spare screen, go to Photo frame and tap it for full screen. Set the screen of the device to stay on.
 4. **Music:** open the address on your own phone, search or paste a link, and choose which screen plays.
 
+**On an iPhone or iPad**, open Photo frame or the home page in Safari and choose Share, then Add to Home Screen: it opens full screen, like an app. On Android, use Add to Home screen in the browser menu.
+
 **Another device cannot open it?** Both must be on the same Wi-Fi, not the guest network. On Windows, allow Home Hub (Python) through the firewall for private networks.
 
 **Update:** get the new version and put your old `data` folder next to it. With git, run `git pull`.
