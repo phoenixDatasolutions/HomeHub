@@ -8,14 +8,14 @@ Turn a spare phone, tablet, TV or old laptop into a photo frame, music player an
 
 ## What it does
 
-- **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo, dims at night and changes corners to spare the screen.
+- **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The photos dim at night. The clock takes its colour from the photo and changes corners to spare the screen.
 - **Music** from a folder, internet radio, or a pasted YouTube, YouTube Music or Spotify link. Pick a song on your phone, hear it on the hub.
 - **Photos** from a folder, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
 - **Printer:** send a PDF or picture from any device.
 - **Kiosk phone:** control an Android screen that runs [FreeKiosk](https://github.com/RushB-fr/freekiosk).
 
-All of these are add-ons. Switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
+The photo frame and the music player are the core. The photo and music sources and everything else are add-ons: switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
 
 ![The home page with lists and timers](docs/home.jpg)
 
