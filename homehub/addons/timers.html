@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Timers and alarms</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<h1>Timers and alarms</h1>
+<p class="soft">They ring on every screen that shows the photo frame.</p><ul id="timers" class="rows"></ul>
+<h2>New timer</h2><div id="quick" class="line"></div><form id="timer" class="line" style="margin-top:12px"><input name="minutes" type="number" min="0.1" max="1440" step="any" placeholder="Minutes" aria-label="Minutes" required><input name="label" placeholder="What for? (optional)" aria-label="What for" maxlength="60"><button class="main">Start</button></form>
+<h2>Alarms</h2><ul id="alarms" class="rows"></ul><form id="alarm" style="display:grid;gap:12px;margin-top:12px"><div class="line"><input name="time" type="time" aria-label="Time" required><input name="label" placeholder="Name (optional)" aria-label="Name" maxlength="60"><button class="main">Add alarm</button></div><div class="line" id="days" role="group" aria-label="Repeat on"></div></form>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/timers/';
+const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+let later = 0;
+$('#quick').append(...[1, 3, 5, 10, 15, 30, 45, 60].map(m => h('button', {onclick: act(() => post(api + 'timer', {seconds: m * 60}))}, m + ' min')));
+$('#days').append(...names.map(n => h('button', {type: 'button', 'aria-pressed': 'false', onclick: e => e.target.setAttribute('aria-pressed', e.target.getAttribute('aria-pressed') !== 'true')}, n)));
+const cross = (id, what) => h('button', {class: 'bare', 'aria-label': 'Remove ' + what, onclick: act(() => post(api + 'remove', {id}))}, icon('cross'));
+function draw(s) {
+  later = s.now - Date.now() / 1000;
+  $('#timers').replaceChildren(...(s.ringing ? [h('li', {}, h('b', {class: 'grow'}, s.ringing.label), h('button', {class: 'main', onclick: act(() => post(api + 'quiet'))}, 'Stop'))] : []),
+    ...s.timers.map(t => h('li', {}, h('span', {class: 'grow'}, t.label || 'Timer'), h('b', {'data-until': t.end}), cross(t.id, 'timer'))));
+  $('#alarms').replaceChildren(...s.alarms.map(a => h('li', {}, h('label', {class: 'tick grow'}, h('input', {type: 'checkbox', checked: a.on, onchange: act(() => post(api + 'switch', {id: a.id}))}),
+    h('span', {}, a.time, h('small', {}, [a.label, a.days.length === 7 ? 'every day' : a.days.map(d => names[d]).join(', ') || 'once'].filter(Boolean).join(', ')))), cross(a.id, 'alarm'))));
+  tick();
+}
+const tick = () => document.querySelectorAll('[data-until]').forEach(e => { e.textContent = span(e.dataset.until - Date.now() / 1000 - later); });
+setInterval(tick, 500);
+$('#timer').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements; await post(api + 'timer', {seconds: Math.round(f.minutes.value * 60), label: f.label.value}); e.target.reset(); });
+$('#alarm').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements, days = [...$('#days').children].flatMap((b, i) => b.getAttribute('aria-pressed') === 'true' ? [i] : []); await post(api + 'alarm', {time: f.time.value, label: f.label.value, days}); e.target.reset(); toast('Alarm added'); });
+listen({open: () => get(api + 'state').then(draw, e => toast(e.message)), timers: draw});
+</script></body></html>

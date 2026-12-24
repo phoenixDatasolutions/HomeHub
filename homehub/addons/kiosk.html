@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kiosk phone</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<h1>Kiosk phone</h1>
+<p id="state" class="soft"></p><label><span>Brightness</span><input type="range" id="brightness" min="0" max="100"></label><label style="margin:14px 0 22px"><span>Volume</span><input type="range" id="volume" min="0" max="100"></label><button id="frame" class="main">Show the photo frame on it</button>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/kiosk/';
+const sliders = ['brightness', 'volume'];
+async function load() {
+  const s = await get(api + 'status');
+  $('#state').textContent = `Battery ${s.battery}%, ${s.charging ? 'charging' : 'not charging'}` + (s.warm ? `, ${Math.round(s.warm)} °C` : '');
+  sliders.forEach(k => { $('#' + k).value = s[k]; });
+}
+sliders.forEach(k => { $('#' + k).onchange = act(e => post(api + 'set', {[k]: +e.target.value})); });
+$('#frame').onclick = act(async () => { await post(api + 'frame'); toast('The photo frame is opening on the phone'); });
+load().catch(e => { $('#state').textContent = e.message; });
+</script></body></html>

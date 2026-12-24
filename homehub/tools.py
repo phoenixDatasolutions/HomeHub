@@ -1,0 +1,79 @@
+"""Small helpers that several add-ons share."""
+import io
+import json
+import os
+import urllib.error
+import urllib.request
+
+from PIL import Image, ImageOps
+
+from .addon import HubError
+
+
+def shrink(source, width):
+    """JPEG bytes of a picture, turned the right way up and at most `width` wide."""
+    with Image.open(source) as im:
+        im.draft("RGB", (width * 2, width * 2))         # much faster for large JPEG files
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        if im.width > width:
+            im = im.resize((width, max(1, round(im.height * width / im.width))), Image.LANCZOS)
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=86)
+        return out.getvalue()
+
+
+def thumbnail(folder, id, source, width, keep=600):
+    """Like shrink(), but remembers the result. The oldest files go when there are more than `keep`."""
+    width = next((w for w in (400, 800, 1600, 2400) if w >= width), 3000)
+    path = os.path.join(folder, f"{id}-{width}.jpg")
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        pass
+    try:
+        data = shrink(source() if callable(source) else source, width)
+    except (OSError, ValueError):
+        return None
+    with open(path + ".tmp", "wb") as f:
+        f.write(data)
+    os.replace(path + ".tmp", path)
+    files = [e for e in os.scandir(folder) if e.name.endswith(".jpg")]
+    if len(files) > keep:
+        for e in sorted(files, key=lambda e: e.stat().st_mtime)[:len(files) - keep + 50]:
+            try:
+                os.remove(e.path)
+            except OSError:
+                pass
+    return data
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None
+
+
+def fetch(url, body=None, headers=None, timeout=10, limit=40 * 1024 ** 2):
+    """Read an address. Raises HubError with a plain message when that fails."""
+    if not url.startswith(("http://", "https://")):
+        raise HubError("The address must start with http:// or https://")
+    # A redirect would hand our headers, and any key in them, to wherever it points.
+    opener = urllib.request.build_opener(NoRedirect) if headers else urllib.request.build_opener()
+    headers = {"User-Agent": "HomeHub", **(headers or {})}
+    if body is not None:
+        body, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+    try:
+        with opener.open(urllib.request.Request(url, body, headers), timeout=timeout) as r:
+            return r.read(limit)
+    except urllib.error.HTTPError as e:
+        raise HubError({401: "The key was not accepted", 403: "The key does not allow this", 404: "Not found"}.get(
+            e.code, f"The other side answered with error {e.code}"), 502)
+    except (OSError, ValueError):
+        raise HubError("No answer. Check the address, and that it is switched on.", 502)
+
+
+def fetch_json(url, body=None, headers=None, timeout=10):
+    try:
+        return json.loads(fetch(url, body, headers, timeout))
+    except ValueError:
+        raise HubError("The answer could not be read. Is the address right?", 502)

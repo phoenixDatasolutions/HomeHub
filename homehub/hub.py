@@ -1,0 +1,392 @@
+"""The hub itself: storage, add-ons, connected screens and the music queue."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import queue
+import re
+import sys
+import threading
+import time
+import traceback
+
+from .addon import Addon, HubError, MusicSource, PhotoSource, Setting
+
+LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
+
+HUB_SETTINGS = [
+    Setting("home", "Name of your home", default="Home"),
+    Setting("look", "Photo style", "choice", "mix", choices=LOOKS),
+    Setting("seconds", "Seconds per photo", "number", 14),
+    Setting("clock", "Clock on the photos", "toggle", True),
+    Setting("captions", "Date and place on the photos", "toggle", True),
+    Setting("night", "Dim the photos at night", "toggle", True),
+    Setting("night_from", "Dim from (hour)", "number", 22),
+    Setting("night_to", "Dim until (hour)", "number", 6),
+]
+
+
+class Store:
+    """A small dict kept in a JSON file. Safe to use from several threads."""
+
+    def __init__(self, path):
+        self.path, self.lock = path, threading.RLock()
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.values = json.load(f)
+        except FileNotFoundError:
+            self.values = {}
+        except ValueError:
+            os.replace(path, path + ".broken")      # keep it, so nothing is lost for good
+            self.values = {}
+
+    def get(self, key, default=None):
+        with self.lock:
+            return self.values.get(key, default)
+
+    def set(self, key, value):
+        with self.lock:
+            self.values[key] = value
+            self.save()
+
+    def save(self):
+        with self.lock:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.values, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, self.path)
+
+
+class Music:
+    """The queue. The sound itself comes from the browser that is picked as speaker."""
+
+    def __init__(self, hub):
+        self.hub, self.lock = hub, threading.RLock()
+        self.queue, self.index, self.playing = [], 0, False
+        self.volume = hub.config.get("volume", 60)
+        self.position = self.duration = 0.0
+        self.turn = 0               # goes up with every new song, so late reports about an old one are ignored
+        self.seek = None
+        self.speaker = None
+        self.error = ""
+        self.failed = 0
+
+    def state(self):
+        with self.lock:
+            return {"queue": self.queue, "index": self.index, "playing": self.playing, "volume": self.volume,
+                    "position": self.position, "duration": self.duration, "turn": self.turn, "seek": self.seek,
+                    "speaker": self.speaker, "error": self.error, "screens": self.hub.screens()}
+
+    def tell(self):
+        self.hub.emit("music", self.state())
+
+    def pick_speaker(self):
+        """Keep the chosen speaker while it is connected, else take a screen that shows the photo frame."""
+        screens = self.hub.screens()
+        if self.speaker not in [s["id"] for s in screens]:
+            frames = [s for s in screens if s["kind"] == "frame"]
+            self.speaker = frames[0]["id"] if frames else None
+
+    def go(self, index):
+        self.index, self.position, self.duration, self.seek, self.error = index, 0.0, 0.0, None, ""
+        self.turn += 1
+        self.playing = True
+        self.pick_speaker()
+
+    def command(self, name, body):
+        with self.lock:
+            if name == "play":
+                tracks = [self.hub.check_track(t) for t in (body.get("tracks") or [])[:500]]
+                if not tracks:
+                    raise HubError("Nothing to play")
+                self.queue, self.failed = tracks, 0
+                self.go(max(0, min(len(tracks) - 1, int(body.get("index", 0)))))
+            elif name == "add":
+                self.queue.append(self.hub.check_track(body.get("track") or {}))
+                if len(self.queue) == 1:
+                    self.go(0)
+            elif name == "jump" and 0 <= int(body.get("index", -1)) < len(self.queue):
+                self.go(int(body["index"]))
+            elif name == "resume" and self.queue:
+                self.pick_speaker()
+                self.playing, self.error = True, ""
+            elif name == "pause":
+                self.playing = False
+            elif name == "next":
+                self.step(1)
+            elif name == "prev":
+                if self.position > 5 or self.index == 0:
+                    self.go(self.index)
+                else:
+                    self.step(-1)
+            elif name == "seek":
+                self.position = max(0.0, float(body.get("position", 0)))
+                self.seek = {"to": self.position, "n": time.time()}
+            elif name == "volume":
+                self.volume = max(0, min(100, int(body.get("volume", 60))))
+                self.hub.config.set("volume", self.volume)
+            elif name == "speaker":
+                if body.get("id") not in [s["id"] for s in self.hub.screens()]:
+                    raise HubError("That screen is not open any more")
+                self.speaker = body["id"]
+            elif name == "clear":
+                self.queue, self.index, self.playing, self.position, self.duration = [], 0, False, 0.0, 0.0
+                self.turn += 1
+            else:
+                raise HubError("Not possible right now", 409)
+        self.tell()
+
+    def step(self, by):
+        if 0 <= self.index + by < len(self.queue):
+            self.go(self.index + by)
+        else:
+            self.playing = False
+
+    def report(self, body):
+        """The speaker tells how far it is."""
+        with self.lock:
+            if body.get("turn") != self.turn or body.get("speaker") != self.speaker:
+                return
+            if body.get("error"):
+                self.error, self.failed = str(body["error"])[:200], self.failed + 1
+                # Try the next song, but do not race through the whole queue when nothing works.
+                if body.get("skip") and self.failed < 4 and self.index + 1 < len(self.queue):
+                    message = self.error
+                    self.step(1)
+                    self.error = message
+                else:
+                    self.playing = False
+            elif body.get("ended"):
+                self.failed = 0
+                self.step(1)
+            else:
+                if "position" in body:
+                    self.position, self.duration = float(body.get("position") or 0), float(body.get("duration") or 0)
+                if self.position > 5:
+                    self.failed, self.error = 0, ""
+                if isinstance(body.get("playing"), bool) and body["playing"] != self.playing:
+                    self.playing = body["playing"]      # paused with the buttons of an embedded player
+                else:
+                    return self.hub.emit("position", {"position": self.position, "duration": self.duration})
+        self.tell()
+
+
+class Hub:
+    def __init__(self, data_dir):
+        self.dir = os.path.abspath(data_dir)
+        os.makedirs(os.path.join(self.dir, "addons"), exist_ok=True)
+        self._stores, self._clients, self._lock = {}, {}, threading.RLock()
+        self.config = self.store("hub")
+        self.addons: dict[str, Addon] = {}
+        self.problems: dict[str, str] = {}
+        self.music = Music(self)
+        self.notice = None
+
+    # -- storage and settings ------------------------------------------------
+    def store(self, name):
+        with self._lock:
+            if name not in self._stores:
+                self._stores[name] = Store(os.path.join(self.dir, name + ".json"))
+            return self._stores[name]
+
+    def path(self, *parts):
+        """A folder inside the data folder, made when it does not exist yet."""
+        p = os.path.join(self.dir, *parts)
+        os.makedirs(p, exist_ok=True)
+        return p
+
+    def hub_settings(self):
+        saved = self.config.get("settings", {})
+        return {s.key: saved.get(s.key, s.default) for s in HUB_SETTINGS}
+
+    def addon_settings(self, id):
+        return self.config.get("addons", {}).get(id, {}).get("settings", {})
+
+    def is_on(self, addon):
+        return self.config.get("addons", {}).get(addon.id, {}).get("on", addon.enabled)
+
+    @staticmethod
+    def _merge(fields, saved, new):
+        out = dict(saved)
+        for s in fields:
+            if s.key in new and not (s.kind == "secret" and new[s.key] == ""):      # empty secret = keep the old one
+                out[s.key] = s.clean(new[s.key]) if new[s.key] is not None else s.default
+        if any(s.kind == "address" and saved.get(s.key) and out.get(s.key) != saved[s.key] for s in fields):
+            for s in fields:
+                if s.kind == "secret" and not new.get(s.key):
+                    out.pop(s.key, None)
+        return out
+
+    def save_hub_settings(self, new):
+        try:
+            self.config.set("settings", self._merge(HUB_SETTINGS, self.config.get("settings", {}), new))
+        except (TypeError, ValueError) as e:
+            raise HubError(str(e))
+        self.emit("settings", self.hub_settings())
+
+    def save_addon(self, id, on=None, settings=None):
+        addon = self.addons.get(id)
+        if not addon:
+            raise HubError("No such add-on", 404)
+        with self._lock:
+            every = dict(self.config.get("addons", {}))
+            mine = dict(every.get(id, {}))
+            if settings is not None:
+                try:
+                    mine["settings"] = self._merge(addon.settings, mine.get("settings", {}), settings)
+                except (TypeError, ValueError) as e:
+                    raise HubError(str(e))
+            if on is not None:
+                mine["on"] = bool(on)
+            every[id] = mine
+            was = self.is_on(addon)
+            self.config.set("addons", every)
+            if was:
+                self._guard(addon, addon.stop)
+            if self.is_on(addon):
+                self.problems.pop(id, None)
+                self._guard(addon, addon.start)
+        self.emit("cards", {})
+        self.emit("photos", {})
+
+    # -- add-ons -------------------------------------------------------------
+    def load_addons(self):
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "addons")
+        for folder, prefix in ((here, "homehub.addons."), (os.path.join(self.dir, "addons"), "homehub_user.")):
+            for entry in sorted(os.listdir(folder)):
+                path = os.path.join(folder, entry)
+                name = entry[:-3] if entry.endswith(".py") else entry
+                if os.path.isdir(path):
+                    path = os.path.join(path, "__init__.py")
+                if name.startswith(("_", ".")) or not path.endswith(".py") or not os.path.isfile(path):
+                    continue
+                try:
+                    self._load(prefix + name, path)
+                except Exception as e:      # a broken add-on must never stop the hub
+                    traceback.print_exc()
+                    self.problems[name] = f"Could not be loaded: {e}"
+        for addon in self.addons.values():
+            if self.is_on(addon):
+                self._guard(addon, addon.start)
+
+    def _load(self, module_name, path):
+        spec = importlib.util.spec_from_file_location(module_name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        spec.loader.exec_module(module)
+        for cls in list(vars(module).values()):
+            if isinstance(cls, type) and issubclass(cls, Addon) and cls.__module__ == module_name and cls.id:
+                if not re.fullmatch(r"[a-z][a-z0-9_]{1,30}", cls.id):
+                    raise ValueError(f"'{cls.id}' cannot be used as an id")
+                if cls.id in self.addons:
+                    raise ValueError(f"there is already an add-on with the id '{cls.id}'")
+                self.addons[cls.id] = cls(self)
+
+    def _guard(self, addon, fn, default=None):
+        try:
+            return fn()
+        except HubError as e:
+            self.problems[addon.id] = str(e)
+        except Exception as e:
+            traceback.print_exc()
+            self.problems[addon.id] = f"{type(e).__name__}: {e}"
+        return default
+
+    def active(self, kind=Addon):
+        return [a for a in self.addons.values() if isinstance(a, kind) and self.is_on(a)]
+
+    def addon(self, id):
+        a = self.addons.get(id)
+        if not a or not self.is_on(a):
+            raise HubError("This add-on is not switched on", 404)
+        return a
+
+    def cards(self):
+        out = []
+        for a in self.active():
+            card = self._guard(a, a.card)
+            if card:
+                out.append(dict(card, id=a.id, name=a.name, page="/a/" + a.id if a.page else ""))
+        return out
+
+    def describe(self):
+        """Everything the settings page needs. Secrets are left out."""
+        saved = self.hub_settings()
+        return {"hub": [s.public(saved[s.key]) for s in HUB_SETTINGS],
+                "addons": [{"id": a.id, "name": a.name, "about": a.about, "on": self.is_on(a),
+                            "page": "/a/" + a.id if a.page else "", "problem": self.problems.get(a.id, ""),
+                            "settings": [s.public(self.addon_settings(a.id).get(s.key, s.default)) for s in a.settings]}
+                           for a in self.addons.values()],
+                "broken": {k: v for k, v in self.problems.items() if k not in self.addons}}
+
+    # -- photos and music from add-ons ----------------------------------------
+    def photos(self):
+        out = []
+        for a in self.active(PhotoSource):
+            for p in self._guard(a, a.photos, []) or []:
+                out.append(dict(p, id=a.id + "/" + p["id"]))
+        return out
+
+    def search_music(self, text):
+        out = []
+        for a in self.active(MusicSource):
+            found = self._guard(a, lambda: a.open_link(text) if "://" in text else a.search(text))
+            for t in ([found] if isinstance(found, dict) else found or []):
+                out.append(dict(t, source=a.id, source_name=a.name))
+        return out[:200]
+
+    def check_track(self, t):
+        """Tracks come back from the browser, so keep only what the player needs."""
+        play = t.get("play") if isinstance(t, dict) else None
+        if not isinstance(play, dict) or play.get("type") not in ("audio", "script"):
+            raise HubError("This is not a track")
+        source = self.addon(str(t.get("source", "")))
+        if not isinstance(source, MusicSource):
+            raise HubError("This is not a track")
+        for key in ("url", "src"):
+            if key in play and not re.match(r"https?://|/(?!/)", str(play[key])):
+                raise HubError("This is not a track")
+        if play["type"] == "script" and not str(play.get("src", "")).startswith(f"/addon-files/{source.id}/"):
+            raise HubError("This is not a track")
+        art = str(t.get("art") or "")
+        return {"id": str(t.get("id", ""))[:300], "title": str(t.get("title", ""))[:300], "artist": str(t.get("artist", ""))[:300],
+                "art": art if re.match(r"https?://|/(?!/)", art) else "", "source": source.id, "play": play}
+
+    # -- something everyone should see -------------------------------------------
+    def show_notice(self, addon, title, text="", sound=False, button="OK", post="", body=None):
+        """Show a message over the photos on every screen, with one button that calls the add-on's route `post`."""
+        self.notice = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}}
+        self.emit("notice", self.notice)
+
+    def hide_notice(self, addon):
+        if self.notice and self.notice["addon"] == addon.id:
+            self.notice = None
+            self.emit("notice", None)
+
+    # -- screens that are open now --------------------------------------------
+    def connect(self, id, name, kind):
+        q = queue.Queue(200)
+        with self._lock:
+            self._clients[q] = {"id": id, "name": name, "kind": kind}
+        self.music.tell()
+        return q
+
+    def disconnect(self, q):
+        with self._lock:
+            self._clients.pop(q, None)
+        self.music.tell()
+
+    def screens(self):
+        with self._lock:
+            return list({c["id"]: dict(c) for c in self._clients.values() if c["id"]}.values())
+
+    def emit(self, event, data):
+        """Send an event to every open page. Add-ons may use their own event names."""
+        with self._lock:
+            clients = list(self._clients)
+        for q in clients:
+            try:
+                q.put_nowait((event, data))
+            except queue.Full:
+                pass            # that page is gone or asleep; it asks for the full state when it is back

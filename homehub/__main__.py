@@ -1,0 +1,37 @@
+import argparse
+import os
+
+from . import __version__
+from .hub import Hub
+from .server import lan_address, make_server
+
+
+def main():
+    p = argparse.ArgumentParser(prog="homehub", description="Photo frame, music and more for a spare screen at home.")
+    p.add_argument("--port", type=int, default=int(os.environ.get("HOMEHUB_PORT", 8090)))
+    p.add_argument("--data", default=os.environ.get("HOMEHUB_DATA", "data"), help="folder for settings, photos and your own add-ons")
+    p.add_argument("--only-this-computer", action="store_true", help="do not answer other devices on the network")
+    p.add_argument("--lock-settings", action="store_true", help="only let this computer change the settings")
+    p.add_argument("--host-name", action="append", default=[], help="an extra name the hub may be opened by")
+    p.add_argument("--version", action="version", version=__version__)
+    a = p.parse_args()
+
+    hub = Hub(a.data)
+    try:
+        server = make_server(hub, "127.0.0.1" if a.only_this_computer else "0.0.0.0", a.port, a.host_name, a.lock_settings)
+    except OSError as e:
+        p.exit(1, f"Port {a.port} cannot be used ({e.strerror}). Try another one with --port.\n")
+    hub.load_addons()
+    where = "127.0.0.1" if a.only_this_computer else lan_address()
+    print(f"Home Hub {__version__} is running. Open http://{where}:{a.port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for addon in hub.active():
+            hub._guard(addon, addon.stop)
+
+
+if __name__ == "__main__":
+    main()

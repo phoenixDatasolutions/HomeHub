@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lists</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<h1>Lists</h1>
+<div id="both"></div>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/lists/';
+const both = [['shopping', 'Shopping', 'Milk, bread…'], ['todo', 'To do', 'Call the plumber…']];
+$('#both').append(...both.map(([id, name, hint]) => h('section', {}, h('h2', {}, name), h('ul', {class: 'rows', id}),
+  h('form', {class: 'line', style: 'margin-top:12px', onsubmit: act(async e => { e.preventDefault(); const i = e.target.elements.text; await post(api + 'add', {list: id, text: i.value}); i.value = ''; i.focus(); })},
+    h('input', {name: 'text', placeholder: hint, 'aria-label': 'Add to ' + name, autocomplete: 'off', required: true}), h('button', {class: 'main'}, 'Add'), h('button', {type: 'button', onclick: act(() => post(api + 'clear', {list: id}))}, 'Clear ticked')))));
+async function load() {
+  const d = await get(api + 'all');
+  for (const [id] of both) $('#' + id).replaceChildren(...d[id].map(i => h('li', {}, h('label', {class: 'tick grow'}, h('input', {type: 'checkbox', checked: i.done, onchange: act(() => post(api + 'toggle', {list: id, id: i.id}))}), h('span', {class: i.done ? 'done' : ''}, i.text)))));
+}
+listen({open: () => load().catch(e => toast(e.message)), lists: load});
+</script></body></html>

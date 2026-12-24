@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "homehub"
+description = "A photo frame, music player and home screen for a spare phone, tablet or TV, that you can build on."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["Pillow>=10"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+homehub = "homehub.__main__:main"
+
+[tool.setuptools]
+packages = ["homehub", "homehub.addons", "homehub.web"]
+
+[tool.setuptools.package-data]
+homehub = ["web/*", "addons/*.html", "addons/*.js"]
+
+[tool.setuptools.dynamic]
+version = {attr = "homehub.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

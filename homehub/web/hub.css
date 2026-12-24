@@ -1,0 +1,37 @@
+/* Home Hub. Deep pine and lamp light: the hub is mostly looked at in the evening, from across a room. */
+:root{color-scheme:dark;--ground:#0e2a2c;--raised:#163a3b;--line:#ffffff1f;--ink:#edf4f0;--soft:#a5c2bb;--lamp:#f4b57c;--on-lamp:#2b1503;--leaf:#8fd0bd;--bad:#ffab9c;
+  --font:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",Roboto,system-ui,sans-serif}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--ground:#e6eeea;--raised:#f8fbf9;--line:#12302f26;--ink:#12302f;--soft:#4b6964;--lamp:#a94f17;--on-lamp:#fff;--leaf:#1c6d60;--bad:#a8301c}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 17px/1.45 var(--font);-webkit-text-size-adjust:100%}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:2px 22px;padding:14px clamp(16px,4vw,44px);align-items:center}
+.bar a{text-decoration:none;color:var(--soft);padding:8px 0;border-bottom:2px solid transparent}
+.bar a[aria-current]{color:var(--ink);border-color:var(--lamp)}
+main{max-width:860px;margin:0 auto;padding:8px clamp(16px,4vw,44px) 90px}
+h1{font-weight:300;font-size:clamp(32px,6vw,46px);line-height:1.1;letter-spacing:-.02em;margin:18px 0 8px}
+h2{font-weight:600;font-size:20px;margin:36px 0 10px}
+p{margin:0 0 14px;max-width:62ch}.soft{color:var(--soft)}.bad{color:var(--bad)}
+button,.button,select,input{font:inherit;color:inherit}
+button,.button{min-height:44px;padding:8px 18px;border:0;border-radius:22px;background:var(--raised);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,.button:hover{background:color-mix(in srgb,var(--raised),var(--ink) 10%)}
+button:disabled{opacity:.5;cursor:default}
+.main{background:var(--lamp);color:var(--on-lamp);font-weight:600}.main:hover{background:color-mix(in srgb,var(--lamp),var(--ink) 18%)}
+.bare{background:none;padding:8px;min-width:44px;color:var(--soft)}
+[aria-pressed=true]{background:var(--ink);color:var(--ground)}[aria-pressed=true]:hover{background:var(--ink)}
+input:not([type=checkbox],[type=range],[type=file]),select{width:100%;min-height:46px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
+input[type=range]{width:100%;accent-color:var(--lamp);height:32px;margin:0}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--lamp);margin:0;flex:none}
+label{display:block}label>span{display:block;margin-bottom:5px}label small{display:block;color:var(--soft);margin-top:5px}
+label.tick{display:flex;gap:12px;align-items:center;min-height:44px}label.tick span{margin:0}
+.line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.line>input,.line>label,.line>select{flex:1 1 170px;width:auto}
+.rows{list-style:none;margin:0;padding:0}
+.rows>li{display:flex;gap:12px;align-items:center;min-height:54px;padding:6px 0;border-top:1px solid var(--line)}
+.rows .grow{flex:1;min-width:0;overflow-wrap:anywhere}.rows small{display:block;color:var(--soft)}.rows img{width:46px;height:46px;border-radius:6px;object-fit:cover;flex:none}
+.done{text-decoration:line-through;color:var(--soft)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);max-width:calc(100vw - 32px);padding:12px 20px;border-radius:14px;background:var(--ink);color:var(--ground);opacity:0;pointer-events:none;transition:.2s;z-index:50}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.icon{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}

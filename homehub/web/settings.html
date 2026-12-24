@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Settings</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
+<style>form{display:grid;gap:18px;max-width:560px;margin:14px 0 6px}.addon{padding:20px 0;border-top:1px solid var(--line);scroll-margin-top:20px}.addon h2{margin:0}.addon .head{display:flex;gap:16px;align-items:center;justify-content:space-between}.addon p{margin:2px 0 0}</style></head><body><main>
+<h1>Settings</h1><p class="soft">Other devices at home can open the hub at <a id="address"></a></p>
+<h2>Photos and home</h2><div id="hub"></div><h2>Add-ons</h2><p class="soft">Switch on what you use. You can also write your own: see docs/ADDONS.md.</p><div id="addons"></div>
+</main><script type="module">
+import {$, h, get, post, act, bar, toast} from '/web/hub.js';
+bar();
+function field(s) {
+  if (s.kind === 'toggle') return h('label', {class: 'tick'}, h('input', {type: 'checkbox', name: s.key, checked: s.value}), h('span', {}, s.label));
+  const input = s.kind === 'choice' ? h('select', {name: s.key}, s.choices.map(([v, l]) => h('option', {value: v, selected: v === s.value}, l)))
+    : h('input', {name: s.key, type: {number: 'number', secret: 'password'}[s.kind] || 'text', step: 'any', value: s.value, autocomplete: 'off', placeholder: s.filled ? 'Saved. Type a new one to change it' : ''});
+  return h('label', {}, h('span', {}, s.label), input, s.help && h('small', {}, s.help));
+}
+const form = (list, save) => h('form', {onsubmit: act(async e => {
+  e.preventDefault();
+  await save(Object.fromEntries(list.map(s => [s.key, s.kind === 'toggle' ? e.target[s.key].checked : e.target[s.key].value])));
+  toast('Saved'); setTimeout(load, 900);
+})}, list.map(field), h('div', {}, h('button', {class: 'main'}, 'Save')));
+async function load() {
+  const d = await get('/api/settings');
+  $('#address').textContent = $('#address').href = d.address;
+  $('#hub').replaceChildren(form(d.hub, v => post('/api/settings', v)));
+  $('#addons').replaceChildren(...d.addons.map(a => h('section', {class: 'addon', id: a.id},
+    h('div', {class: 'head'}, h('h2', {}, a.page && a.on ? h('a', {href: a.page}, a.name) : a.name),
+      h('input', {type: 'checkbox', role: 'switch', checked: a.on, 'aria-label': 'Use ' + a.name, onchange: act(async e => { await post('/api/addon', {id: a.id, on: e.target.checked}); setTimeout(load, 500); })})),
+    h('p', {class: 'soft'}, a.about), a.on && a.problem && h('p', {class: 'bad'}, a.problem),
+    a.on && a.settings.length ? form(a.settings, v => post('/api/addon', {id: a.id, settings: v})) : null)),
+  ...Object.entries(d.broken).map(([name, why]) => h('section', {class: 'addon'}, h('h2', {}, name), h('p', {class: 'bad'}, why))));
+}
+load().then(() => location.hash && document.getElementById(location.hash.slice(1))?.scrollIntoView()).catch(e => toast(e.message));
+</script></body></html>

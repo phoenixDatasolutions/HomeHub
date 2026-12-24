@@ -1,0 +1,319 @@
+import http.client
+import io
+import json
+import os
+import threading
+import time
+import wave
+
+import pytest
+from PIL import Image
+
+from homehub.addon import HubError
+from homehub.hub import Hub
+from homehub.server import known_host, make_server
+
+
+def picture(w, h, taken=None):
+    im, exif, out = Image.new("RGB", (w, h), (90, 140, 120)), Image.Exif(), io.BytesIO()
+    if taken:
+        exif[306] = taken
+    im.save(out, "JPEG", exif=exif)
+    return out.getvalue()
+
+
+@pytest.fixture
+def hub(tmp_path):
+    h = Hub(tmp_path / "data")
+    h.load_addons()
+    yield h
+    for a in h.active():
+        a.stop()
+
+
+@pytest.fixture
+def web(hub):
+    server = make_server(hub, "127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def ask(method, path, body=None, headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+        body = body if isinstance(body, (bytes, type(None))) else json.dumps(body)
+        c.request(method, path, body, headers if headers is not None else {"X-Hub": "1"})
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        r.data = json.loads(data) if r.getheader("Content-Type") == "application/json" else data
+        return r
+    yield ask
+    server.shutdown()
+
+
+def test_all_built_in_addons_load(hub):
+    assert not [k for k in hub.problems if k not in hub.addons]
+    assert {"photos", "immich", "music_folder", "radio", "youtube", "spotify", "weather", "lists", "timers", "printer", "kiosk"} <= set(hub.addons)
+
+
+def test_pages(web, hub):
+    for path in ["/", "/frame", "/music", "/settings", "/web/hub.js", "/web/hub.css"] + ["/a/" + a.id for a in hub.active() if a.page]:
+        assert web("GET", path).status == 200, path
+
+
+def test_only_files_of_the_web_folder(web):
+    for path in ["/web/../server.py", "/web/%2e%2e/hub.py", "/web/..%5chub.py", "/addon-files/photos/photos.py", "/addon-files/photos/..", "/a/nothing", "/nothing"]:
+        assert web("GET", path).status == 404, path
+
+
+def test_other_web_sites_are_kept_out(web):
+    assert web("POST", "/api/settings", {"home": "x"}, {}).status == 403
+    assert web("GET", "/api/home", None, {"Host": "evil.example.com"}).status == 403
+    for good in ["192.168.1.5:8090", "localhost", "[fd00::1]:8090", "hub.local", "pc.tail1234.ts.net"]:
+        assert known_host(good), good
+    for bad in ["example.com", "192.168.1.5.example.com", "", None]:
+        assert not known_host(bad), bad
+
+
+def test_settings_are_checked_and_secrets_stay_inside(web, hub):
+    assert web("POST", "/api/settings", {"look": "film", "seconds": "20"}).status == 200
+    assert hub.hub_settings()["look"] == "film" and hub.hub_settings()["seconds"] == 20
+    assert web("POST", "/api/settings", {"look": "nonsense"}).status == 400
+    assert web("POST", "/api/settings", {"seconds": "nan"}).status == 400
+    web("POST", "/api/addon", {"id": "immich", "settings": {"address": "http://127.0.0.1:9", "key": "very-secret"}})
+    r = web("GET", "/api/settings")
+    assert "very-secret" not in json.dumps(r.data)
+    web("POST", "/api/addon", {"id": "immich", "settings": {"key": ""}})        # leaving it empty keeps it
+    assert hub.addons["immich"].setting("key") == "very-secret"
+
+
+def test_a_key_does_not_move_to_another_server(hub):
+    hub.save_addon("immich", settings={"address": "http://127.0.0.1:9", "key": "secret"})
+    hub.save_addon("immich", settings={"address": "http://127.0.0.1:9", "key": "", "which": "all"})
+    assert hub.addons["immich"].setting("key") == "secret"
+    hub.save_addon("immich", settings={"address": "http://127.0.0.1:8", "key": ""})
+    assert hub.addons["immich"].setting("key") == ""
+
+
+def test_no_program_or_network_folder_through_the_settings(hub):
+    assert [s.key for s in hub.addons["printer"].settings] == ["printer"]
+    for folder in ("\\\\evil\\share", "//evil/share"):
+        with pytest.raises(HubError):
+            hub.save_addon("photos", settings={"folder": folder})
+    with pytest.raises(HubError):
+        hub.save_addon("kiosk", settings={"address": "file:///etc/passwd"})
+
+
+def test_keys_do_not_follow_a_redirect():
+    import http.server
+
+    from homehub.tools import fetch
+    seen = []
+
+    class Away(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", "/stolen")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+    s = http.server.HTTPServer(("127.0.0.1", 0), Away)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    with pytest.raises(HubError):
+        fetch(f"http://127.0.0.1:{s.server_address[1]}/a", headers={"x-api-key": "k"})
+    s.shutdown()
+    assert seen == ["/a"]
+
+
+def test_settings_survive_a_restart(hub):
+    hub.save_hub_settings({"home": "Casa"})
+    assert Hub(hub.dir).hub_settings()["home"] == "Casa"
+
+
+def test_damaged_file_is_kept_aside(tmp_path):
+    (tmp_path / "hub.json").write_text("{oops")
+    assert Hub(tmp_path).hub_settings()["home"] == "Home"
+    assert (tmp_path / "hub.json.broken").exists()
+
+
+def test_add_show_and_remove_a_photo(web, hub):
+    assert web("POST", "/api/addons/photos/add", picture(900, 1200, "2024:05:01 10:00:00")).status == 200
+    p = web("GET", "/api/frame").data["photos"][0]
+    assert p["ar"] == .75 and time.localtime(p["taken"]).tm_year == 2024
+    r = web("GET", f"/photo/{p['id']}?w=400")
+    assert r.status == 200 and Image.open(io.BytesIO(r.data)).size == (400, 533)
+    id = p["id"].split("/")[1]
+    assert web("POST", "/api/addons/photos/remove", {"id": id}).status == 200
+    assert web("GET", "/api/frame").data["photos"] == []
+
+
+def test_uploaded_photos_lose_their_place(web, hub):
+    im, exif, out = Image.new("RGB", (60, 40)), Image.Exif(), io.BytesIO()
+    exif.get_ifd(0x8825)[2] = (52.0, 5.0, 1.0)
+    im.save(out, "JPEG", exif=exif)
+    web("POST", "/api/addons/photos/add", out.getvalue())
+    with Image.open(next(iter(hub.addons["photos"].found.values()))["path"]) as im:
+        assert not im.getexif().get_ifd(0x8825)
+
+
+def test_not_a_picture(web, hub):
+    assert web("POST", "/api/addons/photos/add", b"hello").status == 400
+    assert os.listdir(hub.path("photos")) == []
+
+
+def test_photos_in_the_persons_own_folder_cannot_be_removed(web, hub, tmp_path):
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "a.jpg").write_bytes(picture(100, 100))
+    hub.save_addon("photos", settings={"folder": str(own)})
+    hub.addons["photos"].scan()
+    id = next(iter(hub.addons["photos"].found))
+    assert web("POST", "/api/addons/photos/remove", {"id": id}).status == 404
+    assert (own / "a.jpg").exists()
+
+
+@pytest.fixture
+def songs(hub):
+    for name in ("01 - Ann - One.wav", "Bob - Two.wav", "Three.wav"):
+        with wave.open(os.path.join(hub.path("music", "Album"), name), "wb") as w:
+            w.setparams((1, 2, 8000, 0, "NONE", ""))
+            w.writeframes(bytes(16000))
+    hub.addons["music_folder"].scan()
+    return hub.search_music("")
+
+
+def test_find_and_stream_music(web, songs):
+    found = web("GET", "/api/music/search?q=ann").data
+    assert [(t["title"], t["artist"]) for t in found] == [("One", "Ann")]
+    r = web("GET", found[0]["play"]["url"], None, {"Range": "bytes=10-19"})
+    assert r.status == 206 and len(r.data) == 10 and r.getheader("Content-Range") == "bytes 10-19/16044"
+    assert web("GET", found[0]["play"]["url"], None, {"Range": "bytes=99999-"}).status == 416
+
+
+def test_queue(hub, songs):
+    q = hub.connect("tv", "TV", "frame")
+    m = hub.music
+    m.command("play", {"tracks": songs, "index": 0})
+    assert m.playing and m.speaker == "tv" and m.turn == 1
+    m.report({"turn": 1, "speaker": "tv", "position": 4, "duration": 60})
+    m.report({"turn": 1, "speaker": "tv", "playing": False})
+    assert not m.playing and m.position == 4
+    m.command("resume", {})
+    m.report({"turn": 1, "speaker": "tv", "ended": True})
+    assert m.index == 1
+    m.report({"turn": 1, "speaker": "tv", "ended": True})           # late, about the song before
+    assert m.index == 1
+    m.command("next", {})
+    m.command("next", {})
+    assert m.index == 2 and not m.playing
+    hub.disconnect(q)
+
+
+def test_queue_stops_when_nothing_works(hub, songs):
+    hub.connect("tv", "TV", "frame")
+    m = hub.music
+    m.command("play", {"tracks": songs * 5, "index": 0})
+    for _ in range(20):
+        m.report({"turn": m.turn, "speaker": "tv", "error": "No", "skip": True})
+    assert not m.playing and m.index == 3 and m.error == "No"
+
+
+def test_only_real_tracks(hub, songs):
+    for play in [{"type": "audio", "url": "javascript:alert(1)"}, {"type": "audio", "url": "//evil.example"}, {"type": "script", "src": "https://evil.example/x.js"},
+                 {"type": "script", "src": "/addon-files/youtube/youtube-player.js"}, None]:
+        with pytest.raises(HubError):
+            hub.music.command("play", {"tracks": [dict(songs[0], play=play)]})
+
+
+def test_links():
+    from homehub.addons.spotify import read_link as spotify
+    from homehub.addons.youtube import read_link as youtube
+    assert youtube("https://music.youtube.com/watch?v=abcdefghijk&si=x") == ("video", "abcdefghijk")
+    assert youtube("https://youtu.be/abcdefghijk?t=3") == ("video", "abcdefghijk")
+    assert youtube("https://www.youtube.com/playlist?list=PLabcdefghijklmn") == ("list", "PLabcdefghijklmn")
+    assert youtube("https://youtube.com.evil.example/watch?v=abcdefghijk") is None
+    assert spotify("https://open.spotify.com/intl-de/track/0123456789abcdefghijAB?si=1") == "spotify:track:0123456789abcdefghijAB"
+    assert spotify("https://example.com/track/0123456789abcdefghijAB") is None
+
+
+def test_timer_rings_and_stops(web, hub):
+    t = hub.addons["timers"]
+    assert web("POST", "/api/addons/timers/timer", {"seconds": 60, "label": "Tea"}).status == 200
+    t.check(time.time())
+    assert hub.notice is None
+    t.check(time.time() + 61)
+    assert hub.notice["title"] == "Tea" and hub.notice["sound"] and t.timers == []
+    web("POST", "/api/addons/timers/quiet", {})
+    assert hub.notice is None
+    assert web("POST", "/api/addons/timers/timer", {"seconds": 0}).status == 400
+
+
+def test_alarm_days(hub):
+    t = hub.addons["timers"]
+    t.stop()
+    monday = time.mktime((2024, 1, 1, 7, 0, 5, 0, 0, -1))
+    t.data.set("alarms", [{"id": "a", "time": "07:00", "days": [0], "on": True, "label": "Up"}, {"id": "b", "time": "07:00", "days": [], "on": True, "label": "Once"}])
+    t.last = None
+    t.check(monday)
+    assert t.ringing["label"] == "Up" and [a["on"] for a in t.alarms()] == [True, False]
+    t.ring(None)
+    t.check(monday + 20)
+    assert t.ringing is None                        # once a minute is enough
+    t.check(monday + 86400)
+    assert t.ringing is None                        # Tuesday
+
+
+def test_lists(web):
+    web("POST", "/api/addons/lists/add", {"list": "shopping", "text": " Milk "})
+    item = web("GET", "/api/addons/lists/all").data["shopping"][0]
+    web("POST", "/api/addons/lists/toggle", {"list": "shopping", "id": item["id"]})
+    assert web("GET", "/api/addons/lists/all").data["shopping"][0]["done"]
+    web("POST", "/api/addons/lists/clear", {"list": "shopping"})
+    assert web("GET", "/api/addons/lists/all").data["shopping"] == []
+    assert web("POST", "/api/addons/lists/add", {"list": "other", "text": "x"}).status == 400
+
+
+def test_print_commands(monkeypatch):
+    from homehub.addons import printer
+    monkeypatch.setattr(printer, "WINDOWS", False)
+    assert printer.print_command("/x/a.pdf", "My printer", 2) == ["lp", "-d", "My printer", "-n", "2", "--", "/x/a.pdf"]
+    monkeypatch.setattr(printer, "WINDOWS", True)
+    assert printer.print_command("a.pdf", "", 1, "S.exe") == ["S.exe", "-print-to-default", "-silent", "-print-settings", "1x", "a.pdf"]
+
+
+def test_own_addons_and_broken_ones(tmp_path):
+    folder = tmp_path / "addons"
+    folder.mkdir()
+    (folder / "door.py").write_text("from homehub.addon import Addon, route\nclass Door(Addon):\n id='door'\n name='Door'\n def card(self): return {'value': 'Closed'}\n"
+                                    " @route('POST', 'ring')\n def ring(self, req): self.hub.show_notice(self, 'Doorbell')\n")
+    (folder / "bad.py").write_text("import nothing_like_this")
+    (folder / "crash.py").write_text("from homehub.addon import Addon\nclass C(Addon):\n id='crash'\n def card(self): return 1/0\n")
+    h = Hub(tmp_path)
+    h.load_addons()
+    assert "bad" in h.problems
+    assert "Closed" in [c["value"] for c in h.cards()]
+    assert "ZeroDivisionError" in h.problems["crash"]
+    h.addons["door"].ring(None)
+    assert h.notice["title"] == "Doorbell"
+    h.save_addon("door", on=False)
+    assert "door" not in [c["id"] for c in h.cards()]
+
+
+def test_example_addon(tmp_path):
+    folder = tmp_path / "addons"
+    folder.mkdir()
+    example = os.path.join(os.path.dirname(__file__), "..", "examples", "countdown.py")
+    with open(example, encoding="utf-8") as f:
+        (folder / "countdown.py").write_text(f.read(), encoding="utf-8")
+    h = Hub(tmp_path)
+    h.load_addons()
+    h.save_addon("countdown", settings={"day": time.strftime("%Y-%m-%d", time.localtime(time.time() + 10 * 86400)), "what": "Trip"})
+    assert next(c for c in h.cards() if c["id"] == "countdown")["value"] == "10 days"
+
+
+def test_live_events(hub, web):
+    q = hub.connect("a", "A", "frame")
+    while not q.empty():
+        q.get()
+    web("POST", "/api/frame/step", {"by": 1})
+    assert q.get(timeout=2) == ("step", {"by": 1})

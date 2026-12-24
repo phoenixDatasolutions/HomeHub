@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radio stations</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<h1>Radio stations</h1>
+<p class="soft">Stations you add here appear on the music page.</p><ul id="all" class="rows"></ul>
+<h2>Add a station</h2><form id="add" class="line"><input name="name" placeholder="Name" aria-label="Name" required><input name="url" type="url" placeholder="Stream address, https://…" aria-label="Stream address" required><button class="main">Add</button></form>
+<p class="soft" style="margin-top:12px">You need the address of the stream itself. It often ends in .mp3 or .aac. A web page of a station does not work.</p>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/radio/';
+async function load() {
+  const all = await get(api + 'list');
+  $('#all').replaceChildren(...all.map(s => h('li', {}, h('span', {class: 'grow'}, s.name, h('small', {}, s.url)), h('button', {class: 'bare', 'aria-label': 'Remove ' + s.name, onclick: act(async () => { await post(api + 'remove', {id: s.id}); await load(); })}, icon('cross')))));
+}
+$('#add').onsubmit = act(async e => { e.preventDefault(); const f = e.target; await post(api + 'add', {name: f.elements.name.value, url: f.elements.url.value}); f.reset(); await load(); });
+load().catch(e => toast(e.message));
+</script></body></html>

@@ -1,0 +1,70 @@
+// Shared by all pages. Add-on pages may use it too: import {get, post, h, listen, toast, bar} from '/web/hub.js'
+export const $ = s => document.querySelector(s);
+
+/** Make an element: h('button', {class: 'main', onclick: save}, 'Save'). Text is always put in as text, never as HTML. */
+export function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e && !['list', 'form', 'style'].includes(k)) e[k] = v;
+    else e.setAttribute(k === 'class' ? 'class' : k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+
+const PATHS = {
+  photo: 'M3 6h18v13H3zM3 16l5-5 4 4 3-3 6 5M16 9.5h.01', music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z',
+  weather: 'M12 3v2M4.6 5.6 6 7M3 13h2M19.4 5.6 18 7M8 13a4 4 0 1 1 7.6-1.7M9 20a3.5 3.5 0 0 1 0-7h.5a4 4 0 0 1 7.6 1.2A3 3 0 0 1 17 20z',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2', clock: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M5 3 2 6M19 3l3 3',
+  print: 'M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z', phone: 'M7 2h10v20H7zM11 19h2', house: 'M3 11 12 4l9 7M6 9v11h12V9', play: 'M7 4v16l13-8z', pause: 'M8 5v14M16 5v14',
+  next: 'M5 5v14l10-7zM19 5v14', prev: 'M19 5v14L9 12zM5 5v14', plus: 'M12 5v14M5 12h14', cross: 'M6 6l12 12M18 6 6 18', dot: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+};
+export function icon(name) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'icon'); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', PATHS[name] || PATHS.dot); s.append(p);
+  return s;
+}
+
+async function read(r) {
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || 'The hub gave an error');
+  return body;
+}
+const offline = () => { throw new Error('The hub does not answer. Is it still running?'); };
+export const get = path => fetch(path).catch(offline).then(read);
+export const post = (path, body = {}) => fetch(path, {method: 'POST', headers: {'X-Hub': '1'}, body: body instanceof Blob ? body : JSON.stringify(body)}).catch(offline).then(read);
+
+let toastTimer;
+export function toast(text) {
+  const t = $('#toast') || document.body.appendChild(h('div', {id: 'toast', role: 'status'}));
+  t.textContent = text; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3500);
+}
+/** Run something for a button and show what went wrong, if anything. */
+export const act = fn => async e => { try { await fn(e); } catch (x) { toast(x.message); } };
+
+export const clock = (d = new Date()) => d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+export const span = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), hr = Math.floor(m / 60); return (hr ? hr + ':' + String(m % 60).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+
+export function bar() {
+  const here = location.pathname;
+  document.body.prepend(h('nav', {class: 'bar', 'aria-label': 'Hub'}, [['/', 'Home'], ['/frame', 'Photo frame'], ['/music', 'Music'], ['/settings', 'Settings']]
+    .map(([to, name]) => h('a', {href: to, 'aria-current': here === to ? 'page' : null}, name))));
+}
+
+/** An id for this tab, so that the hub can tell the screens apart. */
+export const screenId = (() => {
+  try { return sessionStorage.hub ||= Math.random().toString(36).slice(2, 12); } catch { return Math.random().toString(36).slice(2, 12); }
+})();
+
+/** Hear about changes at once: listen({lists: load}). `open` runs after every (re)connect. */
+export function listen(on, {kind = 'page', name = 'Screen', id = ''} = {}) {
+  const s = new EventSource('/api/events?' + new URLSearchParams({kind, name, id}));
+  for (const [event, fn] of Object.entries(on)) s.addEventListener(event, event === 'open' ? () => fn() : e => fn(JSON.parse(e.data)));
+  addEventListener('pagehide', () => s.close());
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+  return s;
+}

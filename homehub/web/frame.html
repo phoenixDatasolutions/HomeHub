@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Photo frame</title>
+<link rel="icon" href="/web/icon.svg"><link rel="manifest" href="/web/app.webmanifest"><link rel="stylesheet" href="/web/hub.css">
+<style>
+:root{--edge:clamp(16px,2.6vmin,40px)}
+body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-webkit-user-select:none}
+#stage,.scene,.tile,.tile img,#shade,#night{position:absolute;inset:0}
+.scene{display:flex;gap:3px;opacity:0;transition:opacity 1.8s;background:#000}.scene.on{opacity:1}.tall{flex-direction:column}
+.tile{position:relative;inset:auto;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
+.tile img{width:100%;height:100%;object-fit:cover;object-position:50% 32%}
+.tile span{position:absolute;left:14px;top:12px;font-size:clamp(13px,1.9vmin,20px);text-shadow:0 1px 3px #000c,0 0 12px #000a}
+.wall .tile,.gallery .tile{animation:rise 1.6s cubic-bezier(.2,.7,.2,1) both}@keyframes rise{from{opacity:0;transform:scale(1.06)}}
+.tile.alone img:first-child{filter:blur(40px) brightness(.55);transform:scale(1.2)}.tile.alone img:nth-child(2){object-fit:contain}
+.gallery{padding:4.6vmin;gap:3.2vmin;background:linear-gradient(170deg,hsl(var(--tint) 27%),hsl(var(--tint) 11%))}.gallery .tile{border-radius:1.6vmin;box-shadow:0 2vmin 5vmin #0008}
+.cinema .tile img{will-change:transform}
+.film .track{display:flex;gap:3px;height:100%;will-change:transform}.film .tile{flex:none;height:100%}
+#shade{background:linear-gradient(transparent 58%,#000a),linear-gradient(#0006,transparent 16%)}
+#clock{position:absolute;left:var(--edge);bottom:calc(var(--edge) - 4px);color:var(--glow,#fff);text-shadow:0 1px 14px #0009;transition:color 2s}
+#clock b{display:block;font-weight:200;font-size:clamp(58px,17vmin,190px);line-height:.95;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#clock span{font-size:clamp(16px,3.2vmin,34px)}
+.other #clock{left:auto;right:var(--edge);text-align:right}
+#corner{position:absolute;right:var(--edge);bottom:var(--edge);display:grid;gap:10px;justify-items:end;max-width:min(46vw,420px)}.other #corner{right:auto;left:var(--edge);justify-items:start}
+#song{display:flex;align-items:center;gap:4px;max-width:100%;background:#0e2a2ce6;border-radius:4px 4px 18px 4px;overflow:hidden}
+#song img{width:64px;height:64px;object-fit:cover}#song div{padding:0 6px 0 12px;min-width:0}#song b,#song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#song b{font-weight:600}#song small{color:#a5c2bb}
+#song button{color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
+#night{background:#000;opacity:0;transition:opacity 4s;pointer-events:none}.dark #night{opacity:.62}
+#menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
+#notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e2a2cf5;color:#edf4f0}
+#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
+#empty{position:absolute;inset:0;background:linear-gradient(160deg,#17494a,#7c5b45 65%,#f0a868);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
+</style></head><body>
+<div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
+<div id="stage"></div><div id="shade"></div><div id="clock"><b id="time"></b><span id="date"></span></div>
+<div id="corner"><div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
+<div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div>
+<div id="night"></div>
+<div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
+<div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button></div>
+<script type="module">
+import {$, h, get, post, icon, act, listen, clock, screenId, toast} from '/web/hub.js';
+import {Speaker} from '/web/player.js';
+const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let S = {}, photos = new Map(), deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
+
+/* ---- which photos go together ----
+   A group is as many photos as fill the screen: next to each other on a wide screen, above each other on a tall one. */
+const wide = () => innerWidth >= innerHeight, room = () => wide() ? innerWidth / innerHeight : innerHeight / innerWidth;
+const takes = p => wide() ? p.ar : 1 / p.ar;                      // how much of that room a photo needs
+function draw1() {
+  if (!deck.length) deck = shuffle([...photos.values()].filter(p => !recent.includes(p.id)));
+  if (!deck.length) deck = shuffle([...photos.values()]);
+  return deck.shift();
+}
+function used(p) { recent.push(p.id); if (recent.length > photos.size / 2) recent.shift(); deck = deck.filter(x => x !== p); }
+function group(first) {
+  const g = [first], full = room(); let sum = takes(first); used(first);
+  while (sum < full * .8 && g.length < 4) {
+    const fits = p => !g.includes(p) && sum + takes(p) <= full * 1.25, apart = p => Math.abs(p.taken - first.taken);
+    const same = first.taken ? [...photos.values()].filter(p => fits(p) && p.taken && !recent.includes(p.id) && apart(p) < 172800).sort((a, b) => apart(a) - apart(b)) : [];
+    const p = same[0] || deck.find(fits) || shuffle([...photos.values()].filter(fits))[0];
+    if (!p) break;
+    g.push(p); sum += takes(p); used(p);
+  }
+  return shuffle(g);
+}
+const LOOKS = ['wall', 'film', 'cinema', 'wall', 'gallery'];
+const look = () => { const k = Q.get('look') || S.look; return LOOKS.includes(k) ? k : LOOKS[Math.floor(Date.now() / 240000) % LOOKS.length]; };
+const seconds = () => Math.max(4, S.seconds || 14);
+
+/* ---- pictures ---- */
+const cache = new Map();
+function picture(p, share = 1) {
+  const w = Math.min(3000, Math.max(400, Math.ceil(Math.max(innerWidth * share, innerHeight * p.ar) * Math.min(devicePixelRatio, 2.5)))), src = `/photo/${p.id}?w=${w}`;
+  if (!cache.has(src)) {
+    const im = new Image(); im.src = src; im.alt = '';
+    cache.set(src, im.decode().then(() => im));
+    cache.get(src).catch(() => cache.delete(src));
+    if (cache.size > 12) cache.delete(cache.keys().next().value);
+  }
+  return cache.get(src).then(im => im.cloneNode());
+}
+const words = p => [p.taken && new Date(p.taken * 1000).toLocaleDateString([], {day: 'numeric', month: 'long', year: 'numeric'}), p.place].filter(Boolean).join(', ');
+const tile = (p, im, label) => h('div', {class: 'tile', 'data-id': p.id}, im, label && S.captions && words(p) && h('span', {}, words(p)));
+
+/* The strongest colour in a photo. The clock gets a light tint of it, the gallery wall a dark one. */
+function tint(im) {
+  const c = document.createElement('canvas'); c.width = c.height = 20;
+  const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0, 20, 20);
+  const d = x.getImageData(0, 0, 20, 20).data, sum = Array(12).fill(0), hue = Array(12).fill(0);
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b] = [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255], hi = Math.max(r, g, b), c = hi - Math.min(r, g, b);
+    if (c < .08) continue;
+    const a = ((hi === r ? (g - b) / c : hi === g ? 2 + (b - r) / c : 4 + (r - g) / c) * 60 + 360) % 360, k = a / 30 | 0;
+    sum[k] += c; hue[k] += c * a;
+  }
+  const k = sum.indexOf(Math.max(...sum)), a = Math.round(sum[k] ? hue[k] / sum[k] : 40), s = Math.min(1, sum[k] / 30);
+  document.body.style.setProperty('--glow', `hsl(${a} ${20 + s * 60}% 90%)`);
+  return `${a} ${Math.round(12 + s * 26)}%`;
+}
+
+/* ---- the looks ---- */
+function put(el) {
+  const old = scene; scene = el; shownAt = Date.now();
+  $('#stage').append(el); el.offsetWidth; el.classList.add('on');
+  if (old) setTimeout(() => { old.stop?.(); old.remove(); }, 2000);
+}
+async function show(view) {
+  const me = ++turn, {g, k} = view;
+  if (k === 'film') return film(g[0], me);
+  const got = (await Promise.all(g.map(p => picture(p, takes(p) / room()).then(im => ({p, im}), () => null)))).filter(Boolean);
+  if (me !== turn) return;
+  if (!got.length) { shownAt = Date.now() - seconds() * 1000 + 3000; return; }      // try the next one in 3 seconds
+  const el = h('div', {class: 'scene ' + k + (wide() ? '' : ' tall')});
+  el.style.setProperty('--tint', tint(got[0].im));
+  const days = new Set(got.map(x => words(x.p)));
+  got.forEach(({p, im}, i) => { const t = tile(p, im, days.size > 1 || !i); t.style.flexGrow = takes(p); t.style.animationDelay = i * .3 + 's'; el.append(t); });
+  const need = got.reduce((s, x) => s + takes(x.p), 0);
+  if (got.length === 1 && k !== 'cinema' && need < room() * .6) { const t = el.firstChild; t.classList.add('alone'); t.prepend(got[0].im.cloneNode()); }
+  if (k === 'cinema') {
+    // One wide photo and a slow camera. The picture is as tall as its shape asks for, and glides from its lower part to where faces usually are.
+    const im = got[0].im, tall = Math.max(innerWidth / got[0].p.ar, innerHeight * 1.05), spare = tall - innerHeight;
+    Object.assign(im.style, {inset: '0 0 auto', width: '100%', height: tall + 'px'});
+    im.animate([{transform: `translate3d(0,${-spare * .75}px,0) scale(1.07)`}, {transform: `translate3d(0,${-spare * .25}px,0) scale(1)`}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
+  }
+  put(el);
+  plan();
+}
+function film(first, me) {
+  const track = h('div', {class: 'track'}), el = h('div', {class: 'scene film'}, track), speed = Math.max(12, Math.min(60, innerHeight * .8 / seconds()));
+  let moving, over = false;
+  const length = () => [...track.children].reduce((s, t) => s + t.offsetWidth + 3, 0);
+  const fill = async p => { for (let tries = 0; !over && tries < 30 && length() < innerWidth * 2.2; tries++) { p ||= draw1(); used(p); const im = await picture(p, .5).catch(() => null); if (im && !over) { const t = tile(p, im, true); t.style.width = Math.round(innerHeight * p.ar) + 'px'; track.append(t); } p = null; } };
+  const roll = () => {
+    const t = track.firstElementChild; if (over || !t) return;
+    const w = t.offsetWidth + 3;
+    const middle = [...track.children].find((x, i, a) => a.slice(0, i + 1).reduce((s, y) => s + y.offsetWidth, 0) > innerWidth / 2); if (middle) tint(middle.querySelector('img'));
+    moving = track.animate([{transform: 'none'}, {transform: `translate3d(${-w}px,0,0)`}], {duration: w / speed * 1000});
+    moving.onfinish = () => { t.remove(); roll(); fill(); };
+  };
+  el.stop = () => { over = true; moving?.cancel(); };
+  el.skip = () => { if (!moving) return; moving.updatePlaybackRate(14); setTimeout(() => moving?.updatePlaybackRate(1), 900); };
+  put(el);
+  fill(first).then(() => { if (me !== turn) return; roll(); });
+}
+let ahead = null;
+function make() {
+  let k = look(), first = null;
+  if (k === 'film' && !wide()) k = 'wall';
+  if (k === 'cinema') { const big = [...photos.values()].filter(p => p.ar >= room() * .52 && p.ar >= 1.15 && !recent.includes(p.id)); first = wide() && shuffle(big)[0]; if (first) used(first); else k = 'wall'; }
+  return {k, g: k === 'cinema' ? [first] : k === 'film' ? [draw1()] : group(draw1())};
+}
+function plan() { ahead = make(); if (ahead.k !== 'film') ahead.g.forEach(p => picture(p, takes(p) / room()).catch(() => {})); }
+function step(by) {
+  if (!photos.size) return;
+  shownAt = Date.now();                                           // give a slow picture time to arrive
+  if (scene?.skip && look() === 'film' && by > 0) return scene.skip();
+  if (by < 0) { if (at > 0) show(past[--at]); return; }
+  if (at < past.length - 1) return show(past[++at]);
+  const view = ahead && (ahead.k === look() || ahead.k === 'wall') ? ahead : make(); ahead = null;
+  past.push(view); if (past.length > 40) past.shift(); at = past.length - 1;
+  show(view);
+}
+
+/* ---- clock, night and the corner that keeps moving so that nothing burns into the screen ---- */
+function tick() {
+  const d = new Date(), hr = d.getHours(), a = S.night_from, b = S.night_to;
+  $('#time').textContent = clock(d); $('#date').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
+  document.body.classList.toggle('dark', !!S.night && (a > b ? hr >= a || hr < b : hr >= a && hr < b));
+  document.body.classList.toggle('other', Math.floor(Date.now() / 1200000) % 2 === 1);
+  const film = scene?.classList.contains('film');
+  if (photos.size && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
+}
+function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#clock').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
+
+/* ---- music ---- */
+const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
+let M;
+function music(m) {
+  M = m; const t = m.queue[m.index];
+  $('#song').hidden = !t || m.speaker !== screenId;
+  if (t) { $('#title').textContent = t.title; $('#artist').textContent = m.error || t.artist; $('#art').hidden = !t.art; if (t.art && $('#art').getAttribute('src') !== t.art) $('#art').src = t.art; $('#play').replaceChildren(icon(m.playing ? 'pause' : 'play')); $('#play').ariaLabel = m.playing ? 'Pause' : 'Play'; }
+  speaker.update(m);
+}
+$('#next').append(icon('next')); $('#next').onclick = act(() => post('/api/music/next')); $('#play').onclick = act(() => post('/api/music/' + (M.playing ? 'pause' : 'resume')));
+
+/* ---- a message for everyone, such as a timer that is done ---- */
+let sound, chime;
+function ding() {
+  sound ||= new AudioContext(); sound.resume();
+  [659, 784, 988].forEach((f, i) => { const o = sound.createOscillator(), v = sound.createGain(), t = sound.currentTime + i * .22; o.frequency.value = f; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.3, t + .02); v.gain.exponentialRampToValueAtTime(.001, t + 1.1); o.connect(v).connect(sound.destination); o.start(t); o.stop(t + 1.2); });
+}
+function notice(n) {
+  clearInterval(chime); $('#notice').hidden = !n;
+  if (!n) return;
+  $('#nt').textContent = n.title; $('#nx').textContent = n.text; $('#nb').textContent = n.button;
+  $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); notice(null); });
+  if (n.sound) { ding(); chime = setInterval(ding, 2500); }
+}
+
+/* ---- touch, keys, start ---- */
+let menuTimer;
+$('#stage').onclick = $('#shade').onclick = $('#empty').onclick = () => { document.body.classList.toggle('menu'); clearTimeout(menuTimer); menuTimer = setTimeout(() => document.body.classList.remove('menu'), 6000); };
+$('#on').onclick = () => step(1); $('#back').onclick = () => step(-1);
+$('#full').onclick = act(() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+addEventListener('keydown', e => { if (e.target === document.body) { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); } });
+let resized; addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { ahead = null; past = []; at = -1; step(1); }, 400); });
+async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
+async function load() {
+  const d = await get('/api/frame'), before = photos.size;
+  photos = new Map(d.photos.map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
+  $('#empty').hidden = photos.size > 0; $('#addr').textContent = location.host + '/a/photos';
+  settings(d.settings); notice(d.notice);
+  if (!photos.size) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
+}
+listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, music, notice, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
+setInterval(tick, 1000);
+</script></body></html>

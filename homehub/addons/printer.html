@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Printer</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>input[type=file]{padding:9px 0}</style></head><body><main>
+<h1>Printer</h1>
+<form id="send" class="line"><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="File to print" required style="flex:2 1 260px"><label class="line" style="flex:0 1 150px"><span style="margin:0">Copies</span><input id="copies" type="number" min="1" max="99" value="1"></label><button class="main">Print</button></form>
+<h2>Sent</h2><ul id="jobs" class="rows"></ul>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/printer/';
+const said = {printing: 'Printing', sent: 'Sent to the printer', failed: 'Failed'};
+async function load() {
+  const jobs = await get(api + 'jobs');
+  $('#jobs').replaceChildren(...(jobs.length ? jobs.map(j => h('li', {}, h('span', {class: 'grow'}, j.name, h('small', {class: j.error ? 'bad' : ''}, j.error || said[j.state])), j.copies > 1 && h('span', {}, j.copies + ' copies'))) : [h('li', {class: 'soft'}, 'Nothing yet')]));
+}
+$('#send').onsubmit = act(async e => { e.preventDefault(); const f = $('#file').files[0], b = e.submitter; b.disabled = true;
+  try { await post(api + 'print?' + new URLSearchParams({name: f.name, copies: $('#copies').value}), f); e.target.reset(); toast('On its way to the printer'); } finally { b.disabled = false; } await load(); });
+listen({open: () => load().catch(e => toast(e.message)), cards: load});
+</script></body></html>
