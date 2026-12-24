@@ -3,7 +3,7 @@ import threading
 import time
 
 from homehub.addon import Addon, HubError, Setting, route
-from homehub.server import lan_address
+from homehub.server import Handler
 from homehub.tools import fetch_json
 
 
@@ -63,5 +63,4 @@ class Kiosk(Addon):
 
     @route("POST", "frame")
     def frame(self, req):
-        port = req.headers.get("Host", "").rpartition(":")[2]
-        self.ask("/api/url", {"url": f"http://{lan_address()}:{port if port.isdigit() else 80}/frame?name=Kiosk%20phone"})
+        self.ask("/api/url", {"url": Handler.hub_address(req) + "/frame?name=Kiosk%20phone"})

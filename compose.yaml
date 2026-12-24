@@ -1,0 +1,14 @@
+services:
+  homehub:
+    build: .
+    ports: ["8090:8090"]
+    volumes:
+      - homehub-data:/data
+      # Your own folders, read only. Then fill in /photos and /music on the settings page.
+      # - /home/me/Pictures:/photos:ro
+      # - /home/me/Music:/music:ro
+    environment:
+      TZ: Etc/UTC          # your time zone, for example Asia/Kolkata, so that alarms ring on time
+    restart: unless-stopped
+volumes:
+  homehub-data:

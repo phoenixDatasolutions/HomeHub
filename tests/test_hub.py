@@ -125,6 +125,12 @@ def test_keys_do_not_follow_a_redirect():
     assert seen == ["/a"]
 
 
+def test_address_for_other_devices(web):
+    assert web("GET", "/api/settings", None, {"Host": "192.168.1.7:8090"}).data["address"] == "http://192.168.1.7:8090"
+    assert web("GET", "/api/settings", None, {"Host": "hub.local"}).data["address"] == "http://hub.local"
+    assert "localhost" not in web("GET", "/api/settings", None, {"Host": "localhost:8090"}).data["address"]
+
+
 def test_settings_survive_a_restart(hub):
     hub.save_hub_settings({"home": "Casa"})
     assert Hub(hub.dir).hub_settings()["home"] == "Casa"

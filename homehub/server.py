@@ -9,6 +9,7 @@ import os
 import queue
 import re
 import socket
+import sys
 import time
 import traceback
 import urllib.parse
@@ -111,6 +112,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     # -- answers ---------------------------------------------------------------
+    def send_header(self, keyword, value):
+        # A line break in a value would let it add headers of its own.
+        super().send_header(keyword, str(value).replace("\r", "").replace("\n", ""))
+
     def answer(self, r):
         if r is None:
             r = {"ok": True}
@@ -249,11 +254,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return hub.music.command(m[1], req.json())
         raise HubError("Not found", 404)
 
+    @staticmethod
+    def hub_address(req):
+        """How other devices reach the hub: as this visitor does, unless they sit at the computer itself."""
+        name, _, port = (req.headers.get("Host") or "").rpartition(":")
+        if not name or not port.isdigit():
+            name, port = req.headers.get("Host") or "", "80"
+        if name in ("localhost", "127.0.0.1", "[::1]", ""):
+            name = lan_address()
+        return f"http://{name}" + ("" if port == "80" else ":" + port)
+
     def get_api_home(self, req):
         return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "now": time.time()}
 
     def get_api_settings(self, req):
-        return dict(self.hub.describe(), address=f"http://{lan_address()}:{self.server.server_address[1]}")
+        return dict(self.hub.describe(), address=self.hub_address(req))
 
     def post_api_settings(self, req):
         self.hub.save_hub_settings(req.json())
@@ -303,6 +318,11 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     # On Windows this option would let two hubs share one port without a word.
     allow_reuse_address = os.name != "nt"
+
+    def handle_error(self, request, client_address):
+        # A browser that closes a page half way is not a problem worth a page of text.
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
 
 
 def make_server(hub, address, port, hosts=(), locked=False):

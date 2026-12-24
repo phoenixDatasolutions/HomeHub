@@ -2,6 +2,8 @@
 
 Turn a spare phone, tablet, TV or old laptop into a photo frame, music player and home screen. It runs on your own computer, needs no account, and you can build on it.
 
+**[Website and download](https://phoenixdatasolutions.github.io/HomeHub/)**
+
 ![Three photos side by side with a large clock](docs/frame.jpg)
 
 ## What it does
@@ -17,29 +19,44 @@ All of these are add-ons. Switch off what you do not need, and [write your own](
 
 ![The home page with lists and timers](docs/home.jpg)
 
-## Start
+## Get it
 
-You need [Python](https://www.python.org/downloads/) 3.10 or newer.
+Install it on a computer that is usually on. Every other screen only needs a browser.
+
+**Windows 10 and 11:** [download HomeHub-windows.zip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-windows.zip), extract it, and double-click **Start Home Hub**. There is nothing else to install. The file is not signed, so Windows may warn you: choose More info, then Run anyway.
+
+**Mac and Linux**, with [Python](https://www.python.org/downloads/) 3.10 or newer:
 
 ```
 git clone https://github.com/phoenixDatasolutions/HomeHub
 cd HomeHub
-python -m pip install Pillow
-python -m homehub
+sh start.sh
 ```
 
-It prints an address such as `http://192.168.1.10:8090`. Open that on any device at home:
+**Docker**, for a home server or NAS. Set your time zone and photo folders in [compose.yaml](compose.yaml) first:
 
-1. **Settings:** pick your folders and switch on the add-ons you want.
-2. **Photo frame:** open it on the screen that hangs on the wall or stands in the kitchen, and tap it for full screen.
-3. **Music:** open it on your phone, and choose which screen plays.
+```
+docker compose up -d
+```
 
-If other devices cannot open it, allow Python through the firewall of the computer for private networks.
+## First steps
+
+1. The hub opens in the browser of that computer. In Docker, open port 8090 of the server.
+2. **Settings:** pick your photo and music folders, your city, and the add-ons you want. The top of the page shows the address for your other devices, such as `http://192.168.1.10:8090`.
+3. **Photo frame:** open that address on the spare screen, go to Photo frame and tap it for full screen. Set the screen of the device to stay on.
+4. **Music:** open the address on your own phone, search or paste a link, and choose which screen plays.
+
+**Another device cannot open it?** Both must be on the same Wi-Fi, not the guest network. On Windows, allow Home Hub (Python) through the firewall for private networks.
+
+**Update:** get the new version and put your old `data` folder next to it. With git, run `git pull`.
+
+## Options
 
 | Option | Meaning |
 |---|---|
 | `--port 8090` | Another port |
 | `--data folder` | Where settings, photos and your own add-ons are kept. The default is `data` |
+| `--open` | Open the hub in the browser when it starts |
 | `--lock-settings` | Settings can only be changed on the computer itself |
 | `--only-this-computer` | Do not answer other devices |
 | `--host-name hub.example` | An extra name to open the hub by |
