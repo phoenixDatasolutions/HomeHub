@@ -1,5 +1,6 @@
 """Tries the app on a connected phone or emulator. usage: test_app.py <app.apk> [folder for pictures] [--real]
-It removes the test version of the app first, never the real one.
+It removes the test version of the app first, never the real one, except with --update=<a later version of the real app, signed with the same key>:
+this tries the real app and then the update, so use it only on an empty virtual phone.
 --real is for a phone somebody uses: no restart, the volume goes back, and the app is stopped at the end and does not start by itself."""
 import json
 import os
@@ -11,9 +12,10 @@ import urllib.error
 import urllib.request
 
 REAL = "--real" in sys.argv
-ARGS = [a for a in sys.argv[1:] if a != "--real"]
+UPDATE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--update=")), None)
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 APK, SHOTS = ARGS[0], ARGS[1] if len(ARGS) > 1 else "shots"
-APP, MAIN = "io.github.phoenixdatasolutions.homehub.test", "io.github.phoenixdatasolutions.homehub.MainActivity"
+APP, MAIN = "io.github.phoenixdatasolutions.homehub" + ("" if UPDATE else ".test"), "io.github.phoenixdatasolutions.homehub.MainActivity"
 os.makedirs(SHOTS, exist_ok=True)
 
 
@@ -105,6 +107,7 @@ try:
     started = time.time()
     home = wait(lambda: call("/api/home"), 90, "the hub answers")
     step(f"the hub answers {time.time() - started:.1f} s after the start")
+    wait(lambda: call("/api/addons/thisphone/state")["photos"] >= 20, 20, "the included photos show")
     ids = {c["id"] for c in home["cards"]}
     assert {"kiosk", "thisphone", "timers"} <= ids, ids
     assert not call("/api/settings")["broken"], call("/api/settings")["broken"]
@@ -163,6 +166,13 @@ try:
     time.sleep(25)
     assert [t["label"] for t in call("/api/addons/timers/state")["timers"]] == ["Tea"]
     step("it keeps running behind other apps")
+
+    if UPDATE:
+        adb("install", "-r", UPDATE)
+        adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
+        wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 90, "the photos are still there after the update")
+        assert call("/api/addons/thisphone/state")["shared"] and "later" in adb("shell", f"dumpsys package {APP} | grep versionName")
+        step("an update keeps the photos and the settings")
 
     if REAL:
         adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")

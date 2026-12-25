@@ -14,8 +14,8 @@ android {
         applicationId "io.github.phoenixdatasolutions.homehub"
         minSdk 24
         targetSdk 36
-        versionCode n[0] * 10000 + n[1] * 100 + n[2]
-        versionName hubVersion
+        versionCode n[0] * 10000 + n[1] * 100 + n[2] + (project.hasProperty("later") ? 1 : 0)      // -Plater: to try an update
+        versionName hubVersion + (project.hasProperty("later") ? "-later" : "")
         ndk { abiFilters "arm64-v8a", "armeabi-v7a", "x86_64" }
     }
     signingConfigs {
