@@ -2,7 +2,7 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
-## Not released yet
+## 0.3.0, 25 December 2026
 
 ### Added
 

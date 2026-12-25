@@ -14,6 +14,7 @@ Turn a spare phone, tablet, TV or old laptop into a photo frame, music player an
 - **Photos** from a folder, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
 - **StandBy**, a bedside screen for a phone on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap, a hand or a bump.
+- **Calendar** with your own events, the holidays and festivals of 22 countries, and your Google, Apple or Outlook calendar by its link.
 - **World clock** with your own cities, on the home page and the photo frames.
 - **Messages** such as "Dinner is ready" on every photo frame, and your own **links** on the home page.
 - **Status:** see at once when a device stops answering, the disk is full or the kiosk phone runs low.
@@ -23,6 +24,8 @@ Turn a spare phone, tablet, TV or old laptop into a photo frame, music player an
 The photo frame and the music player are the core. The photo and music sources and everything else are add-ons: switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
 
 ![The home page with lists and timers](docs/home.jpg)
+
+![Six StandBy screens for the bedside](docs/standby.jpg)
 
 ## Get it
 
