@@ -13,6 +13,7 @@ Turn a spare phone, tablet, TV or old laptop into a photo frame, music player an
 - **One home page for every screen:** brightness, volume, night, pause, next and previous photo, from any phone. The photos dim at night by themselves.
 - **Photos** from a folder, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
+- **StandBy**, a bedside screen for a phone on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap, a hand or a bump.
 - **World clock** with your own cities, on the home page and the photo frames.
 - **Messages** such as "Dinner is ready" on every photo frame, and your own **links** on the home page.
 - **Status:** see at once when a device stops answering, the disk is full or the kiosk phone runs low.

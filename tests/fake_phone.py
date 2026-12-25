@@ -54,6 +54,8 @@ class FakePhone:
         s = self.state
         if path in ("/api/status", "/api/health"):
             return s
+        if path == "/api/sensors":
+            return s["sensors"]
         self.asked.append((path, body))
         if path == "/api/brightness":
             s["screen"]["brightness"] = body["value"]

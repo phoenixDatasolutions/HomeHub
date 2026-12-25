@@ -12,7 +12,7 @@ from homehub.hub import Hub
 from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
-PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
+PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
          "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "radio": "/a/radio", "tests": "/a/tests"}
 
 
@@ -166,6 +166,80 @@ def test_calendar_page_and_frame(look, place):
     p.click("Remove Dinner with family")
     p.until("!document.querySelector('#list').innerText.includes('Dinner')")
     a.do("country", "")
+
+
+FACES = ["digital", "float", "flip", "analog", "solar", "words"]
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "photo frame", "TV"])
+def test_standby_faces_fit(look, place, size):
+    p = look("/a/standby?screen=test", size, zone="Asia/Kolkata", start=at(7, 28))
+    p.until("first === false")
+    for face, color in zip(FACES, ("lamp", "rose", "white", "sky", "coral", "leaf")):
+        p.js(f"look({{face: '{face}', color: '{color}'}}); show()")
+        p.until(f"at(document.querySelector('#faces')) === {FACES.index(face)}")
+        p.js("new Promise(r => setTimeout(r, 300))")
+        p.no_sideways()
+        assert p.js("innerWidth") == SIZES[size][0]
+        p.fits(f".{face} .dial" if face == "analog" else f".{face} .info", f".{face} .side" if face == "analog" else f".{face} .time, .{face} .top, .{face} .say")
+        if size.startswith("hub phone"):
+            p.shot(f"StandBy {face} on the {size}")
+
+
+def test_standby_swipe_keeps_the_face(look, place):
+    bed = place.addons["standby"].bed
+    bed.change("swipe", {"face": "digital", "color": "sky"})
+    p = look("/a/standby?screen=swipe")
+    p.until("first === false && document.body.dataset.color === 'sky'")
+    p.js("goTo(document.querySelector('#faces'), 2)")
+    p.until("L.face === 'flip'")
+    for _ in range(40):
+        if bed.look("swipe")["face"] == "flip":
+            break
+        p.js("new Promise(r => setTimeout(r, 50))")
+    assert bed.look("swipe") == {**bed.look("other"), "face": "flip", "color": "sky"}
+    p.js("settings()")
+    p.click("Analog")
+    p.click("violet")
+    p.click("24")
+    p.click("Done")
+    p.until("at(document.querySelector('#faces')) === 3 && document.body.dataset.color === 'violet'")
+    assert bed.look("swipe")["hour24"] is True
+
+
+def test_standby_is_red_in_the_dark(look, place):
+    place.phone.state["sensors"] = {"light": 120, "proximity": 5, "accelerometer": {"x": 6.1, "y": -.5, "z": 7.3}}
+    kiosk = place.addons["kiosk"]
+    kiosk.look()
+    p = look("/a/standby?screen=phone")
+    p.until("S && S.lux === 120")
+    assert not p.js("document.body.classList.contains('dark')")
+    place.phone.state["sensors"]["light"] = 1
+    kiosk.look()
+    p.until("document.body.classList.contains('dark')")
+    p.js("new Promise(r => setTimeout(r, 3100))")
+    p.shot("StandBy in the dark on the hub phone")
+
+
+def test_standby_goes_black_and_wakes(look, place):
+    place.phone.state["sensors"] = {"light": 1, "proximity": 5, "accelerometer": {"x": 6.1, "y": -.5, "z": 7.3}}
+    place.addons["kiosk"].look()
+    place.addons["standby"].bed.change("phone", {"sleep": 1, "sleep_when": "always"})
+    p = look("/a/standby?screen=phone")
+    p.until("S && L.sleep === 1")
+    p.js("touched -= 61000")
+    p.until("asleep()")
+    p.js("new Promise(r => setTimeout(r, 2500))")
+    assert p.js("asleep()")
+    place.phone.state["sensors"]["proximity"] = 0       # a hand over the phone
+    p.until("!asleep()")
+
+
+def test_kiosk_opens_standby(look, place):
+    p = look("/a/kiosk")
+    p.click("Show StandBy on it")
+    p.until("document.body.innerText.includes('StandBy is opening')")
+    assert place.phone.state["webview"]["currentUrl"].endswith("/a/standby?screen=phone")
 
 
 def test_message_shows_on_the_frame_and_goes_away(look, place):

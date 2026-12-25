@@ -66,6 +66,18 @@ class Timers(Addon):
     def state(self):
         return {"timers": self.timers, "alarms": self.alarms(), "ringing": self.ringing, "now": time.time()}
 
+    def coming(self):
+        """The alarm that rings next, also when that is days away."""
+        t, found = time.localtime(), []
+        for a in self.alarms():
+            if a["on"]:
+                for day in range(8):
+                    at = time.mktime((t.tm_year, t.tm_mon, t.tm_mday + day, int(a["time"][:2]), int(a["time"][3:]), 0, 0, 0, -1))
+                    if at > time.time() and (not a["days"] or time.localtime(at).tm_wday in a["days"]):
+                        found.append({"at": at, "label": a["label"]})
+                        break
+        return min(found, key=lambda a: a["at"], default=None)
+
     def card(self):
         if self.ringing:
             return {"icon": "clock", "value": self.ringing["label"], "text": "Ringing now", "actions": [{"label": "Stop", "post": "quiet", "body": {}}]}

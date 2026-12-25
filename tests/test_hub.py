@@ -361,6 +361,17 @@ def at(hour, minute=0, day=10):
     return time.mktime((2024, 1, day, hour, minute, 0, 0, 0, -1))
 
 
+def test_next_alarm_for_standby(hub):
+    import time
+    t = hub.addons["timers"]
+    assert t.coming() is None
+    now = time.localtime()
+    past = time.strftime("%H:%M", time.localtime(time.time() - 120))
+    t.data.set("alarms", [{"id": "a", "on": True, "time": past, "days": [], "label": "Tomorrow"}, {"id": "b", "on": False, "time": past, "days": [], "label": "Off"},
+                          {"id": "c", "on": True, "time": past, "days": [now.tm_wday], "label": "Next week"}])
+    assert t.coming()["label"] == "Tomorrow" and 0 < t.coming()["at"] - time.time() < 90000
+
+
 def test_night_by_the_clock(hub):
     n = hub.lights.night
     assert [n(at(h)) for h in (21, 22, 23, 0, 5, 6, 12)] == [False, True, True, True, True, False, False]

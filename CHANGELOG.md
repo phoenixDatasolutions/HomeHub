@@ -23,6 +23,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Tests** page (switch it on in Settings): every feature with its tests, what failed and why, pictures of the screens, and a simulator that shows any page at the size of a phone, tablet, photo frame, computer or TV.
 - `python tools/run_tests.py` runs all tests in parts at the same time. New tests use the pages in a real browser, with a pretend phone.
 - **Calendar**: your own events, holidays and festivals of 22 countries, and calendars from Google, Apple or Outlook by their iCal link. The home page shows what is next, and the photo frames show the festival or holiday of today under the date.
+- **StandBy**: a bedside screen for a phone or tablet on its charger. Six clock faces to swipe between (digital, floating, flip, analog, sun, words) in eight colours, with the date, the festival of the day, the weather and the next alarm. In the dark it turns red and dim, by the light sensor of a kiosk phone. It can go black after a while and wakes with a tap, a hand over the phone, a bump or a lamp.
 
 ### Fixed
 

@@ -22,7 +22,7 @@ class Kiosk(Addon):
                 Setting("own_light", "Turn down the phone's own screen light at night", "toggle", False)]
 
     def start(self):
-        self.seen, self.lux, self.bright, self.run = None, [], False, object()
+        self.seen, self.lux, self.bright, self.run, self.felt = None, [], False, object(), 0
         if self.setting("address"):
             threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
@@ -59,6 +59,21 @@ class Kiosk(Addon):
                     return
                 if self.hub.lights.night() != night:        # do not wait when somebody pressed Night
                     break
+
+    def stir(self, bed):
+        """While StandBy is black, look at the sensors every second, so that a hand or a bump wakes it."""
+        if time.time() - self.felt < .8:
+            return
+        self.felt = time.time()
+
+        def look():
+            try:
+                v = self.ask("/api/sensors")
+            except HubError:
+                return                  # the phone may be off
+            push = v.get("accelerometer") or {}
+            bed.feel(v.get("light"), v.get("proximity"), [push[k] for k in "xyz"] if len(push) == 3 else None)
+        threading.Thread(target=look, daemon=True).start()
 
     def look(self, run=None):
         try:
@@ -160,4 +175,5 @@ class Kiosk(Addon):
 
     @route("POST", "frame")
     def frame(self, req):
-        self.ask("/api/url", {"url": Handler.hub_address(req) + "/frame?name=Kiosk%20phone&light=phone"})
+        page = "/a/standby?screen=phone" if req.json().get("page") == "standby" else "/frame?name=Kiosk%20phone&light=phone"
+        self.ask("/api/url", {"url": Handler.hub_address(req) + page})
