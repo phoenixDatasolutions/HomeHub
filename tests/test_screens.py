@@ -232,6 +232,16 @@ def test_photos_have_their_sources_on_their_page(look, place):
         place.save_addon("immich", on=False)
 
 
+@pytest.mark.parametrize("size", ["computer", "hub phone upright"])
+def test_the_photo_on_the_home_page_is_not_cut_off(look, size):
+    """A little at the edges is fine, half a plane is not."""
+    p = look("/", size)
+    p.until("document.querySelector('.pane.on img:last-child')?.naturalWidth")
+    seen = p.js("""(() => { const pane = document.querySelector('.pane.on'), i = pane.lastElementChild, r = i.getBoundingClientRect(), part = r.width / r.height / (i.naturalWidth / i.naturalHeight);
+        return pane.classList.contains('whole') ? getComputedStyle(i).objectFit === 'contain' && pane.firstElementChild.src === i.src ? 1 : 0 : Math.min(part, 1 / part); })()""")
+    assert seen >= .8, seen
+
+
 def test_settings_save_themselves(look, place):
     p = look("/settings", "hub phone upright")
     p.until("document.querySelector('[name=night]')")

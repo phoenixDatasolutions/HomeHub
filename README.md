@@ -4,7 +4,7 @@ Turn an old tablet, phone, TV or laptop into a **digital photo frame**, music pl
 
 **[Website and download](https://phoenixdatasolutions.github.io/HomeHub/)**
 
-![Three photos side by side with a large clock on a digital photo frame](docs/frame.jpg)
+![A photo frame with a wooden boathouse on a mountain lake, and a large clock over the photo](docs/frame.jpg)
 
 Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/HomeHub/old-tablet-photo-frame.html), [Immich photo frame](https://phoenixdatasolutions.github.io/HomeHub/immich-photo-frame.html), [old phone as a bedside clock](https://phoenixdatasolutions.github.io/HomeHub/old-phone-bedside-clock.html)
 

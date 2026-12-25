@@ -8,7 +8,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 - **A new look**: white cards on a very pale blue by day, deep navy by night, and one clear blue for everything you can touch. The menu is at the bottom of a phone, near the thumb, and at the side of a wide screen. The logo has the same colors.
 - **Colors**: a new setting for light, dark or automatic. Automatic follows the device you look at.
-- **Whole photos**: the photo frame and StandBy show photos without cutting off their edges, and choose photos that fill the screen together. Switch off "Show whole photos" in the settings to have them fill the screen as before.
+- **Whole photos**: the photo frame and StandBy show photos without cutting off their edges, and choose photos that fill the screen together. Switch off "Show whole photos" in the settings to have them fill the screen as before. The home page does not cut much off a photo either.
 - **Included photos**: 24 photos of planes and landscapes, so that a new photo frame is never empty. They make room as soon as there are photos of your own, or stay next to them if you like. All are free for every use (CC0), and a page in the settings names who took them.
 - **Your own songs**: choose music on your phone, and the hub keeps a copy. It plays on every screen and without internet.
 - **All your music in one place**: the music page shows every source in a line, with its switch. A tap opens what it needs right there: add songs or a station, open Spotify or YouTube Music, paste a link. A pasted link offers to switch its source on. The page with your photos works the same way, and also has the settings of the photo frame.
