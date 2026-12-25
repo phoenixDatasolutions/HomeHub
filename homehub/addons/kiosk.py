@@ -1,6 +1,8 @@
 """An Android phone or tablet that runs FreeKiosk (https://github.com/RushB-fr/freekiosk) as the screen."""
+import dataclasses
 import threading
 import time
+import urllib.parse
 
 from homehub.addon import Addon, HubError, Setting, route
 from homehub.server import Handler
@@ -21,9 +23,16 @@ class Kiosk(Addon):
                 Setting("sensor", "Stay bright while the lamps are on", "toggle", True),
                 Setting("own_light", "Turn down the phone's own screen light at night", "toggle", False)]
 
+    def __init__(self, hub):
+        super().__init__(hub)
+        if hub.device:                  # the hub runs on the phone itself, so there is nothing to fill in
+            self.name, self.enabled = "This phone", True
+            self.about = "Controls the phone the hub runs on: battery, brightness, volume, screen, and what it shows."
+            self.settings = [dataclasses.replace(s, default=True) if s.key == "own_light" else s for s in self.settings if s.key not in ("address", "key")]
+
     def start(self):
         self.seen, self.lux, self.bright, self.run, self.felt = None, [], False, object(), 0
-        if self.setting("address"):
+        if self.hub.device or self.setting("address"):
             threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
     def stop(self):
@@ -31,6 +40,8 @@ class Kiosk(Addon):
         self.hub.lights.set_room(None)
 
     def ask(self, path, body=None):
+        if self.hub.device:
+            return self.hub.device.ask(path, body)
         if not self.setting("address"):
             raise HubError("Fill in the address of the phone in the settings")
         key = self.setting("key")
@@ -45,7 +56,7 @@ class Kiosk(Addon):
         battery, screen = d.get("battery") or {}, d.get("screen") or {}
         return {"battery": battery.get("level"), "charging": bool(battery.get("charging")), "warm": battery.get("temperature"),
                 "brightness": screen.get("brightness"), "on": screen.get("on") is not False and not self.data.get("off"), "volume": (d.get("audio") or {}).get("volume"),
-                "follow": bool((d.get("autoBrightness") or {}).get("enabled")), "lux": (d.get("sensors") or {}).get("light"),
+                "name": self.name, "follow": bool((d.get("autoBrightness") or {}).get("enabled")), "lux": (d.get("sensors") or {}).get("light"),
                 "storage": (d.get("storage") or {}).get("usedPercent")}
 
     # -- in the background -----------------------------------------------------
@@ -144,7 +155,7 @@ class Kiosk(Addon):
         """FreeKiosk without extra rights only turns its own light to 0. It still says that the screen is on, and does not bring the light back by itself."""
         was = self.data.get("off")
         if not on:
-            if not was:
+            if not was and not self.hub.device:
                 s = self.status()
                 self.data.set("off", {"brightness": s["brightness"] or 45, "follow": s["follow"]})
             self.ask("/api/screen/off", {})
@@ -163,9 +174,9 @@ class Kiosk(Addon):
     def card(self):
         s = self.seen
         if not isinstance(s, dict):
-            return {"icon": "phone", "value": "Kiosk phone", "text": s or ("Looking for the phone" if self.setting("address") else "Fill in its address in the settings")}
+            return {"icon": "phone", "value": self.name, "text": s or ("Looking for the phone" if self.hub.device or self.setting("address") else "Fill in its address in the settings")}
         if s["battery"] is None:
-            return {"icon": "phone", "value": "Kiosk phone", "text": "Connected"}
+            return {"icon": "phone", "value": self.name, "text": "Connected"}
         return {"icon": "phone", "value": f"{s['battery']}%", "text": "Phone battery, " + (
             "charging" if s["charging"] else "low. Put it on its charger." if s["battery"] <= LOW else "not charging")}
 
@@ -217,5 +228,5 @@ class Kiosk(Addon):
     def frame(self, req):
         if self.data.get("off"):
             self.screen(True)
-        page = "/a/standby?screen=phone" if req.json().get("page") == "standby" else "/frame?name=Kiosk%20phone&light=phone"
-        self.ask("/api/url", {"url": Handler.hub_address(req) + page})
+        page = "/a/standby?screen=phone" if req.json().get("page") == "standby" else f"/frame?name={urllib.parse.quote(self.name)}&light=phone"
+        self.ask("/api/url", {"url": page if self.hub.device else Handler.hub_address(req) + page})

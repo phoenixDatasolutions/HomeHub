@@ -2,7 +2,11 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
-## Not released yet
+## 0.7.1, 25 December 2026
+
+### Added
+
+- **Android app, in testing.** One spare phone or tablet is the hub and the display, with no computer and without FreeKiosk. It starts by itself after a restart, and the other devices at home get in only when you allow it. GitHub builds it and tries it on virtual phones with Android 8, 11 and 16. See [android](android/README.md).
 
 ### Fixed
 
