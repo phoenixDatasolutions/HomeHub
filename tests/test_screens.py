@@ -233,6 +233,8 @@ def test_quick_taps_keep_their_order(look, place):
     page.js("(() => { const b = document.querySelector('[data-control=music] [data-do=toggle]'); b.click(); b.click(); })()")
     page.until("sent.length === 1", 8)
     assert page.js("sent") == ["resume{}"]
+    place_wait(lambda: music.playing)
+    music.queue, music.playing = [], False      # the next tests find a quiet hub
 
 
 @pytest.mark.parametrize("path, name, kind", [("/a/photos", "a.jpg", "image/jpeg"), ("/a/music_folder", "a.mp3", "audio/mpeg")])
@@ -430,7 +432,7 @@ def test_standby_timer_stopwatch_and_alarms(look, place):
     p.until("S.watch.from && watched() > 1")
     p.click("Lap")
     p.until("S.watch.laps.length === 1")
-    p.click("Pause")
+    p.click("[data-tool=watch] .go")            # Pause, and not the one of the music
     p.until("!S.watch.from && S.watch.sum > 1")
     p.fits("[data-tool=watch] .num", "[data-tool=watch] .line")
     p.shot("StandBy stopwatch on the hub phone")
