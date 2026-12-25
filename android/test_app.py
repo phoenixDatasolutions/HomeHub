@@ -154,6 +154,9 @@ try:
     if not REAL:
         adb("shell", "settings put secure immersive_mode_confirmations confirmed")        # the tip of Android about the whole screen catches the first tap
         adb("shell", "settings put global hide_error_dialogs 1")                          # "Pixel Launcher isn't responding" does, too. Android before 9 does not know this, see clear()
+    if not REAL:
+        shot("0 before the app")                # so that a phone that cannot even take a picture of itself is not mistaken for a fault of the app
+        step("the phone takes pictures")
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     adb("forward", "tcp:18090", "tcp:8090")
     started = time.time()

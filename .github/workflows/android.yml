@@ -73,6 +73,13 @@ jobs:
     needs: signed
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 36, more: ""}
+          # Android's browser draws with Vulkan. On the virtual phone with Android 14 that ended the emulator at the first page of the app.
+          - {api: 34, more: "-feature -Vulkan"}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -92,12 +99,12 @@ jobs:
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ matrix.more }}
           script: python android/test_app.py HomeHub-android.apk shots --update=HomeHub-android-later.apk
       - name: The app or its update failed
         if: steps.first.outcome == 'failure' && hashFiles('shots/phone-is-gone.txt') == ''
@@ -106,17 +113,17 @@ jobs:
         if: steps.first.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ matrix.more }}
           script: python android/test_app.py HomeHub-android.apk shots/again --update=HomeHub-android-later.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures-update
+          name: pictures-update-${{ matrix.api }}
           path: shots
           retention-days: 14
   try:
