@@ -3,6 +3,7 @@ import calendar
 import io
 import json
 import os
+import pathlib
 import shutil
 import threading
 import time
@@ -898,3 +899,19 @@ def test_test_page_shows_results(look, place):
     p.no_sideways()
     p.shot("the test page")
     os.remove(os.path.join(folder, "results.json"))
+
+
+@pytest.mark.parametrize("page", ["index", "how-to-use", "versions"])
+@pytest.mark.parametrize("width", [320, 390])
+def test_the_website_menu_fits_on_a_phone(browser, page, width):
+    """One more link in the menu made it wrap and run into the clock of the front page."""
+    p = browser.page((width, 700, True)).go(pathlib.Path(__file__).resolve().parent.parent.joinpath("docs", page + ".html").as_uri())
+    try:
+        name, *links = p.js("[...document.querySelectorAll('nav[aria-label=Main] a')].map(a => (r => [r.top, r.right, r.bottom])(a.getBoundingClientRect()))")
+        assert len(links) >= 3 and len({round(t) for t, _, _ in links}) == 1 and links[0][0] >= name[2] - 1, "the name, and below it all links in one line"
+        assert max(right for _, right, _ in links) <= width
+        clock = p.js("document.querySelector('#clock')?.getBoundingClientRect().top")
+        assert clock is None or clock >= links[0][2], "the clock starts below the links"
+        p.no_sideways()
+    finally:
+        p.close()
