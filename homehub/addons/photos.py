@@ -1,7 +1,10 @@
 """Photos from a folder on this computer, plus the ones people add from their phone."""
+import datetime
 import hashlib
 import io
+import json
 import os
+import random
 import threading
 import time
 import uuid
@@ -10,13 +13,14 @@ from PIL import Image, ImageOps
 
 from homehub.addon import HubError, PhotoSource, Setting, route
 from homehub import clips, tools
-from homehub.tools import thumbnail
+from homehub.tools import is_screenshot, thumbnail, years_back
 
 KINDS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 IPHONE = (".heic", ".heif")
 LIVE = 6                    # the moving part of a Live Photo is never longer than this, in seconds
 MAX_UPLOAD = 60 * 1024 ** 2
-MOST = 3000
+MOST = 30000                # files to look at
+SHOWN = 3000                # photos on the frame. When there are more, it gets others every day
 
 
 def look_at(path):
@@ -26,12 +30,14 @@ def look_at(path):
         exif = im.getexif()
         if exif.get(274, 1) >= 5:               # turned on its side
             w, h = h, w
-        when = exif.get_ifd(0x8769).get(36867) or exif.get(306) or ""
+        more = exif.get_ifd(0x8769)
+        when, note = more.get(36867) or exif.get(306) or "", more.get(37510) or b""
+        shot = is_screenshot(os.path.basename(path), exif.get(271), w / h, note.decode("latin-1") if isinstance(note, bytes) else note)
     try:
         taken = time.mktime(time.strptime(str(when)[:19], "%Y:%m:%d %H:%M:%S"))
     except (ValueError, OverflowError):
         taken = 0
-    return {"ar": round(w / h, 3), "taken": int(taken)}
+    return {"ar": round(w / h, 3), "taken": int(taken), **({"shot": True} if shot else {})}
 
 
 class Photos(PhotoSource):
@@ -42,10 +48,12 @@ class Photos(PhotoSource):
     settings = [Setting("folder", "Extra folder with photos", "folder", help="For example D:\\Pictures or /home/me/Pictures. Subfolders count too. "
                                                                    "Nothing in it is ever changed."),
                 Setting("videos", "Show videos too, without sound", "toggle", True),
+                Setting("skip_shots", "Leave out screenshots", "toggle", True),
                 Setting("live", "Live Photos move for a moment", "toggle", True)]
 
     def start(self):
-        self.found, self.unread, self.run = {}, 0, object()
+        self.found, self.unread, self.shots, self.run = {}, 0, 0, object()
+        self.known, self.busy = None, threading.Lock()
         threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
     def stop(self):
@@ -63,8 +71,24 @@ class Photos(PhotoSource):
                     return
                 time.sleep(1)
 
+    @property
+    def index(self):
+        return os.path.join(self.hub.path("cache", "photos"), "index.json")
+
     def scan(self, run=None):
-        known, found, fresh, unread = self.data.get("known", {}), {}, {}, 0
+        with self.busy:                             # an upload may come while the folder is being looked at
+            self.look_around(run)
+
+    def look_around(self, run):
+        if self.known is None:
+            try:
+                with open(self.index, encoding="utf-8") as f:
+                    self.known = json.load(f)
+            except (OSError, ValueError):
+                self.known = {}
+            if self.data.get("known"):          # kept here by earlier versions
+                self.data.set("known", {})
+        known, found, fresh, unread, shots, shown = self.known, {}, {}, 0, 0, time.time()
         kinds = KINDS + IPHONE if tools.HEIC else KINDS
         for folder in filter(None, (self.added, self.setting("folder"))):
             for base, dirs, files in os.walk(folder):
@@ -84,6 +108,9 @@ class Photos(PhotoSource):
                     except Exception:
                         continue                # not a picture after all
                     fresh[key] = info
+                    if info.get("shot") and folder != self.added and self.setting("skip_shots"):
+                        shots += 1
+                        continue
                     id = hashlib.sha256(key.encode()).hexdigest()[:20]
                     if "secs" not in info:
                         found[id] = stills[stem] = dict(info, path=path)
@@ -92,16 +119,27 @@ class Photos(PhotoSource):
                             stills[stem]["clip"] = path
                     elif self.setting("videos"):
                         found[id] = dict(info, path=path)
+                    if run and time.time() - shown > 10:                # the first look at a large folder takes minutes, so show what is there
+                        self.found, shown = dict(found), time.time()
+                        self.hub.emit("photos", {})
         changed = {(k, v.get("clip")) for k, v in found.items()} != {(k, v.get("clip")) for k, v in self.found.items()}
-        self.found, self.unread = found, unread
+        self.found, self.unread, self.shots = found, unread, shots
         if fresh != known:
-            self.data.set("known", fresh)
+            self.known = fresh
+            with open(self.index + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(fresh, f, ensure_ascii=False)
+            os.replace(self.index + ".tmp", self.index)
         if changed:
             self.hub.emit("photos", {})
 
     def photos(self):
+        found, today = self.found, datetime.date.today()
+        if len(found) > SHOWN:
+            then = years_back(today, 3)
+            some = set(random.Random(today.toordinal()).sample(list(found), SHOWN))
+            found = {k: v for k, v in found.items() if k in some or v["taken"] and datetime.date.fromtimestamp(v["taken"]) in then}
         return [{"id": k, "ar": v["ar"], "taken": v["taken"], "place": "", **({"video": v["secs"]} if "secs" in v else {"live": True} if "clip" in v else {})}
-                for k, v in self.found.items()]
+                for k, v in found.items()]
 
     def photo(self, id, width):
         p = self.found.get(id)
@@ -118,7 +156,7 @@ class Photos(PhotoSource):
         films = sum("secs" in v for v in self.found.values())
         n = len(self.found) - films
         return {"icon": "photo", "value": f"{n} photo" + ("" if n == 1 else "s") + (f", {films} video" + ("" if films == 1 else "s") if films else ""),
-                "text": "Add some from your phone" if not self.found else "On the photo frame"}
+                "text": "Add some from your phone" if not self.found else f"{self.shots} screenshot{'s' * (self.shots > 1)} left out" if self.shots else "On the photo frame"}
 
     @route("GET", "mine")
     def mine(self, req):

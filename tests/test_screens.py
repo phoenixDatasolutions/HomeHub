@@ -166,6 +166,29 @@ def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
         photos.scan()
 
 
+def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
+    exif, today = Image.Exif(), time.localtime()
+    year = today.tm_year - 3 if (today.tm_mon, today.tm_mday) != (2, 29) else today.tm_year - 4
+    exif[306] = f"{year}:{today.tm_mon:02}:{today.tm_mday:02} 12:00:00"
+    Image.open(io.BytesIO(scene(1500, 1000, 2))).save(tmp_path / "old.jpg", exif=exif)
+    photos = place.addons["photos"]
+    place.save_addon("photos", settings={"folder": str(tmp_path)})
+    place.save_hub_settings({"look": "wall"})
+    try:
+        photos.scan()
+        frame = look("/frame", "photo frame")
+        frame.until("document.querySelector('.scene.on')")
+        frame.js("""(async () => { for (let i = 0; i < 40 && !document.querySelector('#stage').lastElementChild.innerText.includes('ago today'); i++) {
+            document.querySelector('#on').click(); await new Promise(r => setTimeout(r, 400)); } })()""")
+        frame.until("document.querySelector('#stage').lastElementChild.innerText.includes('%s years ago today')" % (today.tm_year - year))
+        frame.js("new Promise(r => setTimeout(r, 2000))")
+        frame.shot("this day in an earlier year on the photo frame")
+    finally:
+        place.save_hub_settings({"look": "mix"})
+        place.save_addon("photos", settings={"folder": ""})
+        photos.scan()
+
+
 def test_night_button_dims_the_frame(look, place):
     home, frame = look("/", "small phone"), look("/frame")
     frame.until("document.querySelector('#time').innerText")

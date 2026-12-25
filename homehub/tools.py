@@ -1,7 +1,9 @@
 """Small helpers that several add-ons share."""
+import datetime
 import io
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,6 +19,41 @@ try:                                # photos from an iPhone need a small free pa
     HEIC = True
 except Exception:
     HEIC = False
+
+
+SHOT = re.compile(r"screen[ _-]?(shot|cap|rec)|bildschirmfoto|schermafbeelding|capture d.{1,2}.cran|captura de (pantalla|tela)|schermata|^scr[_-]", re.I)
+
+
+def is_screenshot(name, make, ar, note=""):
+    """A picture of a phone's screen instead of a photo. When in doubt it is a photo."""
+    if SHOT.search(name) or "screenshot" in str(note).lower():
+        return True
+    return not make and (ar <= .49 or ar <= .6 and name.lower().endswith(".png"))       # no camera, and as narrow as a phone
+
+
+def years_back(day, reach=0):
+    """The same day in earlier years, and up to `reach` days around it: {date: years ago}."""
+    out = {}
+    for years in range(60, 0, -1):
+        try:
+            then = day.replace(year=day.year - years)
+        except ValueError:                                  # 29 February
+            then = day.replace(year=day.year - years, day=28)
+        out.update({then + datetime.timedelta(n): years for n in range(-reach, reach + 1)})
+    return out
+
+
+def on_this_day(photos, day=None):
+    """Mark photos of this day in earlier years with "ago": the number of years. If there are none, take those of the same week and add "near"."""
+    dates = [(p, datetime.date.fromtimestamp(p["taken"])) for p in photos if p.get("taken")]
+    for reach in (0, 3):
+        then = years_back(day or datetime.date.today(), reach)
+        found = [(p, then[d]) for p, d in dates if d in then]
+        for p, years in found:
+            p.update({"ago": years, "near": True} if reach else {"ago": years})
+        if found:
+            break
+    return photos
 
 
 def shrink(source, width):

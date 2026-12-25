@@ -9,6 +9,7 @@ Turn a spare phone, tablet, TV or old laptop into a photo frame, music player an
 ## What it does
 
 - **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
+- **On this day:** photos from this day in earlier years come by more often, with how long ago it was. Screenshots are left out. Nothing is ever deleted.
 - **Music** from a folder, internet radio, or a pasted YouTube, YouTube Music or Spotify link. Pick a song on your phone, hear it on the hub.
 - **One home page for every screen:** brightness, volume, night, pause, next and previous photo, from any phone. The photos dim at night by themselves.
 - **Photos** from a folder, also iPhone photos, videos and Live Photos, from [Immich](https://immich.app), or sent from any phone at home.

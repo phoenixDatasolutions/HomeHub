@@ -2,6 +2,14 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## 0.5.0, 25 December 2026
+
+### Added
+
+- **On this day**: photos of this day in earlier years come by more often, with "3 years ago today" on them. When there are none, those of the same week. Immich looks through the last 15 years for them.
+- **Screenshots are left out** of the photo folder and Immich. They are recognised by their name, by the note phones put in them, or by the shape of a phone without a camera behind it. Photos you add on purpose are always shown. Can be switched off.
+- The photo folder may now hold 30,000 pictures. The frame gets 3,000 of them, others every day.
+
 ## 0.4.0, 25 December 2026
 
 ### Added

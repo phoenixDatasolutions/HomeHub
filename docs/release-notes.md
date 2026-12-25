@@ -4,12 +4,12 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
-New in 0.4.0:
-- **iPhone photos** in HEIC format are shown straight from the folder. Nothing to convert, nothing to install.
-- **Videos** (MP4 and MOV) play now and then between the photos, always without sound.
-- **Live Photos** move for a moment. Keep the photo and its short video in the same folder, with the same name.
+New in 0.5.0:
+- **On this day:** photos from this day in earlier years come by more often, with "3 years ago today" on them. If there are none, you see those of the same week.
+- **No more screenshots** between your photos. They stay in your folder and are only left out of the frame. Photos you add on purpose are always shown.
+- **Large photo folders:** up to 30,000 pictures, with a different selection every day.
 
-Both can be switched off in the settings. A screen that cannot play a video shows the next picture instead.
+The first two can be switched off in the settings.
 
 **To update:** put your folder `data` next to the new version. Your settings and photos stay.
 
