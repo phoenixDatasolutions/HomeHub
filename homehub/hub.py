@@ -20,6 +20,7 @@ LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"
 HUB_SETTINGS = [
     Setting("home", "Name of your home", default="Home"),
     Setting("look", "Photo style", "choice", "mix", choices=LOOKS),
+    Setting("whole", "Show whole photos", "toggle", True, help="Off: photos fill the screen, and their edges may be cut off."),
     Setting("seconds", "Seconds per photo", "number", 14, low=4, high=3600),
     Setting("clock", "Clock on the photos", "toggle", True),
     Setting("captions", "Date and place on the photos", "toggle", True),

@@ -310,6 +310,33 @@ def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
         photos.scan()
 
 
+SEEN = """(() => { document.getAnimations().forEach(a => { try { a.finish(); } catch {} });
+  return [...[...document.querySelectorAll('.scene.on')].pop().querySelectorAll('.tile')].map(t => {
+    const m = [...t.querySelectorAll('img')].pop(), r = m.getBoundingClientRect(), T = t.getBoundingClientRect(), ar = m.naturalWidth / m.naturalHeight;
+    const w = Math.max(r.width, r.height * ar), h = w / ar;       // the picture covers its box
+    return (Math.min(r.right, T.right, innerWidth) - Math.max(r.left, T.left, 0)) * (Math.min(r.bottom, T.bottom, innerHeight) - Math.max(r.top, T.top, 0)) / (w * h); }); })()"""
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "tablet"])
+@pytest.mark.parametrize("style", ["wall", "cinema", "gallery"])
+def test_photos_are_not_cut_off(look, place, style, size):
+    frame = look("/frame?look=" + style, size)
+    for _ in range(4):
+        frame.until("document.querySelector('.scene.on .tile img')")
+        seen = frame.js(SEEN)
+        assert seen and min(seen) > .94, "a part of a photo is missing"
+        frame.js("window.old = [...document.querySelectorAll('.scene.on')].pop(); 1")
+        send(place, "/api/frame/step", {"by": 1})
+        frame.until("[...document.querySelectorAll('.scene.on')].pop() !== old")
+    if style == "wall" and size == "hub phone upright":
+        place.save_hub_settings({"whole": False})
+        try:
+            frame.until("!document.querySelector('.scene.on:last-child .back, .scene.on:last-child.whole') && document.querySelector('.scene.on:last-child .tile img')")      # who likes a full screen better still gets it
+            assert frame.js("[...document.querySelectorAll('.scene.on:last-child .tile')].reduce((s, t) => s + t.offsetWidth * t.offsetHeight, 0) / innerWidth / innerHeight") > .98
+        finally:
+            place.save_hub_settings({"whole": True})
+
+
 def test_night_button_dims_the_frame(look, place):
     home, frame = look("/", "small phone"), look("/frame")
     frame.until("document.querySelector('#time').innerText")
