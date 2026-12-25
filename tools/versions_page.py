@@ -75,7 +75,7 @@ def page():
 
 
 SIGN = ('<footer><p class="by"><img src="icon.svg" width="40" height="40" alt=""><span>Made with <span class="heart" role="img" aria-label="love">&#9829;</span> by Smit<small>&copy; 2026 Smit</small></span></p>'
-        f'<span>Home Hub by Phoenix Solutions, MIT licence</span><a href="versions.html">All versions</a><a href="{REPO}">Source code</a><a href="{REPO}/issues">Report a problem</a></footer>')
+        f'<span>Home Hub by Phoenix Solutions, MIT licence</span><a href="versions.html">All versions</a><a href="{REPO}">Source code</a><a href="{REPO}/issues">Report a problem</a><a href="privacy.html">Privacy</a></footer>')
 
 if __name__ == "__main__":
     with open(os.path.join(ROOT, "docs", "versions.html"), "w", encoding="utf-8", newline="\n") as f:

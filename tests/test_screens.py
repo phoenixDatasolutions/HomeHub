@@ -16,7 +16,7 @@ from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
 PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
-         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "radio": "/a/radio", "tests": "/a/tests"}
+         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests"}
 
 
 def scene(w, h, n):
