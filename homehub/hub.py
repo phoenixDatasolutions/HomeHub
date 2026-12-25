@@ -27,6 +27,7 @@ HUB_SETTINGS = [
     Setting("seconds", "Seconds per photo", "number", 14, low=4, high=3600),
     Setting("clock", "Clock on the photos", "toggle", True),
     Setting("captions", "Date and place on the photos", "toggle", True),
+    Setting("video", "Video of YouTube on the photos", "toggle", False, help="Off: only the name of the song and its buttons. Tap the name to see the video, for example to skip an advert."),
     Setting("memories", "On this day: photos from earlier years more often", "toggle", True),
     Setting("night", "Dim the photos at night", "toggle", True),
     Setting("night_level", "How dark at night", "choice", "dim", choices=[["soft", "Slightly dim"], ["dim", "Dim"], ["dark", "Very dark"], ["black", "Black"]]),
@@ -81,14 +82,115 @@ class Music:
         self.speaker = None
         self.error = ""
         self.failed = 0
+        self.moved = 0              # when the song last got further
+        self.hushed = None          # the song that waits for the end of a chime
+        self.kept = hub.store("music")          # the list, the favourites and what was played, also after a restart
+        self.queue = [t for t in self.kept.get("queue", []) if isinstance(t, dict)]
+        self.index = max(0, min(len(self.queue) - 1, int(self.kept.get("index", 0))))
+
+    @property
+    def similar(self):
+        return self.hub.config.get("similar", True)
+
+    def keep(self):
+        if self.kept.get("queue", []) != self.queue or self.kept.get("index", 0) != self.index:
+            with self.kept.lock:
+                self.kept.values.update(queue=list(self.queue), index=self.index)
+                self.kept.save()
+
+    @staticmethod
+    def same(a, b):
+        return a.get("id") == b.get("id") and a.get("source") == b.get("source")
+
+    def lists(self):
+        return {"liked": self.kept.get("liked", []), "lately": self.kept.get("lately", [])}
+
+    def like(self, t):
+        """A favourite: a song or a playlist. The second time takes it away."""
+        if t.get("list"):
+            source = self.hub.addon(str(t.get("source", "")))
+            if not isinstance(source, MusicSource) or not re.fullmatch(r"[\w-]{1,80}", str(t.get("id", ""))):
+                raise HubError("This is not a playlist")
+            art = str(t.get("art") or "")
+            t = {"id": t["id"], "title": str(t.get("title", ""))[:300], "artist": str(t.get("artist", ""))[:300], "art": art if re.match(r"https?://|/(?!/)", art) else "", "source": source.id, "list": True}
+        else:
+            t = self.hub.check_track(t)
+        liked = self.lists()["liked"]
+        rest = [x for x in liked if not self.same(x, t)]
+        self.kept.set("liked", rest if len(rest) < len(liked) else [t, *rest][:100])
+
+    def played(self):
+        now = {k: v for k, v in self.queue[self.index].items() if k != "auto"}
+        lately = self.lists()["lately"]
+        if not lately or not self.same(lately[0], now):
+            self.kept.set("lately", [now, *(x for x in lately if not self.same(x, now))][:30])
+            self.hub.emit("favourites", {})
+
+    def hush(self, on):
+        """A timer, an alarm or a message with a sound: the music waits, and goes on afterwards unless somebody touched it."""
+        with self.lock:
+            if on and self.playing:
+                self.playing, self.hushed = False, self.turn
+            elif not on and self.hushed == self.turn and not self.playing and self.queue:
+                self.playing, self.hushed, self.moved = True, None, time.time()
+            else:
+                return
+        self.tell()
+
+    def play_liked(self, key):
+        """Favourites by name, for an alarm: "songs" for all songs, or "source id" for one song or playlist."""
+        liked = self.lists()["liked"]
+        songs = [t for t in liked if not t.get("list")]
+        one = next((t for t in liked if key == f"{t.get('source')} {t.get('id')}"), None)
+        if one and one.get("list"):
+            source = self.hub.addon(one["source"])
+            songs = self.hub._guard(source, lambda: source.songs_of(one["id"]), []) if self.hub.is_on(source) else []
+            songs = [dict(t, source=source.id) for t in songs or []]
+        elif one:
+            songs = [one]
+        elif key != "songs":
+            songs = []
+        if songs:
+            self.command("play", {"tracks": songs})
+
+    def refill(self):
+        """The last song plays: songs that fit go after it."""
+        with self.lock:
+            if not (self.similar and self.playing and self.queue and self.index == len(self.queue) - 1):
+                return
+            turn, last = self.turn, self.queue[self.index]
+        source = self.hub.addons.get(last.get("source"))
+        if not isinstance(source, MusicSource) or type(source).similar is MusicSource.similar or not self.hub.is_on(source):
+            return
+        found = self.hub._guard(source, lambda: source.similar(last), []) or []
+        with self.lock:
+            if turn != self.turn or self.index != len(self.queue) - 1:
+                return              # somebody chose something else in the meantime
+            new = [dict(t, source=source.id) for t in found if not any(self.same(dict(t, source=source.id), q) for q in self.queue)][:20]
+            self.queue += [dict(self.hub.check_track(t), auto=True) for t in new]
+            drop = max(0, self.index - 50)          # it can go on for days
+            self.queue, self.index = self.queue[drop:], self.index - drop
+        if new:
+            self.tell()
+
+    def stuck(self):
+        """A player of a music service that does not get anywhere, also not after the longest adverts."""
+        with self.lock:
+            waits = self.playing and self.queue and self.speaker and self.queue[self.index].get("play", {}).get("type") == "script" and self.speaker in [s["id"] for s in self.hub.screens()]
+            if not waits or not self.moved or time.time() - self.moved < 90:
+                return
+            self.moved, body = time.time(), {"turn": self.turn, "speaker": self.speaker, "error": "This song does not start", "skip": True}
+        self.report(body)
 
     def state(self):
         with self.lock:
-            return {"queue": self.queue, "index": self.index, "playing": self.playing, "volume": self.volume,
+            return {"similar": self.similar, "liked": [[t.get("source"), t.get("id")] for t in self.lists()["liked"]], "queue": self.queue, "index": self.index, "playing": self.playing, "volume": self.volume,
                     "position": self.position, "duration": self.duration, "turn": self.turn, "seek": self.seek,
                     "speaker": self.speaker, "error": self.error, "sleep_at": self.sleep_at, "screens": self.hub.screens()}
 
     def tell(self):
+        with self.lock:
+            self.keep()
         self.hub.emit("music", self.state())
 
     def pick_speaker(self):
@@ -101,26 +203,57 @@ class Music:
     def go(self, index):
         self.index, self.position, self.duration, self.seek, self.error = index, 0.0, 0.0, None, ""
         self.turn += 1
-        self.playing = True
+        self.playing, self.moved = True, time.time()
         self.pick_speaker()
+        if index == len(self.queue) - 1:
+            threading.Thread(target=self.refill, daemon=True).start()
 
     def command(self, name, body):
         with self.lock:
+            if name in ("pause", "resume", "clear"):
+                self.hushed = None
             if name == "play":
                 tracks = [self.hub.check_track(t) for t in (body.get("tracks") or [])[:500]]
                 if not tracks:
                     raise HubError("Nothing to play")
                 self.queue, self.failed = tracks, 0
                 self.go(max(0, min(len(tracks) - 1, int(body.get("index", 0)))))
-            elif name == "add":
-                self.queue.append(self.hub.check_track(body.get("track") or {}))
-                if len(self.queue) == 1:
+            elif name == "now":             # this song at once. What was chosen stays after it, what came by itself goes.
+                track = self.hub.check_track(body.get("track") or {})
+                past, coming = self.queue[:self.index + 1], [t for t in self.queue[self.index + 1:] if not t.get("auto")]
+                self.queue, self.failed = [*past, track, *coming], 0
+                self.go(len(past))
+            elif name == "add":             # after what was chosen, before what came by itself
+                tracks = [self.hub.check_track(t) for t in (body.get("tracks") or [body.get("track") or {}])[:100]]
+                at = next((i for i in range(self.index + 1, len(self.queue)) if self.queue[i].get("auto")), len(self.queue))
+                empty = not self.queue
+                self.queue[at:at] = tracks
+                if empty:
                     self.go(0)
+            elif name == "remove" and 0 <= int(body.get("index", -1)) < len(self.queue):
+                at, on = int(body["index"]), self.playing
+                if len(self.queue) == 1:
+                    return self.command("clear", {})
+                del self.queue[at]
+                if at < self.index:
+                    self.index -= 1
+                elif at == self.index:
+                    self.go(min(at, len(self.queue) - 1))
+                    self.playing = on
+            elif name == "like":
+                self.like(body.get("track") or {})
+                self.hub.emit("favourites", {})
+            elif name == "similar":
+                self.hub.config.set("similar", bool(body.get("on")))
+                if body.get("on"):
+                    threading.Thread(target=self.refill, daemon=True).start()
+                else:
+                    self.queue = [t for i, t in enumerate(self.queue) if i <= self.index or not t.get("auto")]
             elif name == "jump" and 0 <= int(body.get("index", -1)) < len(self.queue):
                 self.go(int(body["index"]))
             elif name == "resume" and self.queue:
                 self.pick_speaker()
-                self.playing, self.error = True, ""
+                self.playing, self.error, self.moved = True, "", time.time()
             elif name == "pause":
                 self.playing = False
             elif name == "next":
@@ -200,9 +333,12 @@ class Music:
                 self.step(1)
             else:
                 if "position" in body:
+                    if float(body.get("position") or 0) != self.position:
+                        self.moved = time.time()
                     self.position, self.duration = float(body.get("position") or 0), float(body.get("duration") or 0)
-                if self.position > 5:
+                if self.position > 5 and self.queue:
                     self.failed, self.error = 0, ""
+                    self.played()
                 if isinstance(body.get("playing"), bool) and body["playing"] != self.playing:
                     self.playing = body["playing"]      # paused with the buttons of an embedded player
                 else:
@@ -414,7 +550,7 @@ class Hub:
 
     def watch(self):
         while True:
-            for job in (self.lights.check, self.music.doze, self.backups.daily):
+            for job in (self.lights.check, self.music.doze, self.music.stuck, self.backups.daily):
                 try:
                     job()
                 except Exception:
@@ -479,7 +615,7 @@ class Hub:
             raise HubError("Not found", 404)
         return [{"id": a.id, "name": a.name, "about": a.about, "short": a.short, "icon": a.icon, "on": self.is_on(a), "problem": self.problems.get(a.id, ""),
                  "text": (self._guard(a, a.summary, "") or "") if self.is_on(a) else "", "page": "/a/" + a.id if a.page else "",
-                 "sites": [{"name": n, "url": u} for n, u in a.sites], "hosts": list(a.hosts),
+                 "sites": [{"name": n, "url": u} for n, u in a.sites], "hosts": list(a.hosts), "finds": getattr(a, "finds", True),
                  "settings": [s.public(self.addon_settings(a.id).get(s.key, s.default)) for s in a.settings]}
                 for a in self.addons.values() if isinstance(a, wanted)]
 
@@ -535,12 +671,16 @@ class Hub:
             self.notices.pop(addon.id, None)
             self.notices[addon.id] = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}, "more": more}
         self.emit("notice", self.notice)
+        if sound:
+            self.music.hush(True)
 
     def hide_notice(self, addon):
         with self._lock:
             gone = self.notices.pop(addon.id, None)
         if gone:
             self.emit("notice", self.notice)        # another one may be waiting underneath
+            if not any(n["sound"] for n in list(self.notices.values())):
+                self.music.hush(False)
 
     # -- screens that are open now --------------------------------------------
     def connect(self, id, name, kind):

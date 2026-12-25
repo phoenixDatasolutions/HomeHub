@@ -11,7 +11,7 @@ What is in place:
 - **Only the files it should serve.** Pages, photos and music are looked up by id; paths from a request are never used to open a file outside the web folders.
 - **Your own files are only read.** The hub can remove photos that were added through the hub, nothing else.
 - **Uploaded photos lose their GPS position**, are decoded and saved again, and have a size limit.
-- **Few dependencies:** Python's standard library and Pillow.
+- **Few dependencies:** Python's standard library, Pillow for photos and segno for the code with the address.
 
 Add-ons are programs. One in `data/addons` can do everything your user account can do, so only use add-ons you have read or trust. They can only be put there on the computer itself, never through the web pages.
 

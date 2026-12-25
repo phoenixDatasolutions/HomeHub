@@ -40,24 +40,28 @@ class Timers(Addon):
                 self.timers = [t for t in self.timers if t["end"] > now]
                 self.data.set("timers", self.timers)
                 if now - due[-1]["end"] < RING_FOR:             # not after the computer slept through it
-                    self.ring(due[-1]["label"] or "Time is up", now)
+                    self.ring(due[-1]["label"] or "Time is up", now, due[-1].get("play", ""))
             minute = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
             if minute != self.last:
                 self.last, day = minute, time.localtime(now).tm_wday
                 hits = [a for a in self.alarms() if a["on"] and a["time"] == minute[-5:] and (not a["days"] or day in a["days"])]
                 if hits:
-                    self.ring(hits[0]["label"] or "Alarm", now)
+                    self.ring(hits[0]["label"] or "Alarm", now, next((a["play"] for a in hits if a.get("play")), ""))
                     once = [a["id"] for a in hits if not a["days"]]
                     self.data.set("alarms", [dict(a, on=False) if a["id"] in once else a for a in self.alarms()])
             if self.ringing and now - self.ringing["since"] > RING_FOR:
                 self.ring(None, now)
 
-    def ring(self, label, now=0):
-        self.ringing = {"label": label, "since": now} if label else None
+    def ring(self, label, now=0, play=""):
+        """play: the favourites that start when the alarm is over."""
+        after = "" if label else (self.ringing or {}).get("play", "")
+        self.ringing = {"label": label, "since": now, "play": play} if label else None
         if label:
             self.hub.show_notice(self, label, sound=True, button="Stop", post="quiet", more={"label": "10 more minutes", "post": "snooze"})
         else:
             self.hub.hide_notice(self)
+        if after:
+            threading.Thread(target=self.hub.music.play_liked, args=(after,), daemon=True).start()
         self.changed()
 
     def changed(self):
@@ -117,7 +121,7 @@ class Timers(Addon):
         days = sorted({d for d in b.get("days") or [] if d in range(7)})
         with self.lock:
             self.data.set("alarms", self.alarms() + [{"id": uuid.uuid4().hex[:8], "time": b["time"], "days": days, "on": True,
-                                                      "label": str(b.get("label", "")).strip()[:60]}])
+                                                      "label": str(b.get("label", "")).strip()[:60], "play": str(b.get("play", ""))[:120]}])
         self.changed()
 
     @route("POST", "switch")
@@ -152,7 +156,7 @@ class Timers(Addon):
         """Ring again in ten minutes, with the same words."""
         with self.lock:
             if self.ringing:
-                self.timers = self.timers + [{"id": uuid.uuid4().hex[:8], "label": self.ringing["label"], "end": time.time() + SNOOZE, "of": SNOOZE}]
+                self.timers = self.timers + [{"id": uuid.uuid4().hex[:8], "label": self.ringing["label"], "end": time.time() + SNOOZE, "of": SNOOZE, "play": self.ringing.pop("play", "")}]
                 self.data.set("timers", self.timers)
                 self.ring(None)
 

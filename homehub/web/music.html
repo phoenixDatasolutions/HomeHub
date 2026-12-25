@@ -4,7 +4,7 @@
 <style>
 .where{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:18px}#box{margin:16px 0;max-width:100%}
 .rows .playing{color:var(--lamp)}.pick{background:none;color:inherit;font-weight:400;padding:0;text-align:left;justify-content:flex-start;border-radius:12px;min-height:48px;gap:12px}.pick:hover{background:none;color:var(--lamp)}
-#find{flex-wrap:nowrap;margin-bottom:6px}#find input{min-width:0;flex:1 1 0}#results{margin-top:8px}
+#find{flex-wrap:nowrap;margin-bottom:6px}#find input{min-width:0;flex:1 1 0}#results{margin-top:8px}#found h3{margin:14px 0 4px}.like[aria-pressed=true],.like[aria-pressed=true]:hover{background:none;color:var(--lamp)}.like[aria-pressed=true] .icon{fill:currentColor}#found>.line{margin:6px 0 10px}.rows .from{min-height:0;padding:12px 0 2px;color:var(--soft);font-size:15px}
 @media(min-width:1000px),(min-width:720px) and (max-height:520px){main{max-width:1160px;display:grid;grid-template:auto auto 1fr/minmax(0,1fr) minmax(0,1.05fr);gap:0 14px;align-items:start}h1{grid-column:1/-1}#from{grid-area:2/2/4/3}}
 /* A phone on its side: the player and every source fit on the screen together. */
 @media(min-width:720px) and (max-height:520px){main{padding-top:10px}h1,#from h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}main>.card{padding:12px 16px}#find{margin:0 0 2px}.source .top{min-height:56px}.source .name{padding:4px 0}.source .name small:not(.bad){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.where{margin-top:8px}#from{grid-area:1/2/4/3}}
@@ -18,7 +18,9 @@
 <form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, station or link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
 <div id="results" hidden><div id="found"></div><button id="back" style="margin-top:14px">Back to your music</button></div>
 <ul id="sources"></ul></section>
-<section id="up" class="card" hidden><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></section>
+<section id="up" class="card" hidden><h2>Up next</h2><ul id="queue" class="rows"></ul><label class="tick"><input type="checkbox" role="switch" id="similar"><span>Keep going with similar songs</span></label><button id="clear" style="margin-top:14px">Clear the list</button></section>
+<section id="likes" class="card" hidden><h2>Favourites</h2><ul id="liked" class="rows"></ul><button id="playlikes" style="margin-top:14px">Play favourite songs</button></section>
+<section id="before" class="card" hidden><h2>Played lately</h2><ul id="lately" class="rows"></ul></section>
 </main><script src="/web/controls.js"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, clock, toast, screenId, controls, sendFiles} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
@@ -27,8 +29,9 @@ bar();
 const cmd = (c, b) => post('/api/music/' + c, b);
 const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
 const hub = controls(); Controls.mount($('#deck'), 'music', {size: 'page'});
+let M = {liked: []};
 function draw(s) {
-  hub.events.music(s);
+  M = s; hub.events.music(s); hearts();
   const w = $('#where');
   w.replaceChildren(...(s.screens.some(x => x.id === s.speaker) ? [] : [h('option', {value: ''}, 'Pick a screen')]),
     ...s.screens.filter(x => x.kind === 'frame').map(x => h('option', {value: x.id}, x.name)), h('option', {value: screenId}, 'This device'));
@@ -36,19 +39,44 @@ function draw(s) {
   $('#sleep').replaceChildren(h('option', {value: ''}, s.sleep_at ? 'Stops at ' + clock(new Date(s.sleep_at * 1000)) : 'Keep playing'), ...(s.sleep_at ? [h('option', {value: 0}, 'Keep playing')] : []), ...[15, 30, 45, 60, 90].map(m => h('option', {value: m}, m + ' minutes')));
   $('#here').hidden = !(s.playing && s.queue.length && !s.speaker);            // nowhere to play yet, so offer the nearest place
   $('#up').hidden = !s.queue.length;
-  $('#queue').replaceChildren(...s.queue.map((q, i) => h('li', {}, h('button', {class: 'pick grow' + (i === s.index ? ' playing' : ''), onclick: act(() => cmd('jump', {index: i}))}, h('span', {}, q.title, h('small', {}, q.artist))))));
+  $('#similar').checked = s.similar; const auto = s.queue.findIndex((q, i) => i > s.index && q.auto);
+  $('#queue').replaceChildren(...s.queue.flatMap((q, i) => i < s.index ? [] : [i === auto && h('li', {class: 'from'}, 'Similar songs'), h('li', {}, h('button', {class: 'pick grow' + (i === s.index ? ' playing' : ''), onclick: act(() => cmd('jump', {index: i}))}, h('span', {}, q.title, h('small', {}, q.artist))), q.play && heart(q),
+    h('button', {class: 'bare', 'aria-label': 'Remove ' + q.title, onclick: act(() => cmd('remove', {index: i}))}, icon('cross')))].filter(Boolean)));
   speaker.update(s);
 }
 $('#here').onclick = act(() => cmd('speaker', {id: screenId}));
 $('#clear').onclick = act(() => cmd('clear'));
+$('#similar').onchange = act(e => cmd('similar', {on: e.target.checked}));
 $('#sleep').onchange = act(e => e.target.value && cmd('sleep', {minutes: +e.target.value}));
 $('#where').onchange = act(e => e.target.value && cmd('speaker', {id: e.target.value}));
 
 /* ---- a list of songs: a tap plays from there, the plus puts one at the end of the list ---- */
 const search = (q, source = '') => get('/api/music/search?' + new URLSearchParams({q, source}));
-const songs = (list, more = () => null) => list.map((t, i) => h('li', {}, h('button', {class: 'pick grow', onclick: act(() => cmd('play', {tracks: list, index: i}))},
-  t.art && h('img', {src: t.art, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer'}), h('span', {}, t.title, t.artist && h('small', {}, t.artist))), more(t),
+const face = t => [t.art && h('img', {src: t.art, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer'}), h('span', {}, t.title, (t.artist || t.length) && h('small', {}, [t.artist, t.length].filter(Boolean).join(' \u00b7 ')))];
+const likes = key => String(M.liked.some(l => l.join(' ') === key));
+const heart = t => { const key = t.source + ' ' + t.id; return h('button', {class: 'bare like', 'data-key': key, 'aria-pressed': likes(key), 'aria-label': 'Favourite: ' + t.title, onclick: act(() => cmd('like', {track: t}))}, icon('heart')); };
+const hearts = () => document.querySelectorAll('.like').forEach(b => b.setAttribute('aria-pressed', likes(b.dataset.key)));
+/* From YouTube Music one song plays at once, and what you chose before stays after it. A list of your own plays on from the song you tap. */
+const songs = (list, more = () => null, alone = t => t.source === 'youtube') => list.map((t, i) => h('li', {}, h('button', {class: 'pick grow', onclick: act(() => alone(t) ? cmd('now', {track: t}) : cmd('play', {tracks: list, index: i}))}, face(t)), more(t), heart(t),
   h('button', {class: 'bare', 'aria-label': 'Add ' + t.title + ' to the list', onclick: act(async () => { await cmd('add', {track: t}); toast('Added'); })}, icon('plus'))));
+
+/* ---- playlists, favourites and what was played ---- */
+const inside = id => get('/api/addons/youtube/playlist?' + new URLSearchParams({id}));
+const playlists = (list, back) => list.map(p => h('li', {}, h('button', {class: 'pick grow', onclick: act(() => playlist(p, back))}, face({...p, artist: ['Playlist', p.artist].filter(Boolean).join(' \u00b7 ')})), heart(p)));
+async function playlist(p, back) {
+  const list = await inside(p.id);
+  $('#found').replaceChildren(h('h3', {}, p.title), h('div', {class: 'line'}, h('button', {class: 'main', onclick: act(() => cmd('play', {tracks: list}))}, 'Play all'), h('button', {onclick: act(async () => { await cmd('add', {tracks: list}); toast(list.length + ' songs added'); })}, 'Add all to the list'), heart(p),
+    back && h('button', {onclick: back}, 'Back to playlists')), h('ul', {class: 'rows'}, songs(list, undefined, () => false)));
+  results(true); $('#find').scrollIntoView({block: 'nearest'});
+}
+let shownLists = '';
+async function lists() {
+  const d = await get('/api/music/lists'), k = JSON.stringify(d); if (k === shownLists) return; shownLists = k;
+  $('#likes').hidden = !d.liked.length; $('#before').hidden = !d.lately.length;
+  $('#liked').replaceChildren(...d.liked.flatMap(t => t.list ? playlists([t]) : songs([t], undefined, () => true)));
+  const own = d.liked.filter(t => !t.list); $('#playlikes').hidden = !own.length; $('#playlikes').onclick = act(() => cmd('play', {tracks: own}));
+  $('#lately').replaceChildren(...songs(d.lately.slice(0, 12), undefined, () => true));
+}
 
 /* ---- where the music comes from ---- */
 const rooms = {
@@ -70,7 +98,7 @@ const rooms = {
       h('p', {class: 'soft'}, 'You need the address of the stream itself. It often ends in .mp3 or .aac.')];
   },
 };
-rooms.youtube = () => { const q = h('input', {type: 'search', placeholder: 'Song or artist', 'aria-label': 'Search YouTube Music', autocomplete: 'off', required: true});
+rooms.youtube = s => { if (!s.finds) return []; const q = h('input', {type: 'search', placeholder: 'Song or artist', 'aria-label': 'Search YouTube Music', autocomplete: 'off', required: true});
   return [h('form', {class: 'line', onsubmit: act(async e => { e.preventDefault(); $('#q').value = q.value.trim(); await find(q.value.trim(), 'youtube'); $('#find').scrollIntoView({block: 'center'}); })}, q, h('button', {class: 'main'}, 'Search'))]; };
 const from = sources($('#sources'), 'music', {order: ['music_folder', 'radio', 'spotify', 'youtube'], rooms, paste});
 
@@ -82,16 +110,23 @@ async function paste(link) {
   await cmd('play', {tracks: found});
 }
 const results = on => { $('#results').hidden = !on; $('#sources').hidden = on; };
-async function find(q, only = '') {
+async function find(q, only = '', kind = 'songs') {
   if (!q) return results(false);
   const s = q.includes('://') ? owner(q) : null;
   if (s && !s.on) $('#found').replaceChildren(h('p', {class: 'line'}, h('span', {class: 'grow'}, `This link is from ${s.name}, and that is switched off.`), h('button', {class: 'main', onclick: act(async () => { await from.turn(s, true, false); await paste(q); $('#q').value = ''; results(false); })}, 'Switch on and play')));
   else {
-    const found = await search(q, only), yt = from.all.find(s => s.id === 'youtube'), link = q.includes('://');
+    const yt = from.all.find(s => s.id === 'youtube'), link = q.includes('://');
+    const pick = yt?.on && yt.finds && !link && h('div', {class: 'line'}, [['songs', 'Songs'], ['playlists', 'Playlists']].map(([k, name]) => h('button', {'aria-pressed': String(k === kind), onclick: act(() => find(q, only, k))}, name)));
+    if (pick && kind === 'playlists') {
+      const all = await get('/api/addons/youtube/playlists?' + new URLSearchParams({q})), again = () => { $('#found').replaceChildren(pick, all.length ? h('ul', {class: 'rows'}, playlists(all, again)) : h('p', {class: 'soft'}, 'Nothing found.')); hearts(); };
+      again(); return results(true);
+    }
+    const found = await search(q, only);
     const groups = [...new Set(found.map(t => t.source))].map(id => found.filter(t => t.source === id));      // each source under its own name
-    $('#found').replaceChildren(...groups.flatMap(g => [h('h3', {}, g[0].source_name), h('ul', {class: 'rows'}, songs(g))]));
+    $('#found').replaceChildren(...(pick ? [pick] : []), ...groups.flatMap(g => [h('h3', {}, g[0].source_name), h('ul', {class: 'rows'}, songs(g))]));
     if (!found.length) $('#found').append(h('p', {class: 'soft'}, link ? 'This link cannot be played. Links from Spotify, YouTube Music and YouTube work.' : yt && !yt.on ? 'Not found in your own music.' : 'Nothing found.'));
-    if (!link && yt && !yt.on) $('#found').append(h('p', {class: 'line'}, h('span', {class: 'grow'}, 'YouTube Music is switched off.'), h('button', {class: 'main', onclick: act(async () => { await from.turn(yt, true, false); await find(q); })}, 'Switch on and search')));
+    if (!link && yt?.on && !found.some(t => t.source === 'youtube')) { await from.again(); const p = from.all.find(s => s.id === 'youtube').problem; if (p) $('#found').append(h('p', {class: 'soft', role: 'status'}, 'YouTube Music: ' + p + ' Pasting a link still works.')); }
+    if (!link && yt && !yt.on && yt.finds) $('#found').append(h('p', {class: 'line'}, h('span', {class: 'grow'}, 'YouTube Music is switched off.'), h('button', {class: 'main', onclick: act(async () => { await from.turn(yt, true, false); await find(q); })}, 'Switch on and search')));
   }
   results(true);
 }
@@ -99,5 +134,5 @@ $('#find').onsubmit = act(async e => { e.preventDefault(); await find($('#q').va
 $('#q').oninput = e => { if (!e.target.value) results(false); };
 $('#back').onclick = () => { $('#q').value = ''; results(false); };
 const again = () => from.again().catch(e => toast(e.message));
-listen({open: again, cards: again, music: draw, position: hub.events.position}, {kind: 'remote', name: 'Music page', id: screenId});
+listen({open: () => { again(); lists().catch(() => {}); }, cards: again, favourites: () => lists().catch(() => {}), music: draw, position: hub.events.position}, {kind: 'remote', name: 'Music page', id: screenId});
 </script></body></html>

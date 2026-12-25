@@ -59,7 +59,7 @@ def main():
     (top / "app" / "python" / f"python{short}._pth").write_text(f"python{short}.zip\n.\n..\\lib\n")
 
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", str(lib), "--platform", "win_amd64", "--python-version", short,
-                    "--only-binary", ":all:", "--no-compile", "Pillow>=10", "pi-heif>=1.0"], check=True)
+                    "--only-binary", ":all:", "--no-compile", "Pillow>=10", "segno>=1.6", "pi-heif>=1.0"], check=True)
     shutil.copytree(ROOT / "homehub", lib / "homehub", ignore=shutil.ignore_patterns("__pycache__"))
     (top / "Start Home Hub.bat").write_bytes(START.replace("\n", "\r\n").encode())
     (top / "Read me.txt").write_bytes(README.replace("\n", "\r\n").encode())

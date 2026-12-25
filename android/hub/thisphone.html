@@ -43,9 +43,9 @@
 <div id="saver" style="margin-top:12px"><p class="soft">Android stops apps to save power. Allow this one, so that timers and your other devices keep working.</p><button id="allow">Let it run in the background</button></div></section>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
 </main><script type="module">
-import {$, h, icon, get, post, act, bar, signature} from '/web/hub.js';
+import {$, h, icon, get, post, act, bar, signature, drawing} from '/web/hub.js';
 bar(); document.querySelector('main').append(signature()); for (const b of document.querySelectorAll('[data-icon]')) b.prepend(h('span', {class: 'round'}, icon(b.dataset.icon))); const api = '/api/addons/thisphone/';
-const draw = (box, svg, label) => { const d = new DOMParser().parseFromString(svg || '<svg></svg>', 'text/html').querySelector('svg'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', label); box.replaceChildren(document.importNode(d, true)); };
+const draw = (box, svg, label) => box.replaceChildren(drawing(svg, label));
 const form = $('#wifi'), cover = $('#show'); let known = null, later = 0;
 const hide = () => { clearTimeout(later); $('#wificode').replaceChildren(cover); };          // it is the key to the Wi-Fi, so it does not stay on the screen
 async function wifi() { known = await get(api + 'wifi'); $('#wifiname').textContent = known.name; $('#change').hidden = !known.name; $('#forget').hidden = !known.name; cover.textContent = known.name ? 'Show the Wi-Fi code' : 'Add your Wi-Fi'; hide(); }

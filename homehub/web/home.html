@@ -18,12 +18,13 @@
 .part .is{display:flex;flex-direction:column;gap:12px;min-width:0}.big .is{flex-direction:row;align-items:center}
 .part h2{margin:0;font-size:17px;overflow-wrap:anywhere}.part h2 a{text-decoration:none}.part h2 a:after{content:"";position:absolute;inset:0;border-radius:24px}.part h2 a:focus-visible{outline:0}.part h2 a:focus-visible:after{outline:3px solid var(--lamp)}
 .part p{color:var(--soft);margin:2px 0 0;font-size:14.5px;line-height:1.35}.part .rows>li{min-height:48px;padding:4px 0}.part .rows,.part .line{position:relative;z-index:1}.part .rows{pointer-events:none}.part .rows a,.part .rows button{pointer-events:auto}
+.join{flex-direction:row;align-items:center;gap:18px}.join .code{flex:none;width:132px;height:132px;border-radius:10px;overflow:hidden}.join .code svg{display:block;width:100%;height:100%}.join b{display:block;margin-top:8px;overflow-wrap:anywhere;user-select:all;font-size:15.5px;position:relative;z-index:1}
 .part .there{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.part .rows button{min-height:38px;padding:4px 16px}
 @media(min-width:1100px){.split{display:grid;grid-template-columns:1.15fr 1fr;gap:0 24px;max-width:1500px}.top{grid-column:1/-1}.window{position:sticky;top:20px;height:calc(100vh - 110px)}.tiles{padding-top:0}}
 </style></head><body>
 <div class="split"><header class="top"><h1 id="house"></h1><a id="out" hidden></a></header><a class="window" href="/frame" aria-label="Open the photo frame"><div class="pane"><img alt=""><img alt=""></div><div class="pane"><img alt=""><img alt=""></div><div class="now"><b id="time"></b><span id="date"></span></div></a><div><section class="tiles" aria-label="Controls"><div id="c-music"></div><div id="c-photos"></div><div id="c-phone"></div><div id="c-timers"></div></section><div id="parts"></div></div></div>
 <script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, bar, listen, clock, span, there, dayName, apart, toast, controls} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, listen, clock, span, there, dayName, apart, toast, controls, drawing} from '/web/hub.js';
 bar();
 let later = 0;                                  // the hub's clock minus ours, for the timers
 const tick = () => { $('#time').textContent = clock(); $('#date').textContent = new Date().toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
@@ -47,9 +48,16 @@ function outside(c) {                           // the weather stands next to th
 const hub = controls(), TILED = {kiosk: 'phone', timers: 'timers'};
 for (const kind of ['music', 'photos', 'phone', 'timers']) Controls.mount($('#c-' + kind), kind);
 
+/* The code for the other devices. In the app it takes the place of the tile of the phone, which leads to the switch for it. */
+let R = {};
+function remote(c) {
+  if (!R.code) return c && part(c);
+  const code = h('div', {class: 'code'}); code.append(drawing(R.code, 'Code with the address of this hub'));
+  return h('section', {class: 'part big join', id: 'remote'}, code, h('div', {}, h('h2', {}, c ? h('a', {href: c.page}, 'Open it on another device') : 'Open it on another device'), h('p', {}, 'Scan this with its camera. It must be on the same Wi-Fi.'), h('b', {}, R.url)));
+}
 let C = [];
-const draw = () => { const w = C.find(c => c.id === 'weather' && /\d/.test(c.value)); outside(w); $('#parts').replaceChildren(...C.filter(c => !TILED[c.id] && c !== w).sort((a, b) => place(a) - place(b)).map(part)); tick(); };
-const cards = async () => { try { const d = await hub.start(); C = d.cards; later = d.now - Date.now() / 1000; document.title = $('#house').textContent = d.settings.home; draw(); } catch (e) { toast(e.message); } };
+const draw = () => { const w = C.find(c => c.id === 'weather' && /\d/.test(c.value)); outside(w); const own = C.find(c => c.id === 'thisphone'); $('#parts').replaceChildren(...[...C.filter(c => !TILED[c.id] && c !== w && c !== own).sort((a, b) => place(a) - place(b)).map(part), remote(own)].filter(Boolean)); tick(); };
+const cards = async () => { try { const d = await hub.start(); C = d.cards; R = d.remote || {}; later = d.now - Date.now() / 1000; document.title = $('#house').textContent = d.settings.home; draw(); } catch (e) { toast(e.message); } };
 
 let photos = [], n = 0;
 function show() {

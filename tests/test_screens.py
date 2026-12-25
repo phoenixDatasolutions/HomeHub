@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import shutil
+import sys
 import threading
 import time
 import urllib.request
@@ -239,7 +240,7 @@ def test_radio_stations_live_on_the_music_page(look, place):
 
 
 def test_a_link_can_switch_its_source_on(look, place, monkeypatch):
-    monkeypatch.setitem(type(place.addons["youtube"]).open_link.__globals__, "fetch_json", lambda url: {"title": "A song from a link", "author_name": "Somebody"})
+    monkeypatch.setitem(type(place.addons["youtube"]).open_link.__globals__, "fetch_json", lambda url, body=None: {"title": "A song from a link", "author_name": "Somebody"})
     p = look("/music", "hub phone upright")
     p.until("document.querySelectorAll('.source').length === 4")
     try:
@@ -275,7 +276,7 @@ def test_search_finds_songs_on_youtube_music(look, place, monkeypatch):
         p.click("Add Song b to the list")
         place_wait(lambda: [t["title"] for t in place.music.queue] == ["Song b"])
         p.js("document.querySelector('#found .pick').click()")
-        place_wait(lambda: [t["title"] for t in place.music.queue] == ["Song a", "Song b"] and place.music.index == 0)
+        place_wait(lambda: [t["title"] for t in place.music.queue] == ["Song b", "Song a"] and place.music.index == 1)      # at once, and what was chosen before stays
         p.click("Back to your music")
         p.click("#youtube .name")                                                # the same search, in the line of YouTube Music
         p.fill("#youtube input[type=search]", "nothing like it")
@@ -284,6 +285,105 @@ def test_search_finds_songs_on_youtube_music(look, place, monkeypatch):
     finally:
         place.music.command("clear", {})
         place.save_addon("youtube", on=False)
+
+
+def test_playlists_and_favourites(look, place, monkeypatch):
+    youtube, kind = place.addons["youtube"], "type"
+    song = lambda x: {"id": x * 11, "title": f"Song {x}", "artist": "Somebody", "art": "", "length": "3:21", "play": {kind: "script", "src": "/addon-files/youtube/youtube-player.js", "video": x * 11}}
+    row = {"musicResponsiveListItemRenderer": {"flexColumns": [{"text": {"runs": [{"text": "Evening songs"}]}}, {"text": {"runs": [{"text": "Anna"}]}}], "go": {"playlistId": "PLabcdefghijklmn"}}}
+    monkeypatch.setattr(sys.modules[type(youtube).__module__], "fetch_json", lambda url, body=None: {"found": [row]})
+    monkeypatch.setattr(type(youtube), "search", lambda self, text: [song("a")])
+    monkeypatch.setattr(type(youtube), "songs_of", lambda self, id: [song(x) for x in "abc"])
+    monkeypatch.setattr(type(youtube), "similar", lambda self, t: [song("x"), song("y")])
+    place.save_addon("youtube", on=True)
+    p = look("/music", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 4")
+    names, text = lambda: [t["title"][-1] for t in place.music.queue], "document.querySelector('%s').innerText"
+    try:
+        p.fill("#q", "evening"), p.click("Search")
+        p.until(text % "#found" + ".includes('Somebody \u00b7 3:21')")
+        p.click("Favourite: Song a")
+        p.until("!document.querySelector('#likes').hidden && document.querySelector('#found .like').getAttribute('aria-pressed') === 'true'")
+        p.click("Playlists")
+        p.until(text % "#found" + ".includes('Evening songs')")
+        p.js("document.querySelector('#found .pick').click()")
+        p.until("document.querySelectorAll('#found .pick').length === 3")
+        p.no_sideways()
+        p.click("Play all")
+        place_wait(lambda: names() == ["a", "b", "c"])
+        p.click("Back to playlists")
+        p.until(text % "#found" + ".includes('Evening songs') && document.querySelectorAll('#found .pick').length === 1")
+        p.until("document.querySelectorAll('#queue li').length === 3")
+        p.click("Remove Song b")
+        place_wait(lambda: names() == ["a", "c"])
+        p.js("document.querySelectorAll('#queue .pick')[1].click()")
+        place_wait(lambda: names() == ["a", "c", "x", "y"])
+        p.until("document.querySelector('#queue .from')?.textContent === 'Similar songs'")
+        p.js("document.querySelector('#similar').click()")
+        place_wait(lambda: names() == ["a", "c"])
+        p.click("Play favourite songs")
+        place_wait(lambda: names() == ["a"])
+    finally:
+        place.music.command("clear", {}), place.config.set("similar", True), place.store("music").set("liked", [])
+        place.save_addon("youtube", on=False)
+
+
+def test_the_code_for_another_device(look, place, monkeypatch):
+    """On the home page, and on the photo frame after a tap. Not while only this device can open the hub."""
+    import homehub.server as server
+    monkeypatch.setattr(server, "lan_address", lambda: "192.168.1.10")
+    was, address = place.listens, "http://192.168.1.10:" + place.url.rsplit(":", 1)[1]
+    try:
+        place.listens = "127.0.0.1"
+        p = look("/", "hub phone upright")
+        p.until("document.querySelector('#parts').children.length > 0")
+        assert not p.js("document.querySelector('#remote')")
+        place.listens = "0.0.0.0"
+        for device in ("hub phone upright", "small phone", "tablet", "hub phone"):
+            p = look("/", device)
+            p.until("document.querySelector('#remote svg path')")
+            assert p.js("document.querySelector('#remote b').textContent") == address
+            assert p.js("(() => { const r = document.querySelector('#remote svg').getBoundingClientRect(); return r.width >= 120 && Math.abs(r.width - r.height) < 1 })()")
+            p.no_sideways()
+        for device in ("hub phone", "hub phone upright"):
+            p = look("/frame", device)
+            p.until("document.querySelector('#remote svg path')")
+            shown = "getComputedStyle(document.querySelector('#remote')).visibility"
+            assert p.js(shown) == "hidden", "nothing over the photos without a tap"
+            p.js("document.querySelector('#shade').click()")
+            p.until(shown + " === 'visible' && getComputedStyle(document.querySelector('#remote')).opacity === '1'")
+            a, b = p.js("['#remote', '#menu'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
+            wide, high = p.js("[innerWidth, innerHeight]")
+            assert a[0] >= 0 and a[1] >= 0 and a[2] <= wide and a[3] <= high and a[3] <= b[1], "all of it on the screen, above the buttons"
+            assert p.js("document.querySelector('#remote').innerText").endswith(address)
+    finally:
+        place.listens = was
+
+
+def test_the_song_on_the_photo_frame(look, place):
+    """Only its name and the buttons, across from the clock. A tap on the name opens the large player."""
+    track = {"title": "A song", "artist": "Somebody", "art": "", "source": "music_folder", "play": {"type": "audio", "url": "/nothing.mp3"}}
+    for device in ("hub phone", "hub phone upright"):
+        p = look("/frame", device)
+        try:
+            place.music.queue, place.music.index, place.music.playing, place.music.duration = [track, dict(track, title="The next one")], 0, False, 200
+            place.music.tell()
+            p.until("document.querySelector('#song b')?.textContent === 'A song' && !document.querySelector('#song').hidden")
+            seen = p.js("[...document.querySelectorAll('#song .k-art, #song .k-text span')].filter(e => e.offsetParent).length")
+            assert seen == 0, "nothing but the name and the buttons"
+            apart = p.js("(() => { const a = document.querySelector('#song').getBoundingClientRect(), b = document.querySelector('#here').getBoundingClientRect(); return a.left >= b.right || b.left >= a.right || a.bottom <= b.top || b.bottom <= a.top })()")
+            assert apart, "it never covers the clock"
+            assert p.js("[...document.querySelectorAll('#song button')].every(b => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.right <= innerWidth && r.bottom <= innerHeight })")
+            assert not p.js("document.querySelector('#big').offsetParent"), "closed at first"
+            p.js("document.querySelector('#song .k-now').click()")
+            p.until("getComputedStyle(document.querySelector('#big')).display === 'grid'")
+            assert p.js("document.querySelector('#then').textContent") == "Next: The next one \u00b7 Somebody"
+            p.no_sideways()
+            p.click("Back to photos")
+            p.until("getComputedStyle(document.querySelector('#big')).display === 'none'")
+        finally:
+            place.music.command("clear", {})
+        p.until("document.querySelector('#song').hidden")
 
 
 def test_the_youtube_player_has_an_address_with_a_name(look, place):

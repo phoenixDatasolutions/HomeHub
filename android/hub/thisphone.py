@@ -1,16 +1,9 @@
 """Only in the Android app: the phone that shows the hub also runs it. Start page, sharing with the other devices at home, and staying on."""
 from homehub.addon import Addon, HubError, route
 from homehub.server import lan_address
+from homehub.tools import qr_code
 
 PAGES = {"frame": "/frame?name=This%20phone&light=phone", "standby": "/a/standby?screen=phone", "home": "/"}
-
-
-def drawing(text):
-    try:
-        import segno
-        return segno.make(text, micro=False).svg_inline(border=3, omitsize=True, dark="#13203a", light="#ffffff")
-    except ImportError:
-        return ""                       # typing it works too
 
 
 def wifi_text(name, password, hidden):
@@ -45,7 +38,7 @@ class ThisPhone(Addon):
         d, url, photos = self.hub.device, self.address(), self.hub.photos()
         out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
         if out["shared"] and out["online"]:
-            out["code"] = drawing(url)
+            out["code"] = qr_code(url)
         return out
 
     # The Wi-Fi password stays on this phone: it is in no backup, and other devices get neither the password nor the code.
@@ -54,7 +47,7 @@ class ThisPhone(Addon):
         only_here(req)
         w = self.hub.device.wifi
         name = w.get("name", "")
-        return {"name": name, "hidden": w.get("hidden", False), "open": not w.get("password"), "code": drawing(wifi_text(name, w.get("password", ""), w.get("hidden", False))) if name and "show" in req.query else ""}
+        return {"name": name, "hidden": w.get("hidden", False), "open": not w.get("password"), "code": qr_code(wifi_text(name, w.get("password", ""), w.get("hidden", False))) if name and "show" in req.query else ""}
 
     @route("POST", "wifi")
     def keep_wifi(self, req):

@@ -10,13 +10,15 @@ requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = [
     "Pillow>=10",
+    # Draws the code with the address of the hub, for the camera of another device.
+    "segno>=1.6",
     # Photos from an iPhone. Only where a ready-made package exists; the hub also runs without it.
     "pi-heif>=1.0; platform_machine in 'AMD64 x86_64 aarch64 arm64'",
 ]
 dynamic = ["version"]
 
 [project.optional-dependencies]
-dev = ["pytest", "segno"]
+dev = ["pytest"]
 
 [project.scripts]
 homehub = "homehub.__main__:main"

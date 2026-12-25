@@ -414,6 +414,152 @@ def test_search_in_youtube_music(hub, monkeypatch):
         assert hub.search_music("song", "youtube") == []
 
 
+def youtube_answers(monkeypatch, answers):
+    """A stand-in for YouTube Music. answers: what comes back for "search" and "next". Gives the questions."""
+    from homehub.addons import youtube
+    asked = []
+
+    def fetch(url, body=None):
+        asked.append((url, body))
+        if "oembed" in url:
+            return {"title": "Somebody - Song (Official Video) [4K]", "author_name": "A channel"}
+        found = answers["search" if "/search?" in url else "next"]
+        if isinstance(found, Exception):
+            raise found
+        return {"deep": {"down": found}}
+    monkeypatch.setattr(youtube, "fetch_json", fetch)
+    return asked
+
+
+def panel(letter, title, *people, **more):
+    runs = [{"text": p, "navigationEndpoint": {"browseEndpoint": {"config": {"pageType": "MUSIC_PAGE_TYPE_ARTIST"}}}} for p in people]
+    return {"playlistPanelVideoRenderer": {"videoId": letter * 11, "title": {"runs": [{"text": title}]}, "longBylineText": {"runs": [*runs, {"text": " - "}, {"text": "The album"}]},
+                                           "lengthText": {"runs": [{"text": "3:21"}]}, **more}}
+
+
+def test_names_and_playlists_of_youtube_music(hub, monkeypatch):
+    from homehub.addons import youtube
+    for title, clean in (('Kesariya (From "Brahmastra")', "Kesariya"), ("Let It Be (Official Music Video) [Remastered 2015]", "Let It Be"), ("(I Can't Get No) Satisfaction",) * 2, ("Video Games",) * 2, ("(Official Video)",) * 2):
+        assert youtube.name(title) == clean
+    hub.save_addon("youtube", on=True)
+    y, answers = hub.addons["youtube"], {"next": [panel("a", 'Song one (From "A film")', "Anna", "Ben"), panel("b", "Gone", "Carla", unplayableText={}), {"playlistPanelVideoRenderer": {}}, panel("c", "Song two", "Carla")]}
+    asked = youtube_answers(monkeypatch, answers)
+    one = y.open_link("https://www.youtube.com/watch?v=aaaaaaaaaaa")
+    assert (one["title"], one["artist"], one["length"]) == ("Song one", "Anna, Ben", "3:21"), "the name of the song, not the title of the video"
+    assert [t["title"] for t in y.open_link("https://music.youtube.com/playlist?list=PLabcdefghijklmn")] == ["Song one", "Song two"]
+    assert [t["title"] for t in y.similar(one)] == ["Song two"], "the song itself comes first and is left out"
+    assert asked[-1][1]["playlistId"] == "RDAMVMaaaaaaaaaaa"
+    answers["next"] = HubError("No answer")
+    assert y.open_link("https://youtu.be/aaaaaaaaaaa")["title"] == "Somebody - Song", "a link plays without the search too"
+    monkeypatch.setattr(youtube, "SEARCHES", False)
+    before = len(asked)
+    assert y.open_link("https://youtu.be/aaaaaaaaaaa") and all("oembed" in url for url, _ in asked[before:]), "switched off means nothing is asked"
+
+
+def test_a_search_that_fails_harms_nothing_else(web, hub, monkeypatch):
+    hub.save_addon("youtube", on=True)
+    answers = {"search": HubError("No answer", 502), "next": HubError("No answer", 502)}
+    youtube_answers(monkeypatch, answers)
+    assert web("GET", "/api/music/search?q=song").status == 200
+    assert hub.problems["youtube"] and web("GET", "/api/home").status == 200
+    track = {"id": "a" * 11, "title": "Song", "source": "youtube", "play": {"type": "script", "src": "/addon-files/youtube/youtube-player.js", "video": "a" * 11}}
+    hub.music.command("now", {"track": track})
+    until(lambda: hub.music.playing and [t["title"] for t in hub.music.queue] == ["Song"])
+    answers["search"] = [{"musicResponsiveListItemRenderer": {"flexColumns": [{"runs": ["not", "as", "before"]}], "x": {"videoId": "a" * 11}}}]
+    assert web("GET", "/api/music/search?q=song").status == 200
+
+
+def some(letter, **more):
+    return {"id": letter * 11, "title": f"Song {letter}", "artist": "Somebody", "source": "youtube", "play": {"type": "script", "src": "/addon-files/youtube/youtube-player.js", "video": letter * 11}, **more}
+
+
+def test_similar_songs_follow_the_last_one(hub, monkeypatch):
+    music, y, names = hub.music, hub.addons["youtube"], lambda: "".join(t["title"][-1] for t in hub.music.queue)
+    hub.save_addon("youtube", on=True)
+    monkeypatch.setattr(type(y), "similar", lambda self, t: [some(x) for x in "axyz"])
+    music.command("now", {"track": some("a")})
+    until(lambda: names() == "axyz")
+    assert [bool(t.get("auto")) for t in music.queue] == [False, True, True, True]
+    music.command("add", {"track": some("b")})
+    assert names() == "abxyz", "what you add comes before what came by itself"
+    music.command("now", {"track": some("c")})
+    assert names() == "acb" and music.index == 1, "at once, what was chosen stays, and what came by itself goes"
+    music.command("jump", {"index": 2})
+    until(lambda: names() == "acbxyz")
+    music.command("similar", {"on": False})
+    assert names() == "acb" and not music.state()["similar"]
+    music.command("jump", {"index": 2})
+    time.sleep(.2)
+    assert names() == "acb", "switched off, nothing comes"
+    music.command("remove", {"index": 0})
+    assert names() == "cb" and music.index == 1 and music.playing, "the song that plays plays on"
+    music.command("remove", {"index": 1})
+    assert names() == "c" and music.index == 0
+    music.command("remove", {"index": 0})
+    assert not music.queue and not music.playing
+
+
+def test_favourites_and_played_lately_stay(hub, monkeypatch):
+    monkeypatch.setattr(hub, "screens", lambda: [{"id": "s1", "name": "Frame", "kind": "frame"}])
+    hub.save_addon("youtube", on=True)
+    music = hub.music
+    playlist = {"id": "PLabcdefghijklmn", "title": "A list", "source": "youtube", "list": True, "art": "javascript:1", "odd": 1}
+    music.command("like", {"track": some("a")}), music.command("like", {"track": some("b")}), music.command("like", {"track": playlist})
+    assert [t["title"] for t in music.lists()["liked"]] == ["A list", "Song b", "Song a"] and "odd" not in music.lists()["liked"][0] and not music.lists()["liked"][0]["art"]
+    music.command("like", {"track": some("b")})
+    assert music.state()["liked"] == [["youtube", "PLabcdefghijklmn"], ["youtube", "a" * 11]]
+    for bad in ({"list": True, "source": "youtube", "id": "../x"}, {"list": True, "source": "weather", "id": "abc"}, {"title": "nothing"}):
+        with pytest.raises(HubError):
+            music.command("like", {"track": bad})
+    hub.config.set("similar", False)
+    music.command("play", {"tracks": [some("a"), some("b")]})
+    music.report({"turn": music.turn, "speaker": "s1", "position": 3, "duration": 200})
+    assert not music.lists()["lately"], "a song that was only passed by does not count"
+    for letter in "aba":
+        music.report({"turn": music.turn, "speaker": "s1", "position": 9, "duration": 200})
+        music.command("jump", {"index": 1 - music.index})
+    assert [t["title"] for t in music.lists()["lately"]] == ["Song a", "Song b"], "each song once, the newest first"
+    again = Hub(hub.dir)
+    assert [t["title"] for t in again.music.queue] == ["Song a", "Song b"] and again.music.index == 1 and not again.music.playing, "after a restart it waits for a tap"
+    assert len(again.music.lists()["liked"]) == 2 and len(again.music.lists()["lately"]) == 2
+
+
+def test_music_waits_for_a_chime_and_an_alarm_starts_favourites(hub):
+    hub.save_addon("youtube", on=True), hub.config.set("similar", False)
+    music, timers = hub.music, hub.addons["timers"]
+    music.command("play", {"tracks": [some("a")]})
+    timers.ring("Tea", time.time())
+    assert not music.playing
+    timers.quiet(None)
+    assert music.playing, "it goes on after the timer"
+    timers.ring("Tea", time.time())
+    music.command("pause", {}), timers.quiet(None)
+    assert not music.playing, "somebody pressed pause in the meantime"
+    music.command("like", {"track": some("b")})
+    timers.ring("Wake up", time.time(), "songs")
+    timers.snooze(None)
+    time.sleep(.1)
+    assert not music.playing and timers.timers[-1]["play"] == "songs", "ten more minutes, then the music"
+    timers.ring("Wake up", time.time(), "youtube " + "b" * 11), timers.quiet(None)
+    until(lambda: music.playing and music.queue[0]["title"] == "Song b")
+    timers.ring("Wake up", time.time(), "youtube gone"), timers.quiet(None)
+    time.sleep(.1)
+    assert music.queue[0]["title"] == "Song b", "a favourite that is gone changes nothing"
+
+
+def test_a_song_that_does_not_move_is_skipped(hub, monkeypatch):
+    hub.save_addon("youtube", on=True), hub.config.set("similar", False)
+    music = hub.music
+    monkeypatch.setattr(hub, "screens", lambda: [{"id": "s1", "name": "Frame", "kind": "frame"}])
+    music.command("play", {"tracks": [some(x) for x in "abcdef"]})
+    music.stuck()
+    assert music.index == 0, "an advert may take a while"
+    for _ in range(8):
+        music.moved = time.time() - 91
+        music.stuck()
+    assert music.index == 3 and not music.playing and music.error == "This song does not start", "not through the whole list"
+
+
 def test_the_page_with_the_youtube_player():
     """The website has the same page as the hub, for screens that open the hub by its number."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -200,5 +200,13 @@ class MusicSource(Addon):
         return []
 
     def open_link(self, link):
-        """The track for a pasted link, or None when the link is not for this add-on."""
+        """The track for a pasted link, a list of tracks, or None when the link is not for this add-on."""
         return None
+
+    def songs_of(self, id):
+        """The songs of a playlist of this source."""
+        return []
+
+    def similar(self, track):
+        """Tracks that fit after this one, for when the list ends."""
+        return []

@@ -25,13 +25,20 @@ const PATHS = {
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z', sound: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
   chat: 'M4 5h16v11H11l-4 4v-4H4z', link: 'M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7l1.5-1.5', up: 'M12 19V5M6 11l6-6 6 6', fold: 'M6 9l6 6 6-6',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18', down: 'M12 5v14M6 13l6 6 6-6',
-  next: 'M5 5v14l10-7zM19 5v14', prev: 'M19 5v14L9 12zM5 5v14', plus: 'M12 5v14M5 12h14', cross: 'M6 6l12 12M18 6 6 18', dot: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  next: 'M5 5v14l10-7zM19 5v14', prev: 'M19 5v14L9 12zM5 5v14', heart: 'M12 20.500 4.300 12.900a4.900 4.900 0 0 1 6.900-6.900l.8.800.8-.800a4.900 4.900 0 0 1 6.900 6.900z', plus: 'M12 5v14M5 12h14', cross: 'M6 6l12 12M18 6 6 18', dot: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'icon'); s.setAttribute('aria-hidden', 'true');
   p.setAttribute('d', PATHS[name] || PATHS.dot); s.append(p);
   return s;
+}
+
+/** A drawing the hub made, such as a code to scan. */
+export function drawing(svg, label) {
+  const d = new DOMParser().parseFromString(svg || '<svg></svg>', 'text/html').querySelector('svg');
+  d.setAttribute('role', 'img'); d.setAttribute('aria-label', label);
+  return document.importNode(d, true);
 }
 
 async function read(r) {

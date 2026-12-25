@@ -1,5 +1,6 @@
 """Small helpers that several add-ons share."""
 import datetime
+import functools
 import io
 import json
 import os
@@ -22,6 +23,16 @@ except Exception:
 
 
 SHOT = re.compile(r"screen[ _-]?(shot|cap|rec)|bildschirmfoto|schermafbeelding|capture d.{1,2}.cran|captura de (pantalla|tela)|schermata|^scr[_-]", re.I)
+
+
+@functools.lru_cache(maxsize=16)
+def qr_code(text):
+    """A drawing (SVG) that a camera reads as this text. Empty without the package segno: typing the address works too."""
+    try:
+        import segno
+    except ImportError:
+        return ""
+    return segno.make(text, micro=False).svg_inline(border=3, omitsize=True, dark="#13203a", light="#ffffff")
 
 
 def is_screenshot(name, make, ar, note=""):

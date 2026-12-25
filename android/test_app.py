@@ -110,6 +110,16 @@ def gone():
     return (r.stderr or r.stdout).decode(errors="replace").strip() or "no answer"
 
 
+def lost():
+    """Is the phone itself gone? The workflow starts one new virtual phone when it finds this file, and only then."""
+    away = gone()
+    if away:
+        print(f"::error::The phone is gone (adb: {away}). That says nothing about the app. When it was a virtual phone, start this job again.", flush=True)
+        with open(os.path.join(SHOTS, "phone-is-gone.txt"), "w", encoding="utf-8") as f:
+            f.write(away)
+    return bool(away)
+
+
 def awake():
     if call("/api/addons/kiosk/status")["on"]:
         return True
@@ -240,16 +250,14 @@ try:
     healthy()
     print("Everything works", flush=True)
 except Exception:
-    if away := gone():
-        print(f"::error::The phone is gone (adb: {away}). That says nothing about the app. When it was a virtual phone, start this job again.", flush=True)
-        with open(os.path.join(SHOTS, "phone-is-gone.txt"), "w", encoding="utf-8") as f:       # the workflow starts one new virtual phone when it finds this, and only then
-            f.write(away)
+    if lost():
         raise
     try:
         shot("problem")
         print(adb("logcat", "-d", "-t", "400", "python.stdout:V", "python.stderr:V", "AndroidRuntime:E", "HomeHub:V", "chromium:W", "*:S")[-9000:])
     except Exception as e:
         print("No log:", e)
+        lost()              # a phone that freezes still answers adb at first, and is gone a moment later
     raise
 finally:
     if REAL:

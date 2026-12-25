@@ -12,7 +12,7 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 
 - **Photo frame** that shows every photo whole, or fills the screen if you like that better. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
 - **On this day:** photos from this day in earlier years come by more often, with how long ago it was. Screenshots are left out. Nothing is ever deleted.
-- **Music** from your own songs, internet radio, a search in YouTube Music, or a pasted Spotify or YouTube link. Every source is on the music page, with its switch and all it needs. Pick a song on your phone, hear it on the hub.
+- **Music** from your own songs, internet radio, a search in YouTube Music with playlists, favourites and similar songs, or a pasted Spotify or YouTube link. Every source is on the music page, with its switch and all it needs. Pick a song on your phone, hear it on the hub.
 - **The same controls everywhere:** a tile for the music, the photos, the kiosk phone and the timers on the home page, with play, pause, volume and brightness right on it. Tap it for more. A change on one screen shows on the others. The photos dim at night by themselves.
 - **Photos** from a folder, also iPhone photos, videos and Live Photos, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
@@ -71,7 +71,7 @@ Every version, the newest first. The [changelog](CHANGELOG.md) has every change,
 
 | Version | What it brings |
 |---|---|
-| **1.1.0**<br>26 December 2026 | **Search YouTube Music.** Type a song or an artist and tap it to play. Well-known songs that YouTube refused before now play. Also small repairs in StandBy and in the Android app. |
+| **1.1.0**<br>26 December 2026 | **Search YouTube Music.** Type a song or an artist and tap it to play. Playlists, favourites, played lately and similar songs. The photo frame shows the name of the song and its buttons. The code for your other devices is on the home page and the photo frame. Well-known songs that YouTube refused before now play. Also small repairs in StandBy and in the Android app. |
 | **1.0.0**<br>25 December 2026 | **A new look, all your music in one place, and updates that keep your data.** A calm design in white and blue with a dark theme, photos shown whole, 24 included photos, and your own songs. The Android app can now be updated without losing anything, and on Windows your photos and settings are kept outside the program folder. |
 | **0.7.2**<br>25 December 2026 | **The Android app to download,** as a test version. It also shows a code to join your Wi-Fi. Backups now include the calendar and the looks of StandBy. |
 | **0.7.1**<br>25 December 2026 | **The Android app, in testing:** one spare phone is the hub and the display, without a computer. A kiosk phone no longer stays dark after its screen was switched off and on. |
@@ -100,7 +100,7 @@ Take the newest one: only it gets repairs. How to update is under [First steps](
 ## Good to know
 
 - **Keep it at home.** There is no login, so do not put it on the open internet. [SECURITY.md](SECURITY.md) explains what is protected.
-- **YouTube Music** can be searched without a key or an account. Google does not document that search and may change it.
+- **YouTube Music** can be searched without a key or an account. The hub asks the same address as the website of YouTube Music. YouTube does not document it and its rules for developers do not allow it, so it can stop working at any time. Pasted links play without it.
 - **YouTube and Spotify** play in their own official players. Adverts and full songs depend on the account the playing browser is signed in to.
 - **Sound needs one tap** in most browsers before a page may play it. The hub shows a button when that is so.
 - **iPhone photos and videos:** copy them into the photo folder as they are. HEIC photos, MOV and MP4 videos and Live Photos (the photo and its short video with the same name, side by side) all work, always without sound. A screen that cannot play a video shows the next picture instead. On a 32-bit Raspberry Pi there is no ready-made HEIC reader.

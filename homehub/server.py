@@ -15,7 +15,7 @@ import traceback
 import urllib.parse
 
 from .addon import HubError, PhotoSource
-from .tools import find_cities
+from .tools import find_cities, qr_code
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 PAGES = {"/": "home.html", "/frame": "frame.html", "/music": "music.html", "/settings": "settings.html"}
@@ -298,8 +298,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             name = lan_address()
         return f"http://{name}" + ("" if port == "80" else ":" + port)
 
+    def remote(self, req):
+        """The address for the other devices, also as a code to scan. Empty while only this device can open the hub."""
+        name = re.sub(r":\d+$", "", req.headers.get("Host") or "")
+        if name in ("localhost", "127.0.0.1", "[::1]", "") and (self.hub.listens in ("127.0.0.1", "::1") or lan_address().startswith("127.")):
+            return {"url": "", "code": ""}
+        url = self.hub_address(req)
+        return {"url": url, "code": qr_code(url)}
+
     def get_api_home(self, req):
-        return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
+        return {"remote": self.remote(req), "settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 
     def get_api_settings(self, req):
         here = re.sub(r":\d+$", "", req.headers.get("Host") or "") in ("localhost", "127.0.0.1", "[::1]", "")
@@ -332,7 +340,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return find_cities(text)
 
     def get_api_frame(self, req):
-        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(videos=True), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+        return {"remote": self.remote(req), "settings": self.hub.hub_settings(), "photos": self.hub.photos(videos=True), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
 
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())
@@ -342,6 +350,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def get_api_music(self, req):
         return self.hub.music.state()
+
+    def get_api_music_lists(self, req):
+        return self.hub.music.lists()
 
     def get_api_music_search(self, req):
         return self.hub.search_music(req.query.get("q", "").strip()[:500], req.query.get("source", ""))

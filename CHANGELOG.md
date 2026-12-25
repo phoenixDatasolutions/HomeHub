@@ -7,17 +7,29 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 ### Added
 
 - **Search YouTube Music**: type a song or an artist on the music page and tap a result to play it, or the plus to put it at the end of the list. It needs no key and no account. What you search for goes to YouTube Music. Google does not document this search and may change it; pasted links play without it.
+- **Playlists of YouTube Music**: choose Playlists above the results, open one and play all of it, or only the songs you like.
+- **Keep going with similar songs**: when the last song of the list plays, songs that fit follow it. The switch is under the list.
+- **Favourites and Played lately** on the music page. The heart keeps a song or a playlist. An alarm can start your favourites when you stop it.
+- **The song on the photo frame**: its name and the buttons in the corner across from the clock. Tap the name for the large player with the cover or the video, the position and the next song. A setting shows the video all the time.
+- **The code for your other devices** is on the home page, and on the photo frame after a tap. It also works when a computer runs the hub.
+- Remove one song from the list, and see how long a song is.
 - Search results stand under the name of the source they come from. When YouTube Music is switched off, the search offers to switch it on.
 
 ### Fixed
 
 - **Well-known songs play from YouTube Music.** YouTube refused most of them, because the page around its player had only a number for an address. The player now has a page of its own at an address with a name: on the device that runs the hub it is that device, and for other screens it is a page on the website of Home Hub.
+- Songs have the name of the song, not the title of the video, also when you paste a link.
+- The list, the place in it, the favourites and what was played stay after a restart.
+- Music waits while a timer, an alarm or a message rings, and goes on afterwards.
+- A song that does not start is skipped after a while, and after a few of them the music stops and says so.
 - StandBy: on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off by up to 5 pixels in some minutes. The page moves a little every minute to protect the screen, and now there is room for it.
 - Android app: after you let the other devices use the hub, the codes and the Wi-Fi form come when the hub has started again for them, and not a moment before.
 - The words of the menu stay inside it on phones with a wide font.
 
 ### Changed
 
+- A song you tap in a search plays at once, and the songs you added before stay after it. It used to replace the list.
+- The hub needs one more small package, segno, to draw the code.
 - The tests measure StandBy at both ends of its movement, clean up when they fail, and start a new virtual phone when one crashes.
 
 ## 1.0.0, 25 December 2026
