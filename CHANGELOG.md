@@ -1,8 +1,8 @@
 # Changelog
 
-Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). Branch of the work below: `hub-controls`, not yet merged into `main`.
+Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
-## Not released yet
+## 0.2.0, 25 December 2026
 
 ### Added
 
