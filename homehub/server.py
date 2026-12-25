@@ -296,7 +296,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def get_api_settings(self, req):
         here = re.sub(r":\d+$", "", req.headers.get("Host") or "") in ("localhost", "127.0.0.1", "[::1]", "")
-        shared = not here or self.server.server_address[0] not in ("127.0.0.1", "::1")      # by another name it did get here, so that works
+        shared = not here or self.hub.listens not in ("127.0.0.1", "::1")      # by another name it did get here, so that works
         return dict(self.hub.describe(), address=self.hub_address(req) if shared else "", backups=self.hub.backups.list())
 
     def post_api_settings(self, req):
@@ -382,6 +382,30 @@ class Server(http.server.ThreadingHTTPServer):
     # On Windows this option would let two hubs share one port without a word.
     allow_reuse_address = os.name != "nt"
 
+    def __init__(self, *args):
+        self.open = {}                  # every connection, and who is at the other end
+        super().__init__(*args)
+
+    def process_request(self, request, client_address):
+        self.open[request] = client_address[0]
+        super().process_request(request, client_address)
+
+    def shutdown_request(self, request):
+        self.open.pop(request, None)
+        super().shutdown_request(request)
+
+    def leave(self):
+        """Stop, and end the open connections of other devices too. Without this, a device that is connected could go on using the hub.
+        Pages on this computer keep their connection, so the music plays on."""
+        self.shutdown()
+        self.server_close()
+        for connection, who in list(self.open.items()):
+            if not ipaddress.ip_address(who).is_loopback:
+                try:
+                    connection.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass                # it has just ended by itself
+
     def handle_error(self, request, client_address):
         # A browser that closes a page half way is not a problem worth a page of text.
         if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
@@ -390,4 +414,6 @@ class Server(http.server.ThreadingHTTPServer):
 
 def make_server(hub, address, port, hosts=(), locked=False):
     handler = type("HubHandler", (Handler,), {"hub": hub, "hosts": tuple(h.lower() for h in hosts), "locked": locked})
-    return Server((address, port), handler)
+    server = Server((address, port), handler)
+    hub.listens = server.server_address[0]          # not asked of the server: an older connection may still belong to the one before
+    return server

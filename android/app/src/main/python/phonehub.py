@@ -40,8 +40,7 @@ def serve():
     from homehub.server import make_server
     old, hub = run["server"], run["hub"]
     if old:
-        old.shutdown()
-        old.server_close()
+        old.leave()
     shared = hub.device.get("shared")
     run["server"] = make_server(hub, "0.0.0.0" if shared else "127.0.0.1", PORT, locked=True)
     threading.Thread(target=run["server"].serve_forever, daemon=True).start()

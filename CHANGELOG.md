@@ -18,6 +18,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Android app: the return to the photo frame after five minutes waits while you choose files, and while they are sent.
 - Android app: "Choose music" starts in the Music folder of the phone, and no longer with an empty list.
 - Android app: "This page" can be chosen as the start page again.
+- Android app: switching off "Let the other devices on this Wi-Fi use the hub" also cuts off devices that are connected at that moment. They could go on using the hub. The settings page shows the change at once, too.
 - The hub notices within two seconds that a photo frame has been closed. It could take half a minute, and music could go to the closed frame.
 - Quick taps on the controls keep their order. A Play right after a Pause could arrive first, and then the music was off.
 
