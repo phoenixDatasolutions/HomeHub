@@ -91,6 +91,8 @@ To put a holiday or birthday under the date of the photo frames, return short te
 
 Base the class on `PhotoSource` and write `photos()` and `photo(id, width)`. See [immich.py](../homehub/addons/immich.py).
 
+For videos, give the entry `"video": seconds` and return the path of an MP4 or MOV file from `video(id)`. For a photo that moves for a moment, give it `"live": True` instead. Only the photo frame gets videos.
+
 ## Music
 
 Base the class on `MusicSource`. `search(text)` returns tracks, `open_link(link)` turns a pasted link into one.

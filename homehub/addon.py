@@ -151,11 +151,18 @@ class PhotoSource(Addon):
     """Gives photos to the photo frame."""
 
     def photos(self):
-        """A list of {"id": str, "ar": width/height, "taken": unix time or 0, "place": str}."""
+        """A list of {"id": str, "ar": width/height, "taken": unix time or 0, "place": str}.
+
+        "live": True says that video() has a few moving seconds for this photo.
+        "video": seconds makes it a video instead of a photo. Only the photo frame gets those."""
         return []
 
     def photo(self, id, width):
         """The picture as JPEG bytes, about `width` pixels wide, or None when it is gone."""
+        return None
+
+    def video(self, id):
+        """The path of an MP4 or MOV file, or None."""
         return None
 
 

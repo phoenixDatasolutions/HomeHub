@@ -2,6 +2,7 @@ import http.client
 import io
 import json
 import os
+import shutil
 import threading
 import time
 import wave
@@ -9,6 +10,7 @@ import wave
 import pytest
 from PIL import Image
 
+from homehub import clips, tools
 from homehub.addon import HubError
 from homehub.hub import Hub
 from homehub.server import known_host, make_server
@@ -181,6 +183,68 @@ def test_uploaded_photos_lose_their_place(web, hub):
 def test_not_a_picture(web, hub):
     assert web("POST", "/api/addons/photos/add", b"hello").status == 400
     assert os.listdir(hub.path("photos")) == []
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def test_video_files_are_read(tmp_path):
+    seen = clips.look_at(os.path.join(HERE, "clip.mp4"))
+    assert seen == {"ar": 1.778, "taken": 1683700200, "secs": 3.0}
+    assert clips.look_at(os.path.join(HERE, "live.mov"))["ar"] == .562          # held upright
+    raw = open(os.path.join(HERE, "clip.mp4"), "rb").read()
+    for bad in (b"", b"hello", raw[:40], raw[:-300], bytes(1000), raw.replace(b"moov", b"free"), raw.replace(b"tkhd", b"free"), b"\0\0\0\1mdat" + b"\xff" * 8):
+        (tmp_path / "bad.mp4").write_bytes(bad)
+        with pytest.raises(ValueError):
+            clips.look_at(tmp_path / "bad.mp4")
+
+
+@pytest.fixture
+def camera(hub, tmp_path):
+    """A folder like the ones an iPhone makes: a Live Photo, a photo and a video."""
+    own = tmp_path / "camera"
+    own.mkdir()
+    (own / "IMG_1.jpg").write_bytes(picture(400, 300, "2023:05:10 12:00:00"))
+    shutil.copy(os.path.join(HERE, "live.mov"), own / "IMG_1.MOV")
+    (own / "IMG_2.jpg").write_bytes(picture(300, 400))
+    shutil.copy(os.path.join(HERE, "clip.mp4"), own / "IMG_3.MP4")
+    (own / "broken.mov").write_bytes(b"no video")
+    hub.save_addon("photos", settings={"folder": str(own)})
+    hub.addons["photos"].scan()
+    return own
+
+
+def test_photo_folder_with_videos_and_live_photos(web, hub, camera):
+    got = web("GET", "/api/frame").data["photos"]
+    live, film = [p for p in got if p.get("live")], [p for p in got if p.get("video")]
+    assert len(got) == 3 and len(live) == len(film) == 1 and film[0]["video"] == 3.0
+    assert len(hub.photos()) == 2                                               # StandBy and others only get photos
+    r = web("GET", f"/photo/{live[0]['id']}?video=1", None, {"Range": "bytes=4-7"})
+    assert r.status == 206 and r.data == b"ftyp" and r.getheader("Content-Type") == "video/mp4"
+    assert web("GET", f"/photo/{film[0]['id']}?video=1").status == 200
+    assert web("GET", f"/photo/{film[0]['id']}?w=400").status == 404
+    still = next(p for p in got if not p.get("live") and not p.get("video"))
+    assert web("GET", f"/photo/{still['id']}?video=1").status == 404
+    assert hub.addons["photos"].card()["value"] == "2 photos, 1 video"
+    hub.save_addon("photos", settings={"videos": False, "live": False})
+    hub.addons["photos"].scan()
+    assert len(web("GET", "/api/frame").data["photos"]) == 2 and not any(p.get("live") for p in hub.photos())
+
+
+def test_iphone_photos_in_heic_format(web, hub, camera, monkeypatch):
+    shutil.copy(os.path.join(HERE, "iphone.heic"), camera / "IMG_4.HEIC")
+    photos = hub.addons["photos"]
+    if tools.HEIC:
+        photos.scan()
+        p = next(p for p in hub.photos() if photos.found[p["id"].split("/")[1]]["path"].endswith("HEIC"))
+        assert p["ar"] == 1.333 and p["taken"] == time.mktime((2023, 5, 10, 12, 0, 0, 0, 0, -1))
+        r = web("GET", f"/photo/{p['id']}?w=400")
+        assert r.status == 200 and Image.open(io.BytesIO(r.data)).size == (400, 300)
+        assert web("POST", "/api/addons/photos/add", open(os.path.join(HERE, "iphone.heic"), "rb").read()).status == 200
+        assert photos.trouble() == ""
+    monkeypatch.setattr(tools, "HEIC", False)
+    photos.scan()
+    assert "1 iPhone photo cannot be shown yet" in photos.trouble()
 
 
 def test_photos_in_the_persons_own_folder_cannot_be_removed(web, hub, tmp_path):

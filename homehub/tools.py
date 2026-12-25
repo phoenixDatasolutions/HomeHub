@@ -11,6 +11,14 @@ from PIL import Image, ImageOps
 from .addon import HubError
 
 
+try:                                # photos from an iPhone need a small free package
+    import pi_heif
+    pi_heif.register_heif_opener()
+    HEIC = True
+except Exception:
+    HEIC = False
+
+
 def shrink(source, width):
     """JPEG bytes of a picture, turned the right way up and at most `width` wide."""
     with Image.open(source) as im:
