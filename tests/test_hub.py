@@ -615,6 +615,48 @@ def test_the_last_look_at_the_phone_needs_no_phone(hub, web, monkeypatch):
     assert web("GET", last).status == 400
 
 
+def test_lists_bring_things_back(hub, web):
+    api, names = "/api/addons/lists/", lambda: [(i["text"], i["done"]) for i in hub.addons["lists"].items("shopping")]
+    for text in ("Milk", "Bread"):
+        web("POST", api + "add", {"list": "shopping", "text": text})
+    web("POST", api + "toggle", {"list": "shopping", "id": hub.addons["lists"].items("shopping")[0]["id"]})
+    assert names() == [("Milk", True), ("Bread", False)]
+    web("POST", api + "add", {"list": "shopping", "text": " milk "})
+    assert names() == [("Milk", False), ("Bread", False)], "what was bought before comes back and does not stand there twice"
+    web("POST", api + "add", {"list": "todo", "text": "Call Anna"})
+    card = hub.addons["lists"].card()
+    assert [r.get("head") or r["text"] for r in card["rows"]] == ["Shopping", "Milk", "Bread", "To do", "Call Anna"] and card["value"] == "3 open"
+
+
+def test_timers_with_a_name_are_remembered(hub, web):
+    t, api = hub.addons["timers"], "/api/addons/timers/"
+    for label, seconds in (("Cook eggs", 240), ("", 60), ("Tea", 180), ("cook EGGS", 300)):
+        web("POST", api + "timer", {"label": label, "seconds": seconds})
+    assert t.known() == [{"label": "cook EGGS", "seconds": 300}, {"label": "Tea", "seconds": 180}], "each name once, the newest first"
+    for i in range(20):
+        web("POST", api + "timer", {"label": f"Timer {i}", "seconds": 60})
+    assert len(t.known()) == 12
+    web("POST", api + "forget", {"label": "Timer 19"})
+    assert web("GET", api + "state").data["known"][0]["label"] == "Timer 18"
+
+
+def test_own_songs_by_folder_and_artist(hub, web, tmp_path):
+    for name in ("Rock/Blue Lanterns/01 Morning.mp3", "Rock/Blue Lanterns/02 Evening.mp3", "Mix/Anna - Rain.mp3", "Alone.mp3"):
+        path = tmp_path / "songs" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"ID3" + name.encode())
+    hub.save_addon("music_folder", settings={"folder": str(tmp_path / "songs")})
+    hub.addons["music_folder"].scan()
+    get = lambda path: web("GET", "/api/addons/music_folder/" + path).data
+    assert [(g["name"], g["songs"]) for g in get("groups?by=folder")] == [("Mix", 1), ("Rock / Blue Lanterns", 2), ("", 1)]
+    assert [(g["name"], g["songs"]) for g in get("groups?by=by")] == [("Anna", 1), ("Rock", 2), ("", 1)]
+    album = get("songs?by=folder&name=Rock%20/%20Blue%20Lanterns")
+    assert [t["title"] for t in album] == ["Morning", "Evening"] and all(hub.check_track(t) for t in album), "in the order of the album"
+    assert [t["title"] for t in get("songs?by=folder")] == ["Alone"]
+    assert sorted(t["title"] for t in get("songs?mix=1")) == ["Alone", "Evening", "Morning", "Rain"]
+    assert web("GET", "/api/addons/music_folder/groups?by=path").status == 400
+
+
 def test_the_page_with_the_youtube_player():
     """The website has the same page as the hub, for screens that open the hub by its number."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

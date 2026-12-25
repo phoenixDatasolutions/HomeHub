@@ -54,9 +54,9 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 <div id="mode" role="status"></div>
 <div id="menu"><a class="button" href="/">Home</a><button id="standby" hidden>StandBy</button><button id="dusk" hidden>Night</button><button id="look">Photo style</button><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
 <div id="remote"></div>
-<div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
+<div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><p id="nh" hidden>Tap here once, then this screen can also ring.</p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
 <script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, listen, noNews, clock, there, dial, pieces, dayName, screenId, inApp, toast, controls, drawing} from '/web/hub.js';
+import {$, h, get, post, icon, act, listen, noNews, clock, there, dial, pieces, dayName, screenId, inApp, toast, controls, drawing, ding} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let S = {}, L = {}, photos = new Map(), clips = [], deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
@@ -73,7 +73,20 @@ function earlier() {                                              // photos of t
   yore = yore.filter(p => photos.has(p.id)); if (!yore.length) yore = shuffle(all);
   return yore.shift();
 }
+/* By date: the oldest first. It goes on after the last photo that was really on the screen, also after a restart. */
+const dated = () => S.order === 'date', LAST = 'homehub-last-photo', line = () => [...photos.values()].sort((a, b) => (a.taken || 9e12) - (b.taken || 9e12));
+let last; try { last = localStorage.getItem(LAST); } catch {}
+function keep(p) { last = p?.id; try { localStorage.setItem(LAST, last || ''); } catch {} }
+function next() {
+  if (!deck.length) { deck = line(); const at = deck.findIndex(p => p.id === last) + 1; if (at < deck.length) deck = deck.slice(at); }
+  return deck[0];
+}
+function redo() {                                                 // the screen was turned: the same photos once more, in groups that fit
+  const g = past[at]?.g, all = line(); if (!dated() || !g || !photos.has(g[0].id)) return;
+  deck = []; keep(all[all.findIndex(p => p.id === g[0].id) - 1]);
+}
 function draw1() {
+  if (dated()) return next();
   const old = earlier(); if (old) return old;
   if (!deck.length) deck = shuffle([...photos.values()].filter(p => !recent.includes(p.id)));
   if (!deck.length) deck = shuffle([...photos.values()]);
@@ -82,6 +95,10 @@ function draw1() {
 function used(p) { recent.push(p.id); if (recent.length > photos.size / 2) recent.shift(); deck = deck.filter(x => x !== p); }
 function group(first) {
   const g = [first], full = room(); let sum = takes(first); used(first);
+  if (dated()) {
+    while (deck.length && sum < full * .8 && g.length < 4 && sum + takes(deck[0]) <= full * 1.25) { const p = deck[0]; g.push(p); sum += takes(p); used(p); }
+    return g;
+  }
   while (sum < full * .8 && g.length < 4) {
     const fits = p => !g.includes(p) && sum + takes(p) <= full * 1.25, apart = p => Math.abs(p.taken - first.taken);
     const same = first.taken ? [...photos.values()].filter(p => fits(p) && p.taken && !recent.includes(p.id) && apart(p) < 172800).sort((a, b) => apart(a) - apart(b)) : [];
@@ -207,7 +224,7 @@ function film(first, me) {
   const track = h('div', {class: 'track'}), el = h('div', {class: 'scene film'}, track), speed = Math.max(12, Math.min(60, innerHeight * .8 / seconds()));
   let moving, over = false;
   const length = () => [...track.children].reduce((s, t) => s + t.offsetWidth + 3, 0);
-  const fill = async p => { for (let tries = 0; !over && tries < 30 && length() < innerWidth * 2.2; tries++) { p ||= draw1(); used(p); const im = await picture(p, .5).catch(() => null); if (im && !over) { const t = tile(p, im, true); t.style.width = Math.round(innerHeight * p.ar) + 'px'; track.append(t); } p = null; } };
+  const fill = async p => { for (let tries = 0; !over && tries < 30 && length() < innerWidth * 2.2; tries++) { p ||= draw1(); used(p); if (dated()) keep(p); const im = await picture(p, .5).catch(() => null); if (im && !over) { const t = tile(p, im, true); t.style.width = Math.round(innerHeight * p.ar) + 'px'; track.append(t); } p = null; } };
   const roll = () => {
     const t = track.firstElementChild; if (over || !t) return;
     const w = t.offsetWidth + 3;
@@ -231,7 +248,7 @@ function make() {
     return {k: 'clip', g: [clipDeck.shift()]};
   }
   if (k === 'film' && !wide()) k = 'wall';
-  if (k === 'cinema') { const s = innerWidth / innerHeight, big = [...photos.values()].filter(p => (whole() ? Math.min(p.ar / s, s / p.ar) > .5 : wide() && p.ar >= room() * .52 && p.ar >= 1.15) && !recent.includes(p.id)); first = shuffle(big)[0]; if (first) used(first); else k = 'wall'; }
+  if (k === 'cinema') { const s = innerWidth / innerHeight, big = (dated() ? [next()] : [...photos.values()]).filter(p => (whole() ? Math.min(p.ar / s, s / p.ar) > .5 : wide() && p.ar >= room() * .52 && p.ar >= 1.15) && (dated() || !recent.includes(p.id))); first = shuffle(big)[0]; if (first) used(first); else k = 'wall'; }
   return {k, g: k === 'cinema' ? [first] : k === 'film' ? [draw1()] : group(draw1())};
 }
 function plan() { ahead = make(); if (!['film', 'clip'].includes(ahead.k)) ahead.g.forEach(p => picture(p, takes(p) / room()).catch(() => {})); }
@@ -241,8 +258,10 @@ function step(by) {
   if (scene?.skip && look() === 'film' && by > 0) return scene.skip();
   if (by < 0) { if (at > 0) show(past[--at]); return; }
   if (at < past.length - 1) return show(past[++at]);
-  const view = ahead && (ahead.k === look() || ['wall', 'clip'].includes(ahead.k)) ? ahead : make(); ahead = null;
+  const good = ahead && (ahead.k === look() || ['wall', 'clip'].includes(ahead.k)); if (!good && dated()) deck = [];
+  const view = good ? ahead : make(); ahead = null;
   past.push(view); if (past.length > 40) past.shift(); at = past.length - 1;
+  if (dated() && view.k !== 'clip' && view.k !== 'film') keep(view.g.at(-1));
   show(view);
 }
 
@@ -255,7 +274,7 @@ function tick() {
   const film = scene?.classList.contains('film');
   if (!over && photos.size + clips.length && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.until ? scene.until / 1000 : scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
 }
-function settings(s) { const other = S.look && (S.look !== s.look || S.whole !== s.whole); if (S.look && S.look !== s.look) keep(''); S = s; $('#here').hidden = !s.clock; document.body.classList.toggle('video', s.video === true); tick(); if (other) { ahead = null; step(1); } }
+function settings(s) { const other = S.look && (S.look !== s.look || S.whole !== s.whole || S.order !== s.order); if (S.order !== s.order) deck = []; if (S.look && S.look !== s.look) keep(''); S = s; $('#here').hidden = !s.clock; document.body.classList.toggle('video', s.video === true); tick(); if (other) { ahead = null; step(1); } }
 
 const special = d => { $('#special').textContent = d.today.join(', '); $('#special').hidden = !d.today.length; };
 let date;                                       // a new day has other holidays
@@ -301,11 +320,8 @@ $('#small').onclick = () => big(false); $('#big').addEventListener('scroll', ove
 for (const what of ['pointerdown', 'input']) $('#big').addEventListener(what, () => big(true));
 
 /* ---- a message for everyone, such as a timer that is done ---- */
-let sound, chime;
-function ding() {
-  sound ||= new AudioContext(); sound.resume();
-  [659, 784, 988].forEach((f, i) => { const o = sound.createOscillator(), v = sound.createGain(), t = sound.currentTime + i * .22; o.frequency.value = f; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.3, t + .02); v.gain.exponentialRampToValueAtTime(.001, t + 1.1); o.connect(v).connect(sound.destination); o.start(t); o.stop(t + 1.2); });
-}
+let chime;
+const ring = async () => { $('#nh').hidden = await ding(); };
 function notice(n) {
   clearInterval(chime); if (over) n = null;         // StandBy in front of this page says it itself
   $('#notice').hidden = !n;
@@ -313,7 +329,7 @@ function notice(n) {
   $('#nt').textContent = n.title; $('#nx').textContent = n.text; $('#nb').textContent = n.button;
   $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); else notice(null); });
   $('#nm').hidden = !n.more; if (n.more) { $('#nm').textContent = n.more.label; $('#nm').onclick = act(() => post(`/api/addons/${n.addon}/${n.more.post}`)); }
-  if (n.sound) { ding(); chime = setInterval(ding, 2500); }
+  $('#nh').hidden = true; if (n.sound) { ring(); chime = setInterval(ring, 2500); }
 }
 
 /* ---- other modes ---- a swipe to the side goes round: the photos, the pages of StandBy, the night, and the photos again. A swipe up or down changes the style of the photos.
@@ -357,12 +373,13 @@ function remote(r) {                             // after a tap: the code to ope
 $('#on').onclick = () => step(1); $('#back').onclick = () => step(-1);
 $('#full').onclick = act(() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 addEventListener('keydown', e => { if (e.target === document.body) { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); } });
-let resized; addEventListener('resize', () => { overlay(); clearTimeout(resized); resized = setTimeout(() => { ahead = null; past = []; at = -1; step(1); }, 400); });
+let resized; addEventListener('resize', () => { overlay(); clearTimeout(resized); resized = setTimeout(() => { redo(); ahead = null; past = []; at = -1; step(1); }, 400); });
 async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
 async function load() {
   const same = noNews(), d = await get('/api/frame'), before = photos.size + clips.length;
   clips = d.photos.filter(p => p.video); yore = []; photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
+  if (!scene) shownAt = Date.now();                               // only one step at the start, below
   const some = photos.size + clips.length; $('#empty').hidden = some > 0; $('#addr').textContent = location.host + '/a/photos';
   world(d.clocks); modes = d.standby; $('#standby').hidden = $('#dusk').hidden = !modes;
   for (const [event, draw, news] of [['today', special, d], ['screens', lights, d.screens], ['settings', settings, d.settings], ['notice', notice, d.notice]]) if (same(event)) draw(news);      // an alarm that rang meanwhile keeps ringing

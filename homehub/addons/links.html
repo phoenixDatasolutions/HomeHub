@@ -3,7 +3,7 @@
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
 <h1>Links</h1><p class="soft">They become buttons on the home page.</p>
 <section class="card"><ul id="links" class="rows"></ul>
-<form id="add" class="line" style="margin-top:14px"><input name="name" placeholder="Name, such as Camera" aria-label="Name" maxlength="40" autocomplete="off"><input name="url" placeholder="192.168.1.10:8080" aria-label="Address" maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off" required><button class="main">Add link</button></form></section>
+<form id="add" class="line" style="margin-top:14px"><input name="name" placeholder="Name, such as Camera" aria-label="Name" maxlength="40" autocomplete="off"><input name="url" placeholder="192.168.1.10:8080" aria-label="Address" maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off" required><button class="main">Add link</button></form><p class="line soft" style="margin-top:12px">Do you use it at home? <button id="ha">Home Assistant</button></p></section>
 </main><script type="module">
 import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
 bar();
@@ -14,6 +14,7 @@ async function load() {
     h('button', {class: 'bare', 'aria-label': 'Remove ' + x.name, onclick: act(() => post(api + 'remove', {id: x.id}))}, icon('cross')))));
 }
 $('#add').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements; await post(api + 'add', {name: f.name.value, url: f.url.value}); e.target.reset(); });
+$('#ha').onclick = () => { const f = $('#add').elements; f.name.value = 'Home Assistant'; f.url.value = 'http://homeassistant.local:8123'; f.url.focus(); f.url.select(); };
 const again = () => load().catch(e => toast(e.message));
 listen({open: again, cards: again});
 </script></body></html>

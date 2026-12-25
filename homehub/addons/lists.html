@@ -10,10 +10,16 @@ const api = '/api/addons/lists/';
 const both = [['shopping', 'Shopping', 'Milk, bread…'], ['todo', 'To do', 'Call the plumber…']];
 $('#both').append(...both.map(([id, name, hint]) => h('section', {class: 'card'}, h('h2', {}, name), h('ul', {class: 'rows', id}),
   h('form', {class: 'line', style: 'margin-top:12px', onsubmit: act(async e => { e.preventDefault(); const i = e.target.elements.text; await post(api + 'add', {list: id, text: i.value}); i.value = ''; i.focus(); })},
-    h('input', {name: 'text', placeholder: hint, 'aria-label': 'Add to ' + name, autocomplete: 'off', required: true}), h('button', {class: 'main'}, 'Add'), h('button', {type: 'button', onclick: act(() => post(api + 'clear', {list: id}))}, 'Clear ticked')))));
+    h('input', {name: 'text', placeholder: hint, 'aria-label': 'Add to ' + name, autocomplete: 'off', required: true}), h('button', {class: 'main'}, 'Add')), h('div', {class: 'line', id: id + '-more', style: 'margin-top:10px', hidden: true}))));
+const open = {};                              // which list also shows what is ticked
 async function load() {
   const d = await get(api + 'all');
-  for (const [id] of both) $('#' + id).replaceChildren(...d[id].map(i => h('li', {}, h('label', {class: 'tick grow'}, h('input', {class: 'check', type: 'checkbox', checked: i.done, onchange: act(() => post(api + 'toggle', {list: id, id: i.id}))}), h('span', {class: i.done ? 'done' : ''}, i.text)))));
+  for (const [id] of both) {
+    const done = d[id].filter(i => i.done).reverse(), more = $('#' + id + '-more');
+    $('#' + id).replaceChildren(...[...d[id].filter(i => !i.done), ...(open[id] ? done : [])].map(i => h('li', {}, h('label', {class: 'tick grow'}, h('input', {class: 'check', type: 'checkbox', checked: i.done, onchange: act(() => post(api + 'toggle', {list: id, id: i.id}))}), h('span', {class: i.done ? 'done' : ''}, i.text)))));
+    more.hidden = !done.length;
+    more.replaceChildren(h('button', {'aria-expanded': String(!!open[id]), onclick: act(() => { open[id] = !open[id]; return load(); })}, open[id] ? 'Hide ticked' : `Show ticked (${done.length})`), ...(open[id] ? [h('button', {onclick: act(() => post(api + 'clear', {list: id}))}, 'Delete ticked'), h('span', {class: 'soft'}, 'Tap one to put it back on the list.')] : []));
+  }
 }
 listen({open: () => load().catch(e => toast(e.message)), lists: load});
 </script></body></html>

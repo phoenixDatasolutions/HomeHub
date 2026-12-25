@@ -35,6 +35,16 @@ export function icon(name) {
   return s;
 }
 
+/** Three notes. Gives false when the browser stays silent, because nobody has touched the page yet. */
+let sound;
+export async function ding() {
+  sound ||= new AudioContext();
+  await Promise.race([sound.resume(), new Promise(r => setTimeout(r, 300))]);
+  if (sound.state !== 'running') return false;
+  [659, 784, 988].forEach((f, i) => { const o = sound.createOscillator(), v = sound.createGain(), t = sound.currentTime + i * .22; o.frequency.value = f; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.3, t + .02); v.gain.exponentialRampToValueAtTime(.001, t + 1.1); o.connect(v).connect(sound.destination); o.start(t); o.stop(t + 1.2); });
+  return true;
+}
+
 /** A drawing the hub made, such as a code to scan. */
 export function drawing(svg, label) {
   const d = new DOMParser().parseFromString(svg || '<svg></svg>', 'text/html').querySelector('svg');

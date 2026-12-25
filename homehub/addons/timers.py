@@ -70,7 +70,7 @@ class Timers(Addon):
         self.hub.emit("cards", {})
 
     def state(self):
-        return {"timers": self.timers, "alarms": self.alarms(), "ringing": self.ringing, "next": self.coming(), "now": time.time()}
+        return {"timers": self.timers, "alarms": self.alarms(), "known": self.known(), "ringing": self.ringing, "next": self.coming(), "now": time.time()}
 
     def coming(self):
         """The alarm that rings next, also when that is days away."""
@@ -110,6 +110,19 @@ class Timers(Addon):
         with self.lock:
             self.timers = self.timers + [{"id": uuid.uuid4().hex[:8], "label": str(b.get("label", "")).strip()[:60], "end": time.time() + seconds, "of": seconds}]
             self.data.set("timers", self.timers)
+            label = self.timers[-1]["label"]
+            if label:               # for next time
+                self.data.set("known", [{"label": label, "seconds": seconds}, *(k for k in self.known() if k["label"].casefold() != label.casefold())][:12])
+        self.changed()
+
+    def known(self):
+        return self.data.get("known", [])
+
+    @route("POST", "forget")
+    def forget(self, req):
+        label = req.json().get("label")
+        with self.lock:
+            self.data.set("known", [k for k in self.known() if k["label"] != label])
         self.changed()
 
     @route("POST", "alarm")

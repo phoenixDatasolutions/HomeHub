@@ -19,9 +19,12 @@ class Lists(Addon):
         shopping, todo = ([i for i in self.items(w) if not i["done"]] for w in LISTS)
         if not shopping and not todo:
             return {"icon": "list", "value": "Nothing to do", "text": "The lists are empty"}
-        rows = [{"text": i["text"], "note": note, "action": {"label": "Done", "post": "toggle", "body": {"list": which, "id": i["id"]}}}
-                for which, note, items in (("shopping", "Shopping", shopping), ("todo", "To do", todo)) for i in items]
-        return {"icon": "list", "value": f"{len(rows)} open", "text": f"{len(shopping)} to buy, {len(todo)} to do", "rows": rows[:6]}
+        rows = []
+        for which, name, items in (("shopping", "Shopping", shopping), ("todo", "To do", todo)):
+            if items:
+                rows.append({"head": name})
+            rows += [{"text": i["text"], "action": {"label": "Done", "post": "toggle", "body": {"list": which, "id": i["id"]}}} for i in items[:4]]
+        return {"icon": "list", "value": f"{len(shopping) + len(todo)} open", "text": f"{len(shopping)} to buy, {len(todo)} to do", "rows": rows}
 
     @route("GET", "all")
     def all(self, req):
@@ -44,6 +47,10 @@ class Lists(Addon):
         text = str(b.get("text", "")).strip()[:200]
         if not text:
             raise HubError("Type something first")
+        same = next((i for i in items if i["text"].casefold() == text.casefold()), None)
+        if same:                    # bought before: it comes back, instead of standing there twice
+            same["done"] = False
+            return self.keep(which, items)
         self.keep(which, items + [{"id": uuid.uuid4().hex[:10], "text": text, "done": False}])
 
     @route("POST", "toggle")
