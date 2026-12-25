@@ -1,7 +1,8 @@
 """Songs from YouTube Music and YouTube, by search or by link, played with YouTube's own player.
 
-The player is left as YouTube made it: visible, with its own buttons, and with adverts unless
-the browser that plays it is signed in to an account without them.
+The player itself is left as YouTube made it, with its own buttons, and with adverts unless the browser that plays it
+is signed in to an account without them. On the photo frame the setting "Video of YouTube on the photos" decides whether
+it is in view. While that is off, the photos cover it until somebody taps the name of the song. YouTube's rules want it in view.
 
 The search asks the address that the website of YouTube Music uses for its own search. It needs no key and no account,
 but Google does not document it and may change it at any time. Then nothing is found, and pasted links still play.

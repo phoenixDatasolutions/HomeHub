@@ -101,6 +101,7 @@ Take the newest one: only it gets repairs. How to update is under [First steps](
 
 - **Keep it at home.** There is no login, so do not put it on the open internet. [SECURITY.md](SECURITY.md) explains what is protected.
 - **YouTube Music** can be searched without a key or an account. The hub asks the same address as the website of YouTube Music. YouTube does not document it and its rules for developers do not allow it, so it can stop working at any time. Pasted links play without it.
+- **The video of YouTube on the photo frame** has a setting: Video of YouTube on the photos. While it is off, the photos cover the video until you tap the name of the song. YouTube's rules want its player in view.
 - **YouTube and Spotify** play in their own official players. Adverts and full songs depend on the account the playing browser is signed in to.
 - **Sound needs one tap** in most browsers before a page may play it. The hub shows a button when that is so.
 - **iPhone photos and videos:** copy them into the photo folder as they are. HEIC photos, MOV and MP4 videos and Live Photos (the photo and its short video with the same name, side by side) all work, always without sound. A screen that cannot play a video shows the next picture instead. On a 32-bit Raspberry Pi there is no ready-made HEIC reader.
