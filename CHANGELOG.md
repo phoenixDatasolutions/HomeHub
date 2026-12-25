@@ -9,6 +9,9 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Controls on the home page** for every open photo frame: brightness, music volume, mute, pause, next and previous photo.
 - **Night button.** Night by hand ends by itself in the morning, and "no night" ends when the next night begins, so nothing stays dark all day.
 - Choose how dark the night is: slightly dim, dim, very dark or black.
+- **Kiosk phone:** see its values live, switch its screen off and on, let its brightness follow the room, and let it say something out loud.
+- **Light sensor:** photos on the kiosk phone stay bright at night while the lamps are on. Open the frame from the Kiosk phone page to use this.
+- The kiosk phone can turn its own screen light down at night and put it back in the morning. Off until you switch it on in the settings.
 
 ### Fixed
 

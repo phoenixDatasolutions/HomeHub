@@ -176,7 +176,7 @@ function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#clo
 const DARK = {soft: .35, dim: .62, dark: .85, black: 1};
 function lights(l) {
   const was = L.paused, room = Q.get('light') === 'phone' && l.room; L = l;
-  const night = l.night && !(room && (room.own || (room.bright && !l.by_hand)));
+  const night = l.night && !(room && ((room.own && l.level !== 'black') || (room.bright && !l.by_hand)));
   $('#night').style.opacity = 1 - l.brightness / 100 * (1 - (night ? DARK[l.level] : 0));
   if (was !== undefined && was !== l.paused) { scene?.hold?.(l.paused); if (!l.paused) shownAt = Date.now(); }
 }

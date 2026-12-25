@@ -407,3 +407,90 @@ def test_mute_brings_the_volume_back(web, hub):
     assert hub.music.volume == 0
     web("POST", "/api/music/mute", {})
     assert hub.music.volume == 35
+
+
+@pytest.fixture
+def phone(hub):
+    """A stand-in for FreeKiosk."""
+    import http.server
+    s = {"battery": {"level": 64, "charging": True}, "screen": {"on": True, "brightness": 70}, "audio": {"volume": 40},
+         "sensors": {"light": 2}, "autoBrightness": {"enabled": False}}
+    asked = []
+
+    class Phone(http.server.BaseHTTPRequestHandler):
+        def answer(self):
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            if self.path != "/api/status":
+                asked.append((self.path, body))
+            if self.path == "/api/brightness":
+                s["screen"]["brightness"] = body["value"]
+            if self.path.startswith("/api/autoBrightness/"):
+                s["autoBrightness"]["enabled"] = self.path.endswith("enable")
+            out = json.dumps({"success": True, "data": s}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+        do_GET = do_POST = answer
+
+        def log_message(self, *a):
+            pass
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Phone)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    k = hub.addons["kiosk"]
+    k.watch = lambda run: None                  # the tests look when they want to
+    hub.save_hub_settings({"night": False})
+    hub.save_addon("kiosk", on=True, settings={"address": f"http://127.0.0.1:{server.server_address[1]}"})
+    yield k, s, asked
+    server.shutdown()
+
+
+def test_phone_light_goes_down_at_night_and_comes_back(hub, phone):
+    k, s, asked = phone
+    k.look()
+    assert not asked                            # off until somebody switches it on in the settings
+    hub.save_addon("kiosk", settings={"own_light": True})
+    hub.save_hub_settings({"night_level": "dark"})
+    s["autoBrightness"]["enabled"] = True
+    hub.lights.command({"night": True})
+    k.look()
+    assert s["screen"]["brightness"] == 5 and not s["autoBrightness"]["enabled"]
+    k.look()
+    assert len(asked) == 2                      # once is enough
+    hub.lights.command({"night": False})
+    k.look()
+    assert s["autoBrightness"]["enabled"]
+    # A brightness somebody picked during the night is left alone.
+    s["autoBrightness"]["enabled"] = False
+    hub.lights.command({"night": True})
+    k.look()
+    s["screen"]["brightness"] = 50
+    hub.lights.command({"night": False})
+    k.look()
+    assert s["screen"]["brightness"] == 50
+
+
+def test_light_sensor(hub, phone):
+    k, s, _ = phone
+    for lux, bright in ((2, False), (2, False), (200, False), (200, True), (3, True), (200, True), (3, False), (30, False)):
+        s["sensors"]["light"] = lux
+        k.look()
+        assert hub.lights.room["bright"] is bright, lux
+    s["sensors"] = {}
+    k.look()
+    assert not hub.lights.room["bright"]
+
+
+def test_phone_buttons(web, hub, phone):
+    k, s, asked = phone
+    s["autoBrightness"]["enabled"] = True
+    assert web("POST", "/api/addons/kiosk/set", {"brightness": 30}).status == 200
+    assert asked == [("/api/autoBrightness/disable", {}), ("/api/brightness", {"value": 30})]
+    for bad in (101, -1, "5", True, None):
+        assert web("POST", "/api/addons/kiosk/set", {"brightness": bad}).status == 400
+    web("POST", "/api/addons/kiosk/set", {"on": False})
+    web("POST", "/api/addons/kiosk/say", {"text": " Hello "})
+    assert asked[-2:] == [("/api/screen/off", {}), ("/api/tts", {"text": "Hello"})]
+    s["battery"] = {"level": 12, "charging": False}
+    k.look()
+    assert "charger" in k.card()["text"]
