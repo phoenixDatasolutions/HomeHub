@@ -52,7 +52,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 <div id="remote"></div>
 <div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
 <script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast, controls, drawing} from '/web/hub.js';
+import {$, h, get, post, icon, act, listen, noNews, clock, there, dayName, screenId, toast, controls, drawing} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let S = {}, L = {}, photos = new Map(), clips = [], deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
@@ -324,10 +324,12 @@ let resized; addEventListener('resize', () => { overlay(); clearTimeout(resized)
 async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
 async function load() {
-  const d = await get('/api/frame'), before = photos.size + clips.length;
+  const same = noNews(), d = await get('/api/frame'), before = photos.size + clips.length;
   clips = d.photos.filter(p => p.video); yore = []; photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   const some = photos.size + clips.length; $('#empty').hidden = some > 0; $('#addr').textContent = location.host + '/a/photos';
-  world(d.clocks); special(d); lights(d.screens); settings(d.settings); notice(d.notice); remote(d.remote);
+  world(d.clocks);
+  for (const [event, draw, news] of [['today', special, d], ['screens', lights, d.screens], ['settings', settings, d.settings], ['notice', notice, d.notice]]) if (same(event)) draw(news);      // an alarm that rang meanwhile keeps ringing
+  remote(d.remote);
   if (!some) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
 }
 listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, screens: lights, music, position: mini.events.position, notice, today: special, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});

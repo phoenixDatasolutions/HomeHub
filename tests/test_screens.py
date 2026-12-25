@@ -545,12 +545,35 @@ def held(path, ms):
 
 
 def test_an_old_answer_does_not_undo_newer_news(look, place):
-    """The page asks for the timers. While the answer is on its way, somebody starts one."""
+    """The page asks for the timers. While the answer is on its way, somebody starts one, or cancels one."""
+    timers, shown = place.addons["timers"], "document.querySelector('[data-control=timers] li b')?.innerText.startsWith('4:5')"
+    asked = "performance.getEntriesByType('resource').some(e => e.name.includes('timers/state'))"
     p = look("/a/timers", "computer", start=held("timers/state", 700))
-    p.until("performance.getEntriesByType('resource').some(e => e.name.includes('timers/state'))")
-    place.addons["timers"].add({"seconds": 300})
+    p.until(asked)
+    timers.add({"seconds": 300})
     time.sleep(1)
-    assert p.js("document.querySelector('[data-control=timers] li b')?.innerText.startsWith('4:5')")
+    assert p.js(shown)
+    p = look("/a/timers", "computer", start=held("timers/state", 700))
+    p.until(asked)
+    timers.drop(timers.timers[0]["id"])
+    time.sleep(1)
+    assert not p.js(shown)
+
+
+def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):
+    """The answer with the photos was made before the alarm began, and says that nothing rings."""
+    timers = place.addons["timers"]
+    p = look("/frame", start=held("/api/frame", 900))
+    p.until("performance.getEntriesByType('resource').some(e => e.name.endsWith('/api/frame'))")
+    timers.ring("Wake up", time.time())
+    try:
+        p.until("!document.querySelector('#notice').hidden")
+        p.until("document.querySelector('#addr').textContent")           # now the late answer is there
+        time.sleep(.3)
+        assert p.js("!document.querySelector('#notice').hidden && document.querySelector('#nt').textContent") == "Wake up"
+    finally:
+        timers.ring(None)
+    p.until("document.querySelector('#notice').hidden")
 
 
 @pytest.mark.parametrize("size", ["computer", "small phone"])

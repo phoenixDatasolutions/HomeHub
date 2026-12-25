@@ -65,7 +65,8 @@ class Timers(Addon):
         self.changed()
 
     def changed(self):
-        self.hub.emit("timers", self.state())
+        with self.lock:                     # two changes at once reach the pages in the order they happened
+            self.hub.emit("timers", self.state())
         self.hub.emit("cards", {})
 
     def state(self):

@@ -109,11 +109,16 @@ export const screenId = (() => {
 })();
 
 /** Hear about changes at once: listen({lists: load}). `open` runs after every (re)connect. */
+const heard = {};
+/** News that comes while an answer is on its way is newer than that answer, and the answer must not undo it:
+    const same = noNews(), d = await get('/api/frame'); if (same('notice')) notice(d.notice); */
+export const noNews = () => { const then = {...heard}; return event => heard[event] === then[event]; };
+
 export function listen(on, {kind = 'page', name = 'Screen', id = ''} = {}) {
   let s;
   const connect = () => {
     s = new EventSource('/api/events?' + new URLSearchParams({kind, name, id}));
-    for (const [event, fn] of Object.entries(on)) s.addEventListener(event, event === 'open' ? () => fn() : e => fn(JSON.parse(e.data)));
+    for (const [event, fn] of Object.entries(on)) s.addEventListener(event, event === 'open' ? () => fn() : e => { heard[event] = (heard[event] || 0) + 1; fn(JSON.parse(e.data)); });
   };
   connect();
   // A browser keeps only six connections to one address. Tabs in the background let go of theirs, or the seventh tab would never load.
@@ -127,7 +132,7 @@ export function listen(on, {kind = 'page', name = 'Screen', id = ''} = {}) {
     `cards` are those of /api/home, so that only add-ons that are switched on get asked. */
 export function controls() {
   const C = window.Controls, off = 'Night until ';
-  let M, L, own = 'Kiosk phone', phone = false, timers = false, names = {}, news = 0, asked = 0, latest = 0;
+  let M, L, own = 'Kiosk phone', phone = false, timers = false, names = {}, asked = 0;
   const music = m => {
     M = m; const t = m.queue[m.index];
     C.push('music', {title: t?.title, text: t ? t.artist : location.pathname === '/music' ? 'Pick something to play' : 'Pick something on the music page', art: t?.art, playing: m.playing, pos: m.position, dur: m.duration, volume: m.volume, nothing: !t, still: !t,
@@ -140,8 +145,7 @@ export function controls() {
     C.push('photos', {title: n ? n + (n === 1 ? ' photo frame is open' : ' photo frames are open') : 'No photo frame is open', text: at ? (L.night ? off + at : 'No night dimming until ' + at) : L.paused ? 'The photos are paused' : '',
       playing: !L.paused, light: L.brightness, light_min: 10, night: L.night});
   };
-  /* Gives false for an answer that was on its way while newer news came. The hub's clock may be set back, so only up to half a minute counts. */
-  const clocks = s => { if (s.now < latest && latest - s.now < 30) return false; latest = s.now; const a = s.next && new Date(s.next.at * 1000); timers = true;
+  const clocks = s => { const a = s.next && new Date(s.next.at * 1000); timers = true;
     C.push('timers', {timers: s.timers, ringing: s.ringing?.label, later: s.now - Date.now() / 1000, text: a ? 'Next alarm ' + (a.toDateString() === new Date().toDateString() ? '' : a.toLocaleDateString([], {weekday: 'long'}) + ', ') + clock(a) : ''}); };
   const kiosk = async last => {
     if (!phone || document.hidden) return;
@@ -156,13 +160,14 @@ export function controls() {
     timers: (w, v) => post('/api/addons/timers/' + {start: 'timer', cancel: 'remove', quiet: 'quiet'}[w], {start: {seconds: v * 60}, cancel: {id: v}, quiet: {}}[w]),
   };
   C.setup({send: (kind, what, value) => ways[kind](what, value), problem: toast, page: kind => names[kind] || {music: '/music', photos: '/frame', phone: '/a/kiosk', timers: '/a/timers'}[kind]});
-  const events = {music, screens: l => { news++; photos(l); }, timers: clocks, kiosk, position: p => C.push('music', {...C.get('music'), pos: p.position, dur: p.duration})};
+  const events = {music, screens: photos, timers: clocks, kiosk, position: p => C.push('music', {...C.get('music'), pos: p.position, dur: p.duration})};
   setInterval(kiosk, 8000);
   return {events, async start({kiosk: k, timers: t} = {}) {
-    const me = ++asked, before = news; phone = k; const d = await get('/api/home');
+    const me = ++asked, same = noNews(); phone = k; const d = await get('/api/home');
     if (me !== asked) return d;                 // asked again in the meantime
     const has = id => d.cards.some(c => c.id === id); if (k == null) phone = has('kiosk'); if (has('photos')) names.photos = '/a/photos';
-    if (before === news) photos(d.screens);
+    if (same('screens')) photos(d.screens);
     await kiosk(true);                          // the tiles come in their order, so that none pushes another one away under a finger
-    if (t ?? has('timers')) clocks(await get('/api/addons/timers/state')); kiosk(); return d; }};
+    if (t ?? has('timers')) { const still = noNews(), s = await get('/api/addons/timers/state'); if (still('timers')) clocks(s); }
+    kiosk(); return d; }};
 }

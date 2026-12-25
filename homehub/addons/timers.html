@@ -7,7 +7,7 @@
 <h2 style="margin-top:22px">Another timer</h2><form id="timer" class="line"><input name="minutes" type="number" min="0.1" max="1440" step="any" placeholder="Minutes" aria-label="Minutes" required><input name="label" placeholder="What for? (optional)" aria-label="What for" maxlength="60"><button class="main">Start</button></form></section>
 <section class="card"><h2>Alarms</h2><ul id="alarms" class="rows"></ul><form id="alarm" style="display:grid;gap:12px;margin-top:12px"><div class="line"><input name="time" type="time" aria-label="Time" required><input name="label" placeholder="Name (optional)" aria-label="Name" maxlength="60"><button class="main">Add alarm</button></div><div class="line" id="days" role="group" aria-label="Repeat on"></div><label id="tune" hidden><span class="soft">When the alarm is over, play</span><select name="play"></select></label></form></section>
 </main><script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, bar, listen, toast, controls} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, listen, noNews, toast, controls} from '/web/hub.js';
 bar();
 const api = '/api/addons/timers/';
 const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -21,12 +21,13 @@ async function favourites() {
   $('#tune').hidden = !tunes.size; $('#tune select').replaceChildren(h('option', {value: ''}, 'Nothing'), ...[...tunes].map(([k, n]) => h('option', {value: k}, n))); $('#tune select').value = tunes.has(old) ? old : '';
 }
 function draw(s) {
-  if (hub.events.timers(s) === false) return;
+  hub.events.timers(s);
   $('#alarms').replaceChildren(...s.alarms.map(a => h('li', {}, h('label', {class: 'tick grow'}, h('input', {type: 'checkbox', checked: a.on, onchange: act(() => post(api + 'switch', {id: a.id}))}),
     h('span', {}, h('b', {class: 'when'}, a.time), h('small', {}, [a.label, a.days.length === 7 ? 'every day' : a.days.map(d => names[d]).join(', ') || 'once', a.play && 'then ' + (tunes.get(a.play) || 'music')].filter(Boolean).join(', ')))), cross(a.id, 'alarm'))));
 }
 $('#timer').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements; await post(api + 'timer', {seconds: Math.round(f.minutes.value * 60), label: f.label.value}); e.target.reset(); });
 $('#alarm').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements, days = [...$('#days').children].flatMap((b, i) => b.getAttribute('aria-pressed') === 'true' ? [i] : []); await post(api + 'alarm', {time: f.time.value, label: f.label.value, days, play: f.play.value}); e.target.reset(); toast('Alarm added'); });
-const again = () => favourites().catch(() => {}).then(() => get(api + 'state')).then(draw, e => toast(e.message));
+const state = async () => { const same = noNews(), s = await get(api + 'state'); if (same('timers')) draw(s); };
+const again = () => favourites().catch(() => {}).then(state).catch(e => toast(e.message));
 listen({open: again, favourites: again, timers: draw});
 </script></body></html>
