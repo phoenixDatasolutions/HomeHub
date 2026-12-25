@@ -544,3 +544,16 @@ def test_a_message_does_not_silence_an_alarm(hub):
     assert hub.notice["title"] == "Hello"
     messages.seen(None)
     assert hub.notice["title"] == "Up"
+
+
+def test_links(web, hub):
+    api = "/api/addons/links/"
+    web("POST", api + "add", {"name": "Camera", "url": "192.168.1.9:8080/live"})
+    web("POST", api + "add", {"name": "", "url": "https://example.com/a?b=c"})
+    assert hub.addons["links"].card()["actions"] == [{"label": "Camera", "href": "http://192.168.1.9:8080/live"}, {"label": "example.com", "href": "https://example.com/a?b=c"}]
+    for bad in ("", "javascript://x/%0aalert(1)", "file:///etc/passwd", "http://", "a b"):
+        assert web("POST", api + "add", {"name": "x", "url": bad}).status == 400, bad
+    web("POST", api + "up", {"id": web("GET", api + "list").data[1]["id"]})
+    assert [x["name"] for x in web("GET", api + "list").data] == ["example.com", "Camera"]
+    web("POST", api + "remove", {"id": web("GET", api + "list").data[0]["id"]})
+    assert len(web("GET", api + "list").data) == 1

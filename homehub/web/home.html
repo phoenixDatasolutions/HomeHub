@@ -28,7 +28,7 @@ const tick = () => { $('#time').textContent = clock(); $('#date').textContent = 
   document.querySelectorAll('[data-until]').forEach(e => { e.textContent = span(e.dataset.until - Date.now() / 1000 - later); }); };
 
 function part(c) {
-  const button = a => h('button', {onclick: act(async () => { await post(`/api/addons/${c.id}/${a.post}`, a.body); cards(); })}, a.label), to = c.link || c.page;
+  const button = a => a.href ? /^(https?:\/\/|\/(?!\/))/i.test(a.href) && h('a', {class: 'button', href: a.href, target: a.href[0] === '/' ? null : '_blank', rel: 'noopener noreferrer'}, a.label) : h('button', {onclick: act(async () => { await post(`/api/addons/${c.id}/${a.post}`, a.body); cards(); })}, a.label), to = c.link || c.page;
   return h('section', {class: 'part'}, icon(c.icon), h('div', {},
     h('h2', {}, to ? h('a', {href: to}, c.value) : c.value), c.text && h('p', {}, c.text),
     !!c.rows?.length && h('ul', {class: 'rows'}, c.rows.map(r => h('li', {}, h('span', {class: 'grow'}, r.text, r.note && h('small', {}, r.note)),
