@@ -432,6 +432,8 @@ def test_quick_taps_keep_their_order(look, place):
     assert page.js("sent") == ["pause{}", "resume{}"]
     place_wait(lambda: music.playing)
     page.until("document.querySelector('[data-control=music] [data-do=toggle]').ariaLabel === 'Pause'")
+    page = look("/music")                       # a new page: while the answer to "resume" is on its way, only the last place of a slider goes out
+    page.until("document.querySelector('[data-control=music] [data-do=toggle]').ariaLabel === 'Pause'")
     page.js(SLOW.replace("WAIT", "600"))        # of a slider the first and the last place go out, not all between them
     page.js("(() => { const i = document.querySelector('[data-control=music] [data-do=volume]'); for (const v of [30, 40, 50, 60]) { i.value = v; i.dispatchEvent(new Event('change')); } })()")
     page.until("sent.length === 2")
