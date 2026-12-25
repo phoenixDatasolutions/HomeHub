@@ -14,13 +14,13 @@
 <div id="tools"><div class="slide"><span id="at"></span><input type="range" id="seek" min="0" aria-label="Place in the song"><span id="len"></span></div>
 <div class="slide"><span class="soft">Volume</span><input type="range" id="vol" min="0" max="100" aria-label="Volume"><span id="volt"></span></div></div>
 <p id="error" class="bad" role="alert"></p>
-<div class="line"><label class="line" style="flex:1 1 260px"><span style="margin:0">Play on</span><select id="where"></select></label></div>
+<div class="line"><label class="line" style="flex:1 1 260px"><span style="margin:0">Play on</span><select id="where"></select></label><label class="line" style="flex:1 1 200px"><span style="margin:0">Stop after</span><select id="sleep"></select></label></div>
 <div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
 <h2>Find music</h2><form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, artist, station, or paste a link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
 <ul id="found" class="rows" style="margin-top:14px"></ul>
 <div id="up"><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></div>
 </main><script type="module">
-import {$, h, get, post, icon, act, bar, listen, span, toast, screenId} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, listen, clock, span, toast, screenId} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 bar();
 const cmd = (c, b) => post('/api/music/' + c, b);
@@ -43,6 +43,7 @@ function draw(s) {
   w.replaceChildren(...(s.screens.some(x => x.id === s.speaker) ? [] : [h('option', {value: ''}, 'Pick a screen')]),
     ...s.screens.filter(x => x.kind === 'frame').map(x => h('option', {value: x.id}, x.name)), h('option', {value: screenId}, 'This device'));
   w.value = s.speaker || '';
+  $('#sleep').replaceChildren(h('option', {value: ''}, s.sleep_at ? 'Stops at ' + clock(new Date(s.sleep_at * 1000)) : 'Keep playing'), ...(s.sleep_at ? [h('option', {value: 0}, 'Keep playing')] : []), ...[15, 30, 45, 60, 90].map(m => h('option', {value: m}, m + ' minutes')));
   $('#up').hidden = !s.queue.length;
   $('#queue').replaceChildren(...s.queue.map((q, i) => h('li', {}, h('button', {class: 'pick grow' + (i === s.index ? ' playing' : ''), onclick: act(() => cmd('jump', {index: i}))}, h('span', {}, q.title, h('small', {}, q.artist))))));
   speaker.update(s);
@@ -50,6 +51,7 @@ function draw(s) {
 $('#play').onclick = act(() => cmd(S.playing ? 'pause' : 'resume')); $('#next').onclick = act(() => cmd('next')); $('#prev').onclick = act(() => cmd('prev')); $('#clear').onclick = act(() => cmd('clear'));
 $('#seek').oninput = e => { held = Date.now() + 1500; $('#at').textContent = span(e.target.value); }; $('#seek').onchange = act(e => cmd('seek', {position: +e.target.value}));
 $('#vol').oninput = e => { held = Date.now() + 1500; $('#volt').textContent = e.target.value + '%'; }; $('#vol').onchange = act(e => cmd('volume', {volume: +e.target.value}));
+$('#sleep').onchange = act(e => e.target.value && cmd('sleep', {minutes: +e.target.value}));
 $('#where').onchange = act(e => e.target.value && cmd('speaker', {id: e.target.value}));
 async function find(q) {
   const found = await get('/api/music/search?q=' + encodeURIComponent(q));

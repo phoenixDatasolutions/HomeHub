@@ -67,6 +67,7 @@ class Music:
         self.queue, self.index, self.playing = [], 0, False
         self.volume = hub.config.get("volume", 60)
         self.before = 0             # the volume before it was muted
+        self.sleep_at, self.fade = 0, 1
         self.position = self.duration = 0.0
         self.turn = 0               # goes up with every new song, so late reports about an old one are ignored
         self.seek = None
@@ -78,7 +79,7 @@ class Music:
         with self.lock:
             return {"queue": self.queue, "index": self.index, "playing": self.playing, "volume": self.volume,
                     "position": self.position, "duration": self.duration, "turn": self.turn, "seek": self.seek,
-                    "speaker": self.speaker, "error": self.error, "screens": self.hub.screens()}
+                    "speaker": self.speaker, "error": self.error, "sleep_at": self.sleep_at, "screens": self.hub.screens()}
 
     def tell(self):
         self.hub.emit("music", self.state())
@@ -134,15 +135,37 @@ class Music:
                 else:
                     self.volume = self.before or 60
                 self.hub.config.set("volume", self.volume)
+            elif name == "sleep":
+                minutes = max(0, min(600, int(body.get("minutes", 0))))
+                self.sleep_at = time.time() + minutes * 60 if minutes else 0
             elif name == "speaker":
                 if body.get("id") not in [s["id"] for s in self.hub.screens()]:
                     raise HubError("That screen is not open any more")
                 self.speaker = body["id"]
             elif name == "clear":
                 self.queue, self.index, self.playing, self.position, self.duration = [], 0, False, 0.0, 0.0
-                self.turn += 1
+                self.turn, self.sleep_at = self.turn + 1, 0
             else:
                 raise HubError("Not possible right now", 409)
+        self.tell()
+
+    def doze(self):
+        """Sleep timer: fade out, stop, and put the volume back for next time."""
+        with self.lock:
+            if not self.sleep_at or time.time() < self.sleep_at:
+                return
+            self.sleep_at, loud = 0, self.volume
+        for i in range(7, -1, -1):
+            with self.lock:
+                if not self.playing or self.volume != loud * (i + 1) // 8:
+                    break               # somebody is still awake and touched the controls
+                self.volume = loud * i // 8
+                if not i:
+                    self.playing, self.volume = False, loud
+            self.tell()
+            time.sleep(self.fade if i else 0)
+        else:
+            return
         self.tell()
 
     def step(self, by):
@@ -242,12 +265,10 @@ class Screens:
         self.said = self.state()
         self.hub.emit("screens", self.said)
 
-    def watch(self):
+    def check(self):
         """Tell the open pages when the night begins or ends."""
-        while True:
-            time.sleep(5)
-            if self.state() != self.said:
-                self.tell()
+        if self.state() != self.said:
+            self.tell()
 
 
 class Hub:
@@ -349,7 +370,16 @@ class Hub:
         for addon in self.addons.values():
             if self.is_on(addon):
                 self._guard(addon, addon.start)
-        threading.Thread(target=self.lights.watch, daemon=True).start()
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def watch(self):
+        while True:
+            for job in (self.lights.check, self.music.doze):
+                try:
+                    job()
+                except Exception:
+                    traceback.print_exc()
+            time.sleep(5)
 
     def _load(self, module_name, path):
         spec = importlib.util.spec_from_file_location(module_name, path)

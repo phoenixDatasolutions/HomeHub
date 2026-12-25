@@ -557,3 +557,25 @@ def test_links(web, hub):
     assert [x["name"] for x in web("GET", api + "list").data] == ["example.com", "Camera"]
     web("POST", api + "remove", {"id": web("GET", api + "list").data[0]["id"]})
     assert len(web("GET", api + "list").data) == 1
+
+
+def test_sleep_timer(hub, songs):
+    hub.connect("tv", "TV", "frame")
+    m, heard = hub.music, []
+    m.fade, tell = 0, m.tell
+    m.tell = lambda: (heard.append(m.volume), tell())
+    m.command("volume", {"volume": 50})
+    m.command("play", {"tracks": songs})
+    m.command("sleep", {"minutes": 30})
+    m.doze()
+    assert m.playing and m.state()["sleep_at"] > time.time() + 1700
+    m.sleep_at = time.time() - 1
+    del heard[:]
+    m.doze()
+    assert not m.playing and m.volume == 50 and heard[:-1] == [43, 37, 31, 25, 18, 12, 6] and m.sleep_at == 0
+    # Whoever turns it up again while it fades wants to go on listening.
+    m.command("resume", {})
+    m.sleep_at = time.time() - 1
+    m.tell = lambda: (tell(), setattr(m, "volume", 80) if m.volume == 31 else None)
+    m.doze()
+    assert m.playing and m.volume == 80
