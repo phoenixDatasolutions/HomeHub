@@ -273,7 +273,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return f"http://{name}" + ("" if port == "80" else ":" + port)
 
     def get_api_home(self, req):
-        return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "now": time.time()}
+        return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 
     def get_api_settings(self, req):
         return dict(self.hub.describe(), address=self.hub_address(req))
@@ -286,7 +286,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.hub.save_addon(str(b.get("id")), b.get("on"), b.get("settings"))
 
     def get_api_frame(self, req):
-        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "notice": self.hub.notice}
+        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+
+    def post_api_screens(self, req):
+        self.numbers(self.hub.lights.command, req.json())
 
     def post_api_frame_step(self, req):
         self.hub.emit("step", {"by": -1 if req.json().get("by") == -1 else 1})

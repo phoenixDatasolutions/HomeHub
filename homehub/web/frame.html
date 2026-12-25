@@ -22,7 +22,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #song{display:flex;align-items:center;gap:4px;max-width:100%;background:#0e2a2ce6;border-radius:4px 4px 18px 4px;overflow:hidden}
 #song img{width:64px;height:64px;object-fit:cover}#song div{padding:0 6px 0 12px;min-width:0}#song b,#song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#song b{font-weight:600}#song small{color:#a5c2bb}
 #song button{color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
-#night{background:#000;opacity:0;transition:opacity 4s;pointer-events:none}.dark #night{opacity:.62}
+#night{background:#000;opacity:0;transition:opacity 1.2s;pointer-events:none}
 #menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
 #notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e2a2cf5;color:#edf4f0}
 #notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
@@ -39,7 +39,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 import {$, h, get, post, icon, act, listen, clock, screenId, toast} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-let S = {}, photos = new Map(), deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
+let S = {}, L = {}, photos = new Map(), deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
 
 /* ---- which photos go together ----
    A group is as many photos as fill the screen: next to each other on a wide screen, above each other on a tall one. */
@@ -134,10 +134,12 @@ function film(first, me) {
     const w = t.offsetWidth + 3;
     const middle = [...track.children].find((x, i, a) => a.slice(0, i + 1).reduce((s, y) => s + y.offsetWidth, 0) > innerWidth / 2); if (middle) tint(middle.querySelector('img'));
     moving = track.animate([{transform: 'none'}, {transform: `translate3d(${-w}px,0,0)`}], {duration: w / speed * 1000});
+    if (L.paused) moving.pause();
     moving.onfinish = () => { t.remove(); roll(); fill(); };
   };
   el.stop = () => { over = true; moving?.cancel(); };
-  el.skip = () => { if (!moving) return; moving.updatePlaybackRate(14); setTimeout(() => moving?.updatePlaybackRate(1), 900); };
+  el.hold = on => { if (moving) on ? moving.pause() : moving.play(); };
+  el.skip = () => { if (!moving) return; moving.updatePlaybackRate(14); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (L.paused) moving?.pause(); }, 900); };
   put(el);
   fill(first).then(() => { if (me !== turn) return; roll(); });
 }
@@ -162,14 +164,22 @@ function step(by) {
 
 /* ---- clock, night and the corner that keeps moving so that nothing burns into the screen ---- */
 function tick() {
-  const d = new Date(), hr = d.getHours(), a = S.night_from, b = S.night_to;
+  const d = new Date();
   $('#time').textContent = clock(d); $('#date').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
-  document.body.classList.toggle('dark', !!S.night && (a > b ? hr >= a || hr < b : hr >= a && hr < b));
   document.body.classList.toggle('other', Math.floor(Date.now() / 1200000) % 2 === 1);
   const film = scene?.classList.contains('film');
-  if (photos.size && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
+  if (photos.size && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
 }
 function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#clock').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
+
+/* The hub decides when it is night. A phone with a light sensor (opened with ?light=phone) stays bright while the lamps are on. */
+const DARK = {soft: .35, dim: .62, dark: .85, black: 1};
+function lights(l) {
+  const was = L.paused, room = Q.get('light') === 'phone' && l.room; L = l;
+  const night = l.night && !(room && (room.own || (room.bright && !l.by_hand)));
+  $('#night').style.opacity = 1 - l.brightness / 100 * (1 - (night ? DARK[l.level] : 0));
+  if (was !== undefined && was !== l.paused) { scene?.hold?.(l.paused); if (!l.paused) shownAt = Date.now(); }
+}
 
 /* ---- music ---- */
 const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
@@ -209,9 +219,9 @@ async function load() {
   const d = await get('/api/frame'), before = photos.size;
   photos = new Map(d.photos.map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   $('#empty').hidden = photos.size > 0; $('#addr').textContent = location.host + '/a/photos';
-  settings(d.settings); notice(d.notice);
+  lights(d.screens); settings(d.settings); notice(d.notice);
   if (!photos.size) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
 }
-listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, music, notice, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
+listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, screens: lights, music, notice, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
 setInterval(tick, 1000);
 </script></body></html>

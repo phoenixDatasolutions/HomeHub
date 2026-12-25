@@ -355,3 +355,55 @@ def test_kiosk_phone_that_does_not_know_its_battery(hub):
     k = hub.addons["kiosk"]
     k.seen, k.seen_at = {"battery": None, "charging": False}, time.time()
     assert "None" not in json.dumps(k.card())
+
+
+def at(hour, minute=0, day=10):
+    return time.mktime((2024, 1, day, hour, minute, 0, 0, 0, -1))
+
+
+def test_night_by_the_clock(hub):
+    n = hub.lights.night
+    assert [n(at(h)) for h in (21, 22, 23, 0, 5, 6, 12)] == [False, True, True, True, True, False, False]
+    hub.save_hub_settings({"night_from": 1.5, "night_to": 8})
+    assert [n(at(*t)) for t in ((1, 0), (1, 30), (7, 59), (8, 0), (23, 0))] == [False, True, True, False, False]
+    hub.save_hub_settings({"night": False})
+    assert not n(at(3))
+
+
+def test_night_by_hand_ends_by_itself(hub, monkeypatch):
+    clock = [at(20)]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    s = hub.lights
+    s.command({"night": True})
+    assert s.night() and s.state()["until"] == at(6, day=11)
+    clock[0] = at(6, 1, 11)
+    assert not s.night() and not s.state()["by_hand"]       # the morning came: bright again
+    clock[0] = at(4, 43, 11)
+    s.command({"night": True})
+    assert s.state()["until"] == 0                          # it was night already, so nothing to remember
+    s.command({"night": False})
+    assert not s.night() and s.state()["until"] == at(22, day=11)
+    clock[0] = at(22, 1, 11)
+    assert s.night()
+
+
+def test_screen_controls(web, hub):
+    q = hub.connect("a", "A", "frame")
+    while not q.empty():
+        q.get()
+    assert web("POST", "/api/screens", {"brightness": 40, "paused": True}).status == 200
+    event, data = q.get(timeout=2)
+    assert event == "screens" and data["brightness"] == 40 and data["paused"]
+    assert web("GET", "/api/frame").data["screens"]["brightness"] == 40
+    assert Hub(hub.dir).lights.brightness == 40                             # survives a restart
+    web("POST", "/api/screens", {"brightness": 0})
+    assert hub.lights.brightness == 10                                      # never so dark that nobody finds it again
+    assert web("POST", "/api/screens", {"brightness": "x"}).status == 400
+
+
+def test_mute_brings_the_volume_back(web, hub):
+    web("POST", "/api/music/volume", {"volume": 35})
+    web("POST", "/api/music/mute", {})
+    assert hub.music.volume == 0
+    web("POST", "/api/music/mute", {})
+    assert hub.music.volume == 35

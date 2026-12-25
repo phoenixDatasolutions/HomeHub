@@ -22,6 +22,7 @@ HUB_SETTINGS = [
     Setting("clock", "Clock on the photos", "toggle", True),
     Setting("captions", "Date and place on the photos", "toggle", True),
     Setting("night", "Dim the photos at night", "toggle", True),
+    Setting("night_level", "How dark at night", "choice", "dim", choices=[["soft", "Slightly dim"], ["dim", "Dim"], ["dark", "Very dark"], ["black", "Black"]]),
     Setting("night_from", "Dim from (hour)", "number", 22, low=0, high=23.75),
     Setting("night_to", "Dim until (hour)", "number", 6, low=0, high=23.75),
 ]
@@ -65,6 +66,7 @@ class Music:
         self.hub, self.lock = hub, threading.RLock()
         self.queue, self.index, self.playing = [], 0, False
         self.volume = hub.config.get("volume", 60)
+        self.before = 0             # the volume before it was muted
         self.position = self.duration = 0.0
         self.turn = 0               # goes up with every new song, so late reports about an old one are ignored
         self.seek = None
@@ -126,6 +128,12 @@ class Music:
             elif name == "volume":
                 self.volume = max(0, min(100, int(body.get("volume", 60))))
                 self.hub.config.set("volume", self.volume)
+            elif name == "mute":
+                if self.volume:
+                    self.before, self.volume = self.volume, 0
+                else:
+                    self.volume = self.before or 60
+                self.hub.config.set("volume", self.volume)
             elif name == "speaker":
                 if body.get("id") not in [s["id"] for s in self.hub.screens()]:
                     raise HubError("That screen is not open any more")
@@ -172,6 +180,76 @@ class Music:
         self.tell()
 
 
+class Screens:
+    """How bright the photo frames are, whether it is night, and whether the photos stand still."""
+
+    def __init__(self, hub):
+        self.hub, self.lock = hub, threading.RLock()
+        saved = hub.config.get("screens", {})
+        self.brightness, self.paused = saved.get("brightness", 100), saved.get("paused", False)
+        self.choice, self.until = saved.get("choice"), saved.get("until", 0)    # night picked by hand: True, False or None
+        self.room = None            # from a screen with a light sensor: {"bright": bool, "own": it dims itself at night}
+        self.said = None
+
+    def planned(self, now):
+        s, t = self.hub.hub_settings(), time.localtime(now)
+        hour, a, b = t.tm_hour + t.tm_min / 60, s["night_from"], s["night_to"]
+        return bool(s["night"]) and (hour >= a or hour < b if a > b else a <= hour < b)
+
+    @staticmethod
+    def next_time(hour, now):
+        """The next moment the clock shows this hour. Correct on days when the clock changes too."""
+        t = time.localtime(now)
+        for day in (0, 1):
+            at = time.mktime((t.tm_year, t.tm_mon, t.tm_mday + day, int(hour), round(hour % 1 * 60), 0, 0, 0, -1))
+            if at > now:
+                return at
+        return now + 86400
+
+    def night(self, now=None):
+        now = now or time.time()
+        with self.lock:
+            if self.choice is not None and now >= self.until:
+                self.choice = None          # a choice by hand never lasts longer than one night
+            return self.planned(now) if self.choice is None else self.choice
+
+    def state(self):
+        with self.lock:
+            night = self.night()
+            return {"brightness": self.brightness, "paused": self.paused, "night": night, "by_hand": self.choice is not None,
+                    "until": self.until if self.choice is not None else 0, "level": self.hub.hub_settings()["night_level"], "room": self.room}
+
+    def command(self, body):
+        with self.lock:
+            if "brightness" in body:
+                self.brightness = max(10, min(100, int(body["brightness"])))
+            if "paused" in body:
+                self.paused = bool(body["paused"])
+            if "night" in body:
+                now, s = time.time(), self.hub.hub_settings()
+                self.choice = None if body["night"] is None or bool(body["night"]) == self.planned(now) else bool(body["night"])
+                # Night by hand ends in the morning. Day by hand ends when the coming night begins.
+                self.until = self.next_time(s["night_to"] if self.choice else s["night_from"], now)
+            self.hub.config.set("screens", {"brightness": self.brightness, "paused": self.paused, "choice": self.choice, "until": self.until})
+        self.tell()
+
+    def set_room(self, room):
+        if room != self.room:
+            self.room = room
+            self.tell()
+
+    def tell(self):
+        self.said = self.state()
+        self.hub.emit("screens", self.said)
+
+    def watch(self):
+        """Tell the open pages when the night begins or ends."""
+        while True:
+            time.sleep(5)
+            if self.state() != self.said:
+                self.tell()
+
+
 class Hub:
     def __init__(self, data_dir):
         self.dir = os.path.abspath(data_dir)
@@ -181,6 +259,7 @@ class Hub:
         self.addons: dict[str, Addon] = {}
         self.problems: dict[str, str] = {}
         self.music = Music(self)
+        self.lights = Screens(self)
         self.notice = None
 
     # -- storage and settings ------------------------------------------------
@@ -224,6 +303,7 @@ class Hub:
         except (TypeError, ValueError) as e:
             raise HubError(str(e))
         self.emit("settings", self.hub_settings())
+        self.lights.tell()
 
     def save_addon(self, id, on=None, settings=None):
         addon = self.addons.get(id)
@@ -269,6 +349,7 @@ class Hub:
         for addon in self.addons.values():
             if self.is_on(addon):
                 self._guard(addon, addon.start)
+        threading.Thread(target=self.lights.watch, daemon=True).start()
 
     def _load(self, module_name, path):
         spec = importlib.util.spec_from_file_location(module_name, path)
