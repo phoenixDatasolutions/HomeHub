@@ -1,6 +1,7 @@
 {
   "Pages on every screen size": "test_page_fits|test_frame_fits|test_pages|test_all_built_in",
   "World clock": "clock|city",
+  "Calendar and holidays": "calendar",
   "Brightness and controls": "screen_controls|mute|home_controls|phone_buttons",
   "Night mode": "night|light_sensor",
   "Alarms": "alarm",

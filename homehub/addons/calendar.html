@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='3' y='5' width='18' height='16' rx='3' fill='%23f4b57c'/><path d='M3 10h18' stroke='%230e2a2c' stroke-width='2'/></svg>">
+<style>
+:root{color-scheme:dark;--ground:#0e2a2c;--raised:#163a3b;--line:#ffffff1f;--ink:#edf4f0;--soft:#a5c2bb;--lamp:#f4b57c;--on-lamp:#2b1503;--leaf:#8fd0bd;--rose:#f3a6b8;--sky:#9cc4f5;--bad:#ffab9c}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--ground:#e6eeea;--raised:#f8fbf9;--line:#12302f26;--ink:#12302f;--soft:#4b6964;--lamp:#a94f17;--on-lamp:#fff;--leaf:#1c6d60;--rose:#a83257;--sky:#1d5fa8;--bad:#a8301c}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--ground);color:var(--ink);font:400 17px/1.45 ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",Roboto,system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:16px clamp(14px,4vw,40px) 60px}a{color:inherit}h1{font-size:clamp(28px,6vw,42px);font-weight:300;line-height:1.1;margin:0;flex:1;min-width:0}h2{font-size:19px;margin:34px 0 8px}
+button,input,select{font:inherit;color:inherit;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--raised);padding:0 14px;min-width:0}button{cursor:pointer}button.main{background:var(--lamp);color:var(--on-lamp);border:0;font-weight:600;padding:0 20px}button.bare{border:0;background:none;color:var(--soft);min-width:44px;padding:0}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}.line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1 1 170px}.soft{color:var(--soft)}
+#top{display:flex;align-items:center;gap:6px;margin:14px 0}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th{font-weight:600;font-size:14px;color:var(--soft);padding:6px 0;text-align:left}td{border-top:1px solid var(--line);padding:0;height:86px;vertical-align:top}
+td button{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;height:100%;min-height:52px;border:0;border-radius:10px;background:none;padding:5px;text-align:left}td button[aria-pressed=true]{background:var(--raised)}td b{font-weight:500;width:30px;height:30px;display:grid;place-items:center;border-radius:50%}td.out b{color:var(--soft);opacity:.6}td.now b{background:var(--lamp);color:var(--on-lamp);font-weight:700}
+.chip{font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--c);padding-left:5px}.holiday{--c:var(--lamp)}.observance{--c:var(--soft)}.birthday{--c:var(--rose)}.own{--c:var(--leaf)}.calendar{--c:var(--sky)}
+ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}li span{flex:1;min-width:0;border-left:4px solid var(--c,var(--line));padding-left:11px;overflow-wrap:anywhere}li small{display:block;color:var(--soft);font-size:14.5px}
+#note{min-height:26px;color:var(--soft)}#note.bad,.bad{color:var(--bad)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr);gap:8px}td{height:54px}td button{align-items:center;padding:3px 0;flex-flow:row wrap;justify-content:center;align-content:flex-start}td b{flex:0 0 30px;margin:0 20%}.chip{font-size:0;width:7px;height:7px;border:0;padding:0;border-radius:50%;background:var(--c)}th{text-align:center}}
+</style></head><body><main>
+<a href="/">Back to the hub</a>
+<div id="top"><h1 id="month"></h1><button id="prev" aria-label="Previous month">‹</button><button id="today">Today</button><button id="next" aria-label="Next month">›</button></div>
+<div class="two"><table><thead><tr id="names"></tr></thead><tbody id="grid"></tbody></table>
+<section><h2 id="day" style="margin-top:4px"></h2><ul id="list"></ul>
+<form id="add" style="margin-top:16px;display:grid;gap:8px"><input name="title" placeholder="Add something on this day" aria-label="What" maxlength="100" autocomplete="off"><div class="line"><input class="grow" type="time" name="time" aria-label="Time, optional"><select class="grow" name="repeat" aria-label="Repeat"><option value="">Once</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select><button class="main">Add</button></div></form><div id="note" role="status"></div></section></div>
+<div class="two"><section><h2>Your other calendars</h2><p class="soft" style="margin:0 0 8px">Google, Apple and Outlook calendars have a secret iCal link in their settings. Paste it here. It stays on the hub.</p><ul id="feeds"></ul>
+<form id="feed" class="line" style="margin-top:8px"><input class="grow" name="name" placeholder="Name, such as Family" aria-label="Name of the calendar" maxlength="40" autocomplete="off"><input class="grow" name="url" placeholder="https://calendar.google.com/…/basic.ics" aria-label="iCal link" autocomplete="off" inputmode="url"><button class="main">Add calendar</button></form></section>
+<section><h2>Holidays and festivals</h2><select id="country" aria-label="Country" style="width:100%"></select><p id="cnote" class="soft" style="margin:8px 0 0">From Google’s public calendars.</p></section></div>
+</main><script>
+const $=s=>document.querySelector(s),API=location.pathname.startsWith('/a/')?'/api/addons/calendar/':'/api/calendar/';
+const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,b]of Object.entries(p)){if(b==null||b===false)continue;a.startsWith('on')?e.addEventListener(a.slice(2),b):a in e?e[a]=b:e.setAttribute(a,b)}e.append(...k.flat().filter(x=>x!=null&&x!==false));return e};
+const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),plus=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12),at=t=>{const[a,b]=t.split(':');return new Date(2026,0,1,a,b).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+let day=plus(new Date(),0),view=new Date(day.getFullYear(),day.getMonth(),1,12),E=[],about='';
+let monday=1;try{const l=new Intl.Locale(navigator.language);monday=((l.getWeekInfo?.()||l.weekInfo).firstDay)%7}catch(e){}
+const say=(t,bad)=>{$('#note').textContent=t;$('#note').className=bad?'bad':''};
+const read=async r=>{const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){}if(!r.ok)throw new Error(j&&j.error||t||'The hub gave an error');return j};
+const send=(op,value)=>fetch(API+'do',{method:'POST',headers:{'X-Hub':'1','X-PH':'1','Content-Type':'application/json'},body:JSON.stringify({op,value})}).then(read);
+const first=()=>plus(view,-((view.getDay()-monday+7)%7));
+const kinds={holiday:'Public holiday',observance:'Festival or observance',birthday:'Every year',own:'',calendar:''};
+function draw(){
+  $('#month').textContent=view.toLocaleDateString([],{month:'long',year:'numeric'});const a=first(),by={};for(const e of E)(by[e.day]??=[]).push(e);
+  $('#names').replaceChildren(...[...Array(7)].map((_,i)=>h('th',{scope:'col'},plus(a,i).toLocaleDateString([],{weekday:'short'}))));
+  const weeks=plus(a,35).getMonth()===view.getMonth()?6:5,now=iso(new Date());
+  $('#grid').replaceChildren(...[...Array(weeks)].map((_,w)=>h('tr',{},[...Array(7)].map((_,i)=>{const d=plus(a,w*7+i),k=iso(d),l=by[k]||[];
+    return h('td',{className:(d.getMonth()!==view.getMonth()?'out ':'')+(k===now?'now':'')},h('button',{'aria-pressed':String(k===iso(day)),'aria-label':d.toLocaleDateString([],{day:'numeric',month:'long'})+(l.length?', '+l.map(e=>e.title).join(', '):''),onclick:()=>{day=d;if(d.getMonth()!==view.getMonth()){view=new Date(d.getFullYear(),d.getMonth(),1,12);load()}else draw()}},h('b',{},d.getDate()),l.slice(0,l.length>2?2:3).map(e=>h('span',{className:'chip '+e.kind},e.title)),l.length>2&&h('span',{className:'chip observance'},(l.length-2)+' more')))}))));
+  const l=by[iso(day)]||[];$('#day').textContent=day.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
+  $('#list').replaceChildren(...(l.length?l.map(e=>h('li',{},h('span',{className:e.kind},e.title,h('small',{},[e.time&&at(e.time)+(e.end?' to '+at(e.end):''),e.of||kinds[e.kind]].filter(Boolean).join(', '))),e.kind==='own'&&h('button',{className:'bare','aria-label':'Remove '+e.title,onclick:()=>run(()=>send('remove',e.id),'Removed')},'✕'))):[h('li',{className:'soft'},'Nothing on this day.')]));
+}
+async function load(){try{const r=await fetch(API+'month?days=42&from='+iso(first()),{cache:'no-store'}).then(read);E=r.events;draw();const a=JSON.stringify(r.about);if(a!==about){about=a;feeds(r.about)}}catch(e){say(e.message,true)}}
+function feeds(a){
+  $('#country').replaceChildren(h('option',{value:''},'None'),...Object.entries(a.countries).sort((x,y)=>x[1].localeCompare(y[1])).map(([k,v])=>h('option',{value:k,selected:k===a.country},v)));
+  $('#cnote').textContent=a.holidays_wrong||'From Google’s public calendars.';$('#cnote').className=a.holidays_wrong?'bad':'soft';
+  $('#feeds').replaceChildren(...a.feeds.map(f=>h('li',{},h('span',{className:'calendar'},f.name,f.wrong&&h('small',{className:'bad'},f.wrong)),h('button',{className:'bare','aria-label':'Remove '+f.name,onclick:()=>confirm('Remove the calendar '+f.name+' from the hub? The calendar itself stays.')&&run(()=>send('feed_remove',f.id),'Removed')},'✕'))))}
+const run=async(fn,done)=>{try{await fn();say(done);await load()}catch(e){say(e.message,true)}};
+$('#add').onsubmit=e=>{e.preventDefault();const f=e.target.elements;run(async()=>{await send('add',{title:f.title.value,date:iso(day),time:f.time.value,repeat:f.repeat.value});f.title.value=f.time.value=''},'Added')};
+$('#feed').onsubmit=e=>{e.preventDefault();const f=e.target.elements;say('Reading the calendar');run(async()=>{await send('feed',{name:f.name.value,url:f.url.value});f.name.value=f.url.value=''},'Calendar added')};
+$('#country').onchange=e=>run(async()=>{await send('country',e.target.value);await new Promise(r=>setTimeout(r,2500))},'Saved');
+const move=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1,12);const now=new Date();day=now.getMonth()===view.getMonth()&&now.getFullYear()===view.getFullYear()?plus(now,0):view;load()};
+$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);$('#today').onclick=()=>{const n=new Date();day=plus(n,0);view=new Date(n.getFullYear(),n.getMonth(),1,12);load()};
+draw();load();setInterval(()=>{if(!document.hidden)load()},300000);
+</script></body></html>

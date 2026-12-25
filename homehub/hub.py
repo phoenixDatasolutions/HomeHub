@@ -469,6 +469,9 @@ class Hub:
     def clocks(self):
         return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]
 
+    def today(self):
+        return [str(t)[:60] for a in self.active() for t in self._guard(a, a.today, []) or []][:3]
+
     def search_music(self, text):
         out = []
         for a in self.active(MusicSource):

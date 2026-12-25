@@ -22,6 +22,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Add-ons can put clocks on the photo frames with `clocks()`, and use a list of cities as a setting.
 - **Tests** page (switch it on in Settings): every feature with its tests, what failed and why, pictures of the screens, and a simulator that shows any page at the size of a phone, tablet, photo frame, computer or TV.
 - `python tools/run_tests.py` runs all tests in parts at the same time. New tests use the pages in a real browser, with a pretend phone.
+- **Calendar**: your own events, holidays and festivals of 22 countries, and calendars from Google, Apple or Outlook by their iCal link. The home page shows what is next, and the photo frames show the festival or holiday of today under the date.
 
 ### Fixed
 

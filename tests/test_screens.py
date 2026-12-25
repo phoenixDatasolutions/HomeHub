@@ -12,7 +12,7 @@ from homehub.hub import Hub
 from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
-PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
+PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
          "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "radio": "/a/radio", "tests": "/a/tests"}
 
 
@@ -145,6 +145,27 @@ def test_night_button_dims_the_frame(look, place):
     home.click("#night")
     home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'false'")
     frame.until("+getComputedStyle(document.querySelector('#night')).opacity < .05", 8)
+
+
+def test_calendar_page_and_frame(look, place):
+    from datetime import date
+    from homehub import agenda
+    a = place.addons["calendar"].agenda
+    p = look("/a/calendar", "small phone")
+    p.fill("#add input[name=title]", "Dinner with family")
+    p.click("Add")
+    p.until("document.querySelector('#list').innerText.includes('Dinner with family')")
+    a.data["country"] = "indian"
+    a.feeds["holidays-indian"] = agenda.read(f"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:{date.today():%Y%m%d}\nSUMMARY:Diwali\nDESCRIPTION:Public holiday\nEND:VEVENT\nEND:VCALENDAR")
+    frame, wide = look("/frame"), look("/a/calendar", "computer")
+    frame.until("document.querySelector('#special').innerText === 'Diwali'")
+    frame.fits("#time", "#date", "#special", "#world")
+    wide.until("document.querySelector('#list').innerText.includes('Diwali')")
+    wide.shot("calendar on the computer")
+    frame.shot("a festival on the hub phone")
+    p.click("Remove Dinner with family")
+    p.until("!document.querySelector('#list').innerText.includes('Dinner')")
+    a.do("country", "")
 
 
 def test_message_shows_on_the_frame_and_goes_away(look, place):

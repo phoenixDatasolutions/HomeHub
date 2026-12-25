@@ -85,6 +85,8 @@ This covers the photos on every photo frame until someone presses the button. It
 
 Return `[{"name": "London", "zone": "Europe/London"}]` from `clocks()`. See [clocks.py](../homehub/addons/clocks.py).
 
+To put a holiday or birthday under the date of the photo frames, return short texts from `today()`. See [calendar.py](../homehub/addons/calendar.py).
+
 ## Photos
 
 Base the class on `PhotoSource` and write `photos()` and `photo(id, width)`. See [immich.py](../homehub/addons/immich.py).

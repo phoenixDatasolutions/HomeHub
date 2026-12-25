@@ -298,7 +298,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return find_cities(text)
 
     def get_api_frame(self, req):
-        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "clocks": self.hub.clocks(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
 
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())
