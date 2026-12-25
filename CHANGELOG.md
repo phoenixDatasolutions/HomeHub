@@ -2,6 +2,12 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## Not released yet
+
+### Fixed
+
+- After switching the screen of a kiosk phone off and on, it could stay dark. The light now comes back as it was, and the button shows that the screen is off. FreeKiosk without extra rights only turns its light to 0.
+
 ## 0.7.0, 25 December 2026
 
 ### Added

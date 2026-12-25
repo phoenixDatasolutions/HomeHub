@@ -642,6 +642,24 @@ def test_light_sensor(hub, phone):
     assert not hub.lights.room["bright"]
 
 
+def test_screen_off_and_on_brings_the_light_back(web, hub, phone):
+    k, s, asked = phone
+    for follow, light in ((True, 70), (False, 30)):
+        s["autoBrightness"]["enabled"], s["screen"]["brightness"] = follow, light
+        web("POST", "/api/addons/kiosk/set", {"on": False})
+        s["screen"]["brightness"] = 0           # FreeKiosk does no more than this
+        web("POST", "/api/addons/kiosk/set", {"on": False})
+        k.look()
+        assert k.status()["on"] is False
+        asked.clear()
+        web("POST", "/api/addons/kiosk/set", {"on": True})
+        assert asked[:2] == [("/api/screen/on", {}), ("/api/brightness", {"value": light})] and (len(asked) == 3) is follow
+        assert k.status()["on"] is True
+    web("POST", "/api/addons/kiosk/set", {"on": False})
+    web("POST", "/api/addons/kiosk/frame", {})
+    assert k.status()["on"] is True             # a page lights the screen too
+
+
 def test_phone_buttons(web, hub, phone):
     k, s, asked = phone
     s["autoBrightness"]["enabled"] = True
@@ -652,6 +670,7 @@ def test_phone_buttons(web, hub, phone):
     web("POST", "/api/addons/kiosk/set", {"on": False})
     web("POST", "/api/addons/kiosk/say", {"text": " Hello "})
     assert asked[-2:] == [("/api/screen/off", {}), ("/api/tts", {"text": "Hello"})]
+    assert k.status()["on"] is False
     s["battery"] = {"level": 12, "charging": False}
     k.look()
     assert "charger" in k.card()["text"]
