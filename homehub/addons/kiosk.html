@@ -1,38 +1,23 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kiosk phone</title>
-<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.slide{display:grid;grid-template-columns:1fr 56px;gap:0 14px;align-items:center;margin-top:14px}.slide span{grid-column:1/-1;margin:0}.slide output{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}</style></head><body><main>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#phone{margin-top:24px}</style></head><body><main>
 <h1>Kiosk phone</h1>
-<p id="state" class="soft" role="status">Looking for the phone</p>
+<div id="phone"></div>
 <div id="desk" hidden>
-<div class="line"><button id="frame" class="main">Show the photo frame on it</button><button id="standby">Show StandBy on it</button></div>
-<h2>Screen</h2>
-<label class="slide"><span>Brightness</span><input type="range" id="brightness" min="0" max="100"><output></output></label>
-<div class="line" style="margin-top:12px"><button id="follow" aria-pressed="false">Follow the light in the room</button><button id="on" aria-pressed="false">Screen on</button></div>
-<h2>Sound</h2>
-<label class="slide"><span>Volume</span><input type="range" id="volume" min="0" max="100"><output></output></label>
-<form id="say" class="line" style="margin-top:14px"><input name="text" placeholder="Dinner is ready" aria-label="What the phone should say" maxlength="300" autocomplete="off" required><button>Say it out loud</button></form>
+<h2>Show on it</h2>
+<div class="line"><button id="frame">Photo frame</button><button id="standby">StandBy</button></div>
+<h2>Talk to the room</h2>
+<form id="say" class="line"><input name="text" placeholder="Dinner is ready" aria-label="What the phone should say" maxlength="300" autocomplete="off" required><button>Say it out loud</button></form>
 </div>
 <p class="soft" style="margin-top:36px">Night dimming and the light sensor are in the <a href="/settings#kiosk">settings</a>.</p>
-</main><script type="module">
-import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
+</main><script src="/web/controls.js"></script><script type="module">
+import {$, post, act, bar, listen, toast, controls} from '/web/hub.js';
 bar();
-const api = '/api/addons/kiosk/', sliders = ['brightness', 'volume'];
-let S = {}, touched = 0;
-const room = lux => lux == null ? '' : lux < 15 ? 'room dark' : lux < 80 ? 'room dimly lit' : 'room lit';
-async function load() {
-  try {
-    S = await get(api + 'status');
-    $('#state').textContent = [S.battery == null ? 'Connected' : `Battery ${S.battery}%, ${S.charging ? 'charging' : 'not charging'}`, S.warm && `${Math.round(S.warm)} °C`, room(S.lux)].filter(Boolean).join(', ');
-    if (Date.now() > touched) sliders.forEach(k => { const i = $('#' + k); i.disabled = S[k] == null; i.value = S[k] ?? 0; i.nextElementSibling.textContent = S[k] == null ? '' : S[k] + '%'; });
-    $('#follow').setAttribute('aria-pressed', S.follow); $('#on').setAttribute('aria-pressed', S.on);
-    $('#desk').hidden = false;
-  } catch (e) { $('#state').textContent = e.message; $('#desk').hidden = true; }
-}
-const set = b => post(api + 'set', b).finally(load);
-sliders.forEach(k => { const i = $('#' + k); i.oninput = () => { touched = Date.now() + 3000; i.nextElementSibling.textContent = i.value + '%'; }; i.onchange = act(() => set({[k]: +i.value})); });
-$('#follow').onclick = act(() => set({follow: !S.follow})); $('#on').onclick = act(() => set({on: !S.on}));
+const api = '/api/addons/kiosk/', hub = controls();
+Controls.mount($('#phone'), 'phone', {size: 'page'});
+const desk = () => { const s = Controls.get('phone'); $('#desk').hidden = !s || !!s.off; };
 $('#frame').onclick = act(async () => { await post(api + 'frame'); toast('The photo frame is opening on the phone'); });
 $('#standby').onclick = act(async () => { await post(api + 'frame', {page: 'standby'}); toast('StandBy is opening on the phone'); });
 $('#say').onsubmit = act(async e => { e.preventDefault(); const i = e.target.elements.text; await post(api + 'say', {text: i.value}); i.value = ''; toast('Said on the phone'); });
-load(); setInterval(() => { if (!document.hidden) load(); }, 8000);
+listen({open: () => hub.start({kiosk: true, timers: false}).catch(e => toast(e.message)), ...hub.events}); setInterval(desk, 400);
 </script></body></html>

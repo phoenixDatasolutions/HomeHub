@@ -2,43 +2,24 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Music</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
 <style>
-.deck{display:grid;grid-template-columns:auto 1fr;gap:6px 26px;align-items:center;margin:20px 0 6px}
-.art{width:clamp(96px,24vw,190px);aspect-ratio:1;border-radius:4px 4px 22px 4px;object-fit:cover;background:linear-gradient(150deg,#2f6f63,#f0a868);display:grid;place-items:center;color:#fff}.art .icon{width:40%;height:40%;stroke-width:1.2}
-.deck h1{font-size:clamp(24px,5vw,40px);margin:0;overflow-wrap:anywhere}
-.keys button{width:52px;height:52px;border-radius:50%;padding:0}.keys .main{width:66px;height:66px}.keys .main .icon{width:30px;height:30px}
-.slide{display:grid;grid-template-columns:52px 1fr 52px;gap:10px;align-items:center;font-variant-numeric:tabular-nums}.slide span:last-child{text-align:right}
+.hear{margin-bottom:20px}#deck{margin-bottom:22px}
 #box{margin:16px 0;max-width:100%}.rows .playing{color:var(--lamp)}.pick{background:none;padding:0;text-align:left;justify-content:flex-start;border-radius:6px;min-height:48px;gap:12px}.pick:hover{background:none;text-decoration:underline;text-underline-offset:4px}
 </style></head><body><main>
-<div class="deck"><div id="art"></div><div><h1 id="title"></h1><p id="artist" class="soft"></p><div class="line keys">
-<button id="prev" aria-label="Previous song"></button><button id="play" class="main"></button><button id="next" aria-label="Next song"></button></div></div></div>
-<div id="tools"><div class="slide"><span id="at"></span><input type="range" id="seek" min="0" aria-label="Place in the song"><span id="len"></span></div>
-<div class="slide"><span class="soft">Volume</span><input type="range" id="vol" min="0" max="100" aria-label="Volume"><span id="volt"></span></div></div>
-<p id="error" class="bad" role="alert"></p>
+<h1 class="hear">Music</h1><div id="deck"></div>
 <div class="line"><label class="line" style="flex:1 1 260px"><span style="margin:0">Play on</span><select id="where"></select></label><label class="line" style="flex:1 1 200px"><span style="margin:0">Stop after</span><select id="sleep"></select></label></div>
 <div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
 <h2>Find music</h2><form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, artist, station, or paste a link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
 <ul id="found" class="rows" style="margin-top:14px"></ul>
 <div id="up"><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></div>
-</main><script type="module">
-import {$, h, get, post, icon, act, bar, listen, clock, span, toast, screenId} from '/web/hub.js';
+</main><script src="/web/controls.js"></script><script type="module">
+import {$, h, get, post, icon, act, bar, listen, clock, span, toast, screenId, controls} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 bar();
 const cmd = (c, b) => post('/api/music/' + c, b);
 const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
-let S, held = 0;
-$('#prev').append(icon('prev')); $('#next').append(icon('next'));
-const art = t => t?.art ? h('img', {class: 'art', src: t.art, alt: '', referrerPolicy: 'no-referrer'}) : h('div', {class: 'art'}, icon('music'));
-function time(p, d) { $('#at').textContent = span(p); $('#len').textContent = d ? span(d) : ''; $('#seek').disabled = !d; $('#seek').max = d || 1; if (Date.now() > held) $('#seek').value = p; }
+const hub = controls(); Controls.mount($('#deck'), 'music', {size: 'page'});
 function draw(s) {
-  S = s;
-  const t = s.queue[s.index];
-  $('#title').textContent = t ? t.title : 'Nothing is playing'; $('#artist').textContent = t ? t.artist : 'Search below, or paste a link.';
-  if ($('#art').dataset.of !== (t?.art || '') + !!t) { $('#art').dataset.of = (t?.art || '') + !!t; $('#art').replaceChildren(art(t)); }
-  $('#play').replaceChildren(icon(s.playing ? 'pause' : 'play')); $('#play').ariaLabel = s.playing ? 'Pause' : 'Play';
-  ['play', 'prev', 'next'].forEach(b => { $('#' + b).disabled = !t; }); $('#tools').hidden = !t;
-  $('#error').textContent = s.error || (t && s.playing && !s.speaker ? 'No photo frame is open. Open it on a screen, or play on this device.' : '');
-  time(s.position, s.duration);
-  if (Date.now() > held) { $('#vol').value = s.volume; $('#volt').textContent = s.volume + '%'; }
+  hub.events.music(s);
   const w = $('#where');
   w.replaceChildren(...(s.screens.some(x => x.id === s.speaker) ? [] : [h('option', {value: ''}, 'Pick a screen')]),
     ...s.screens.filter(x => x.kind === 'frame').map(x => h('option', {value: x.id}, x.name)), h('option', {value: screenId}, 'This device'));
@@ -48,9 +29,7 @@ function draw(s) {
   $('#queue').replaceChildren(...s.queue.map((q, i) => h('li', {}, h('button', {class: 'pick grow' + (i === s.index ? ' playing' : ''), onclick: act(() => cmd('jump', {index: i}))}, h('span', {}, q.title, h('small', {}, q.artist))))));
   speaker.update(s);
 }
-$('#play').onclick = act(() => cmd(S.playing ? 'pause' : 'resume')); $('#next').onclick = act(() => cmd('next')); $('#prev').onclick = act(() => cmd('prev')); $('#clear').onclick = act(() => cmd('clear'));
-$('#seek').oninput = e => { held = Date.now() + 1500; $('#at').textContent = span(e.target.value); }; $('#seek').onchange = act(e => cmd('seek', {position: +e.target.value}));
-$('#vol').oninput = e => { held = Date.now() + 1500; $('#volt').textContent = e.target.value + '%'; }; $('#vol').onchange = act(e => cmd('volume', {volume: +e.target.value}));
+$('#clear').onclick = act(() => cmd('clear'));
 $('#sleep').onchange = act(e => e.target.value && cmd('sleep', {minutes: +e.target.value}));
 $('#where').onchange = act(e => e.target.value && cmd('speaker', {id: e.target.value}));
 async function find(q) {
@@ -61,6 +40,6 @@ async function find(q) {
   if (!found.length) $('#found').append(h('li', {}, h('span', {class: 'soft'}, q.includes('://') ? 'No add-on can play this link. Switch on YouTube or Spotify in the settings.' : q ? 'Nothing found.' : 'No music yet. Pick a folder with music in the settings, add a radio station, or switch on YouTube or Spotify.')));
 }
 $('#find').onsubmit = act(async e => { e.preventDefault(); await find($('#q').value.trim()); });
-listen({music: draw, position: p => time(p.position, p.duration)}, {kind: 'remote', name: 'Music page', id: screenId});
+listen({music: draw, position: hub.events.position}, {kind: 'remote', name: 'Music page', id: screenId});
 find('').catch(e => toast(e.message));
 </script></body></html>

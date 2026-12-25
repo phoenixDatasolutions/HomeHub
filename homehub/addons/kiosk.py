@@ -170,6 +170,11 @@ class Kiosk(Addon):
         for what in ("brightness", "volume"):
             if what in b and (type(b[what]) is not int or not 0 <= b[what] <= 100):
                 raise HubError("Use a number from 0 to 100")
+        if b.get("mute"):
+            loud = self.status()["volume"]
+            if loud:
+                self.data.set("loud", loud)
+            b["volume"] = 0 if loud else self.data.get("loud") or 40
         if "volume" in b:
             self.ask("/api/volume", {"value": b["volume"]})
         if "brightness" in b:
@@ -178,6 +183,7 @@ class Kiosk(Addon):
             self.follow() if b["follow"] else self.ask("/api/autoBrightness/disable", {})
         if "on" in b:
             self.ask("/api/screen/" + ("on" if b["on"] else "off"), {})
+        self.hub.emit("kiosk", {})                      # the other pages show it at once
 
     @route("POST", "say")
     def say(self, req):

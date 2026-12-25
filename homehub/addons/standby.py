@@ -44,7 +44,7 @@ class StandBy(Addon):
         music = self.hub.music.state()
         song = music["queue"][music["index"]] if music["index"] < len(music["queue"]) else None
         return {"now": time.time(), "call": call,
-                "music": {"title": song["title"], "artist": song["artist"], "art": song["art"], "playing": music["playing"], "pos": music["position"], "dur": music["duration"]} if song else None,
+                "music": {"title": song["title"], "artist": song["artist"], "art": song["art"], "playing": music["playing"], "pos": music["position"], "dur": music["duration"], "volume": music["volume"]} if song else None,
                  "watch": self.bed.data["watch"], "alarms": timers.alarms() if timers else [],
                 "timers": sorted(({"id": t["id"], "label": t["label"], "end": t["end"], "len": t["of"]} for t in timers.timers), key=lambda t: t["end"]) if timers else [],
                 "look": self.bed.look(screen), "stirs": self.bed.stirs, "can_feel": bool(phone),
@@ -67,8 +67,11 @@ class StandBy(Addon):
                 self.bed.change(b.get("screen"), value)
             elif op == "night":
                 self.hub.lights.command({"night": bool(value)})
-            elif op == "music" and value in ("resume", "pause", "next", "prev"):
+            elif op == "music" and value in ("resume", "pause", "next", "prev", "mute"):
                 self.hub.music.command(value, {})
+            elif op == "music" and isinstance(value, dict) and len(value) == 1 and next(iter(value)) in ("volume", "seek"):
+                what, v = next(iter(value.items()))
+                self.hub.music.command(what, {"volume" if what == "volume" else "position": v})
             elif op == "watch":
                 self.bed.watch(value)
             elif op in ("timer", "timer_more", "timer_del", "alarm_add", "alarm_on", "alarm_del"):

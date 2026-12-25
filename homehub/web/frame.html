@@ -25,9 +25,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #world b{display:block;font-weight:400;font-size:clamp(22px,5.4vmin,58px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#world span{display:block;font-size:clamp(14px,2.7vmin,28px);line-height:1.25}
 @media(orientation:portrait){#world{grid-template-columns:repeat(2,auto)}}
 #corner{display:grid;gap:10px;justify-items:end;max-width:min(100%,420px)}.other #corner{justify-items:start}
-#song{display:flex;align-items:center;gap:4px;max-width:100%;background:#0e2a2ce6;border-radius:4px 4px 18px 4px;overflow:hidden}
-#song img{width:64px;height:64px;object-fit:cover}#song div{padding:0 6px 0 12px;min-width:0}#song b,#song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#song b{font-weight:600}#song small{color:#a5c2bb}
-#song button{color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
+#song{width:min(100%,360px);background:#0e2a2ce6;color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
 #special{display:block;color:var(--lamp);font-weight:600;text-shadow:0 1px 3px #000c,0 0 14px #000a;font-size:clamp(16px,2.7vmin,30px)}
 #night{background:#000;opacity:0;transition:opacity 1.2s;pointer-events:none}
 #menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
@@ -38,12 +36,12 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
 <div id="stage"></div><div id="shade"></div><div id="foot"><div id="clock"><div id="here"><b id="time"></b><span id="date"></span><span id="special" hidden></span></div><div id="world" hidden></div></div>
 <div id="corner"><div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
-<div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div></div>
+<div id="song" hidden></div></div></div>
 <div id="night"></div>
 <div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
 <div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
-<script type="module">
-import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast} from '/web/hub.js';
+<script src="/web/controls.js"></script><script type="module">
+import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast, controls} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let S = {}, L = {}, photos = new Map(), clips = [], deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
@@ -249,13 +247,11 @@ function lights(l) {
 /* ---- music ---- */
 const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
 let M;
+const mini = controls(); Controls.mount($('#song'), 'music', {size: 'mini'});
 function music(m) {
-  M = m; const t = m.queue[m.index];
-  $('#song').hidden = !t || m.speaker !== screenId;
-  if (t) { $('#title').textContent = t.title; $('#artist').textContent = m.error || t.artist; $('#art').hidden = !t.art; if (t.art && $('#art').getAttribute('src') !== t.art) $('#art').src = t.art; $('#play').replaceChildren(icon(m.playing ? 'pause' : 'play')); $('#play').ariaLabel = m.playing ? 'Pause' : 'Play'; }
+  M = m; mini.events.music(m); if (m.speaker !== screenId) $('#song').hidden = true;
   speaker.update(m);
 }
-$('#next').append(icon('next')); $('#next').onclick = act(() => post('/api/music/next')); $('#play').onclick = act(() => post('/api/music/' + (M.playing ? 'pause' : 'resume')));
 
 /* ---- a message for everyone, such as a timer that is done ---- */
 let sound, chime;
