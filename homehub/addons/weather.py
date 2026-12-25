@@ -3,6 +3,7 @@ import threading
 import time
 import urllib.parse
 
+from homehub import bedside
 from homehub.addon import Addon, HubError, Setting
 from homehub.tools import fetch_json
 
@@ -19,7 +20,7 @@ class Weather(Addon):
     settings = [Setting("city", "City"), Setting("units", "Units", "choice", "celsius", choices=[["celsius", "°C"], ["fahrenheit", "°F"]])]
 
     def start(self):
-        self.now, self.run = None, object()
+        self.now, self.facts, self.run = None, None, object()
         if self.setting("city"):
             threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
@@ -50,16 +51,19 @@ class Weather(Addon):
 
     def load(self, place):
         d = fetch_json("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
-            "latitude": place["latitude"], "longitude": place["longitude"], "timezone": "auto", "forecast_days": 4,
-            "temperature_unit": self.setting("units"), "current": "temperature_2m,apparent_temperature,weather_code",
-            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"}))
+            "latitude": place["latitude"], "longitude": place["longitude"], "temperature_unit": self.setting("units"), **bedside.FORECAST}))
         c, days = d["current"], d["daily"]
         rows = []
-        for i, date in enumerate(days["time"][1:], 1):
+        for i, date in enumerate(days["time"][1:4], 1):
             rows.append({"text": time.strftime("%A", time.strptime(date, "%Y-%m-%d")),
                          "value": f"{round(days['temperature_2m_max'][i])}° / {round(days['temperature_2m_min'][i])}°",
                          "note": NAMES.get(days["weather_code"][i], "")})
         rain = days["precipitation_probability_max"][0]
+        try:
+            air = fetch_json(f"https://air-quality-api.open-meteo.com/v1/air-quality?current=us_aqi&latitude={place['latitude']}&longitude={place['longitude']}")["current"]["us_aqi"]
+        except (HubError, KeyError, TypeError):
+            air = None
+        self.facts = bedside.weather(d, NAMES.get(c["weather_code"], ""), place["name"], air)
         return {"icon": "weather", "value": f"{round(c['temperature_2m'])}°",
                 "text": f"{NAMES.get(c['weather_code'], '')} in {place['name']}, feels like {round(c['apparent_temperature'])}°"
                         + (f". {rain}% chance of rain" if rain else ""), "rows": rows}

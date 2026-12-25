@@ -5,6 +5,7 @@ import threading
 from homehub.addon import Addon, HubError, Setting, route
 
 STAYS = 900
+SCREENS = ("frame", "standby")
 
 
 class Messages(Addon):
@@ -33,7 +34,7 @@ class Messages(Addon):
 
     @route("GET", "state")
     def state(self, req):
-        return {"phrases": self.phrases(), "shown": self.shown, "frames": sum(s["kind"] == "frame" for s in self.hub.screens())}
+        return {"phrases": self.phrases(), "shown": self.shown, "frames": sum(s["kind"] in SCREENS for s in self.hub.screens())}
 
     def tell(self):
         self.hub.emit("messages", {})
@@ -44,7 +45,7 @@ class Messages(Addon):
         text = " ".join(str(req.json().get("text", "")).split())[:140]
         if not text:
             raise HubError("Type something first")
-        if not any(s["kind"] == "frame" for s in self.hub.screens()):
+        if not any(s["kind"] in SCREENS for s in self.hub.screens()):
             raise HubError("No photo frame is open, so nobody would see it")
         self.shown = mine = {"text": text, "at": time.time()}
         self.hub.show_notice(self, text, time.strftime("%H:%M"), sound=self.setting("bell"), button="OK", post="seen")

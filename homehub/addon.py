@@ -126,6 +126,10 @@ class Addon:
         """Clocks for the photo frames: a list of {"name": "London", "zone": "Europe/London"}."""
         return []
 
+    def today(self):
+        """What is special about today, for under the date on the photo frames: a list of short texts such as "Diwali"."""
+        return []
+
     # -- use these ---------------------------------------------------------
     def setting(self, key):
         for s in self.settings:

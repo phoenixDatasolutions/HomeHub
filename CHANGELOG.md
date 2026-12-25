@@ -2,6 +2,22 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## 0.3.0, 25 December 2026
+
+### Added
+
+- **Calendar**: your own events, holidays and festivals of 22 countries, and calendars from Google, Apple or Outlook by their iCal link. The home page shows what is next, and the photo frames show the festival or holiday of today under the date.
+- **StandBy**: a bedside screen for a phone or tablet on its charger. Six clock faces to swipe between (digital, floating, flip, analog, sun, words) in eight colours, with the date, the festival of the day, the weather and the next alarm. In the dark it turns red and dim, by the light sensor of a kiosk phone. It can go black after a while and wakes with a tap, a hand over the phone, a bump or a lamp.
+- **StandBy widgets**: swipe left for two widgets next to each other: clock, month with the next event, weather now, the next hours with rain, world clock, to-do list to tick off, air quality with sunrise and sunset. One swipe further are your photos with a clock.
+- **StandBy timers, stopwatch and alarms**: large while they run, and the running timer is also under every clock face. An alarm or a message covers the whole screen, also when it was black.
+- **Snooze**: "10 more minutes" next to Stop, in StandBy and on the photo frames.
+- **Music and battery in StandBy**: a card with the song, its picture and large buttons for previous, pause and next, and a battery ring that also fills the screen for a moment when the kiosk phone is put on its charger. The song that plays is under the clock as well.
+
+### Fixed
+
+- When the hub refuses a request, the reason now always arrives. Windows sometimes cut the connection first.
+- StandBy no longer wakes for a moment because the phone was moved before the screen went black.
+
 ## 0.2.0, 25 December 2026
 
 ### Added

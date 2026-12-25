@@ -2,6 +2,7 @@
 import io
 import json
 import threading
+import time
 
 import pytest
 from PIL import Image
@@ -12,7 +13,7 @@ from homehub.hub import Hub
 from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
-PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
+PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
          "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "radio": "/a/radio", "tests": "/a/tests"}
 
 
@@ -146,6 +147,280 @@ def test_night_button_dims_the_frame(look, place):
     home.click("#night")
     home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'false'")
     frame.until("+getComputedStyle(document.querySelector('#night')).opacity < .05", 8)
+
+
+def test_calendar_page_and_frame(look, place):
+    from datetime import date
+    from homehub import agenda
+    a = place.addons["calendar"].agenda
+    p = look("/a/calendar", "small phone")
+    p.fill("#add input[name=title]", "Dinner with family")
+    p.click("Add")
+    p.until("document.querySelector('#list').innerText.includes('Dinner with family')")
+    a.data["country"] = "indian"
+    a.feeds["holidays-indian"] = agenda.read(f"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:{date.today():%Y%m%d}\nSUMMARY:Diwali\nDESCRIPTION:Public holiday\nEND:VEVENT\nEND:VCALENDAR")
+    frame, wide = look("/frame"), look("/a/calendar", "computer")
+    frame.until("document.querySelector('#special').innerText === 'Diwali'")
+    frame.fits("#time", "#date", "#special", "#world")
+    wide.until("document.querySelector('#list').innerText.includes('Diwali')")
+    wide.shot("calendar on the computer")
+    frame.shot("a festival on the hub phone")
+    p.click("Remove Dinner with family")
+    p.until("!document.querySelector('#list').innerText.includes('Dinner')")
+    a.do("country", "")
+
+
+HOURS = [f"2026-12-{25 + i // 24}T{i % 24:02}:00" for i in range(48)]
+FORECAST = {"current": {"temperature_2m": 27.4, "apparent_temperature": 28.1, "weather_code": 2, "is_day": 1},
+            "daily": {"time": [f"2026-12-{25 + i}" for i in range(5)], "weather_code": [2, 0, 61, 3, 1], "temperature_2m_max": [29, 30, 26, 27, 28], "temperature_2m_min": [14, 15, 17, 16, 14],
+                      "precipitation_probability_max": [5, 0, 80, 20, 0], "sunrise": ["2026-12-25T07:16"] * 5, "sunset": ["2026-12-25T18:00"] * 5},
+            "hourly": {"time": HOURS, "temperature_2m": [14 + 13 * max(0, 1 - abs(i % 24 - 14) / 9) for i in range(48)], "weather_code": [2] * 19 + [61] * 29, "precipitation_probability": [5] * 19 + [70] * 29}}
+
+
+@pytest.fixture
+def bedside_place(place, monkeypatch):
+    """Made-up weather and two things to do."""
+    from homehub.addons import weather
+    monkeypatch.setattr(weather, "fetch_json", lambda url: {"current": {"us_aqi": 142}} if "air-quality" in url else FORECAST)
+    w, lists = place.addons["weather"], place.addons["lists"]
+    w.load({"name": "Ahmedabad", "latitude": 23, "longitude": 72})
+    lists.keep("todo", [{"id": "t1", "text": "Call the plumber", "done": False}, {"id": "t2", "text": "Buy a birthday present for the whole family before Sunday evening", "done": False}])
+    yield place
+    w.facts = None
+    lists.keep("todo", [])
+
+
+WIDGETS = [("clock", "weather"), ("calendar", "hours"), ("world", "todo"), ("air", "calendar")]
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "photo frame", "TV"])
+def test_standby_widgets_fit(look, bedside_place, size):
+    p = look("/a/standby?screen=test", size, zone="Asia/Kolkata", start=at(7, 28))
+    p.until("first === false && S.weather && S.weather.aqi === 142")
+    for left, right in WIDGETS:
+        p.js(f"look({{page: 'widgets', left: '{left}', right: '{right}'}}); show()")
+        p.until(f"at(document.querySelector('#left')) === Object.keys(WIDGETS).indexOf('{left}') && at(document.querySelector('#right')) === Object.keys(WIDGETS).indexOf('{right}')")
+        p.js("new Promise(r => setTimeout(r, 250))")
+        for side, name in (("left", left), ("right", right)):
+            box = f"#{side} [data-w={name}] > div"
+            assert p.js(f"(b => b.scrollHeight <= b.clientHeight + 2 && b.scrollWidth <= b.clientWidth + 2)(document.querySelector('{box}'))"), f"{name} is too large for its half of the {size}"
+            p.fits(box)
+        if size.startswith("hub phone"):
+            p.shot(f"StandBy {left} and {right} on the {size}")
+
+
+def test_standby_widgets_are_kept_and_work(look, bedside_place):
+    bed = bedside_place.addons["standby"].bed
+    bed.change("widgets", {"page": "widgets", "left": "todo", "right": "hours"})
+    p = look("/a/standby?screen=widgets", zone="Asia/Kolkata", start=at(7, 28))
+    p.until("first === false && document.querySelector('#right [data-w=hours]').innerText.includes('Rain likely at 7')")
+    assert p.js("at(document.querySelector('#pages'), true)") == 1         # it opens where it was, and keeps the choice
+    p.js("new Promise(r => setTimeout(r, 600))")
+    assert bed.look("widgets")["left"] == "todo" and bed.look("widgets")["page"] == "widgets"
+    p.click("Call the plumber")
+    p.until("!document.querySelector('#left').innerText.includes('plumber')")
+    assert [i["done"] for i in bedside_place.addons["lists"].items("todo")] == [True, False]
+    p.js("goTo(document.querySelector('#right'), 0)")
+    p.until("L.right === 'clock'")
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "TV"])
+def test_standby_photos(look, place, size):
+    p = look("/a/standby?screen=photos", size)
+    p.until("first === false")
+    p.js("look({page: 'photos'}); show()")
+    p.until("[...document.querySelectorAll('.shot.on img')].length && [...document.querySelectorAll('.shot.on img')].every(i => i.naturalWidth > 100)")
+    p.fits("#over .time", "#over p")
+    p.js("new Promise(r => setTimeout(r, 1700))")
+    p.shot(f"StandBy photos on the {size}")
+
+
+def test_standby_timer_stopwatch_and_alarms(look, place):
+    p = look("/a/standby?screen=tools")
+    p.until("first === false")
+    p.js("look({page: 'timers'}); show()")
+    p.click("[data-tool=timer] [aria-label='10 min']")
+    p.until("document.querySelector('[data-tool=timer] .num')")
+    p.click("1 more minute")
+    p.until("S.timers[0].len === 660")
+    p.fits("[data-tool=timer] .num", "[data-tool=timer] .line", "[data-tool=timer] .tabs")
+    p.shot("StandBy timer on the hub phone")
+    p.js("goTo(document.querySelector('#pages'), 0, true)")
+    p.until("document.querySelector('.digital .info [data-until]').innerText.startsWith('10:')")       # also on the clock
+    p.js("goTo(document.querySelector('#pages'), 3, true)")
+    p.click("Cancel")
+    p.until("S.timers.length === 0")
+    p.js("goTo(document.querySelector('#tools'), 1, false)")
+    p.click("Start")
+    p.until("S.watch.from && watched() > 1")
+    p.click("Lap")
+    p.until("S.watch.laps.length === 1")
+    p.click("Pause")
+    p.until("!S.watch.from && S.watch.sum > 1")
+    p.fits("[data-tool=watch] .num", "[data-tool=watch] .line")
+    p.shot("StandBy stopwatch on the hub phone")
+    p.click("Reset")
+    p.until("S.watch.sum === 0")
+    p.js("goTo(document.querySelector('#tools'), 2, false)")
+    p.click("Mon")
+    p.click("Tue")
+    p.click("Add alarm")
+    p.until("S.alarms.length === 1 && document.querySelector('.alarm').innerText.includes('Mon, Tue')")
+    p.fits("[data-tool=alarms] .mid", "[data-tool=alarms] .line")
+    p.shot("StandBy alarms on the hub phone")
+    p.until("S.alarm && document.querySelector('.digital .info').innerText.includes(clock(new Date(S.alarm.at * 1000)))")
+    p.click("Alarm at 07:00")
+    p.until("S.alarms[0].on === false && S.alarm === null")
+    p.click("Remove the alarm at 07:00")
+    p.until("S.alarms.length === 0")
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "TV"])
+def test_standby_alarm_covers_the_screen(look, place, size):
+    timers = place.addons["timers"]
+    p = look("/a/standby?screen=ring", size)
+    p.until("S && !S.call")
+    p.js("document.body.classList.add('asleep')")
+    timers.ring("Good morning", 1e12)
+    p.until("!document.querySelector('#call').hidden && !asleep()")
+    p.fits("#call .num", "#call h1", "#call .line")
+    p.shot(f"an alarm in StandBy on the {size}")
+    p.click("10 more minutes")
+    p.until("document.querySelector('#call').hidden && S.timers.length === 1 && S.timers[0].label === 'Good morning'")
+    timers.drop(timers.timers[0]["id"])
+    timers.ring("Good morning", 1e12)
+    p.until("!document.querySelector('#call').hidden")
+    p.click("Stop")
+    p.until("document.querySelector('#call').hidden && !S.timers.length")
+
+
+def test_standby_shows_messages(look, place):
+    p = look("/a/standby?screen=message")
+    p.until("S && !S.call")
+    send(place, "/api/addons/messages/send", {"text": "Dinner is ready"})
+    p.until("document.querySelector('#call').innerText.includes('Dinner is ready')")
+    p.click("OK")
+    p.until("document.querySelector('#call').hidden")
+    assert place.addons["messages"].shown is None
+
+
+def test_standby_music_and_battery(look, place):
+    place.addons["kiosk"].look()
+    place.addons["standby"].bed.change("music", {"page": "widgets", "left": "music", "right": "phone"})
+    music = place.music
+    music.queue, music.index, music.playing = [{"title": "Song one", "artist": "Somebody", "art": ""}, {"title": "Song two", "artist": "Somebody else", "art": ""}], 0, True
+    p = look("/a/standby?screen=music")
+    p.until("first === false && document.querySelector('#left').innerText.includes('Song one') && document.querySelector('#right').innerText.includes('64%')")
+    p.fits("#left [data-w=music] > div", "#right [data-w=phone] > div")
+    p.shot("StandBy music and battery on the hub phone")
+    p.click("#left [aria-label=Pause]")
+    p.until("S.music.playing === false")
+    assert not music.playing
+    p.click("#left [aria-label='Next song']")
+    p.until("document.querySelector('#left').innerText.includes('Song two')")
+    music.command("clear", {})
+    p.until("document.querySelector('#left').innerText.includes('Nothing is playing')")
+
+
+def test_standby_shows_the_charge_when_plugged_in(look, place):
+    phone, kiosk = place.phone.state, place.addons["kiosk"]
+    phone["battery"]["charging"] = False
+    kiosk.look()
+    p = look("/a/standby?screen=phone")
+    p.until("S && S.phone && S.phone.charging === false")
+    phone["battery"]["charging"] = True
+    kiosk.look()
+    p.until("document.querySelector('#plug') && document.querySelector('#plug').innerText.includes('Charging')")
+    p.until("!document.querySelector('#plug')")
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright"])
+def test_standby_makes_room_for_a_video(look, size):
+    p = look("/a/standby?screen=test", size)
+    p.until("first === false")
+    for face in FACES:
+        p.js(f"look({{page: 'clock', face: '{face}'}}); document.body.classList.add('corner'); tick(true); show()")
+        p.js("new Promise(r => setTimeout(r, 300))")
+        wide, high = SIZES[size][:2]
+        box = p.box(f".{face} .dial" if face == "analog" else f".{face} .time, .{face} .top, .{face} .say")
+        assert (box[2] <= wide * .66 if wide > high else box[3] <= high - wide * .34), face
+
+
+FACES = ["digital", "float", "flip", "analog", "solar", "words"]
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "photo frame", "TV"])
+def test_standby_faces_fit(look, place, size):
+    p = look("/a/standby?screen=test", size, zone="Asia/Kolkata", start=at(7, 28))
+    p.until("first === false")
+    for face, color in zip(FACES, ("lamp", "rose", "white", "sky", "coral", "leaf")):
+        p.js(f"look({{page: 'clock', face: '{face}', color: '{color}'}}); show()")
+        p.until(f"at(document.querySelector('#faces')) === {FACES.index(face)}")
+        p.js("new Promise(r => setTimeout(r, 300))")
+        p.no_sideways()
+        assert p.js("innerWidth") == SIZES[size][0]
+        p.fits(f".{face} .dial" if face == "analog" else f".{face} .info", f".{face} .side" if face == "analog" else f".{face} .time, .{face} .top, .{face} .say")
+        if size.startswith("hub phone"):
+            p.shot(f"StandBy {face} on the {size}")
+
+
+def test_standby_swipe_keeps_the_face(look, place):
+    bed = place.addons["standby"].bed
+    bed.change("swipe", {"face": "digital", "color": "sky"})
+    p = look("/a/standby?screen=swipe")
+    p.until("first === false && document.body.dataset.color === 'sky'")
+    p.js("goTo(document.querySelector('#faces'), 2)")
+    p.until("L.face === 'flip'")
+    for _ in range(40):
+        if bed.look("swipe")["face"] == "flip":
+            break
+        p.js("new Promise(r => setTimeout(r, 50))")
+    assert bed.look("swipe") == {**bed.look("other"), "face": "flip", "color": "sky"}
+    p.js("settings()")
+    p.click("Analog")
+    p.click("violet")
+    p.click("24")
+    p.click("Done")
+    p.until("at(document.querySelector('#faces')) === 3 && document.body.dataset.color === 'violet'")
+    assert bed.look("swipe")["hour24"] is True
+
+
+def test_standby_is_red_in_the_dark(look, place):
+    place.phone.state["sensors"] = {"light": 120, "proximity": 5, "accelerometer": {"x": 6.1, "y": -.5, "z": 7.3}}
+    kiosk = place.addons["kiosk"]
+    kiosk.look()
+    p = look("/a/standby?screen=phone")
+    p.until("S && S.lux === 120")
+    assert not p.js("document.body.classList.contains('dark')")
+    place.phone.state["sensors"]["light"] = 1
+    kiosk.look()
+    p.until("document.body.classList.contains('dark')")
+    p.js("new Promise(r => setTimeout(r, 3100))")
+    p.shot("StandBy in the dark on the hub phone")
+
+
+def test_standby_goes_black_and_wakes(look, place):
+    place.phone.state["sensors"] = {"light": 1, "proximity": 5, "accelerometer": {"x": 6.1, "y": -.5, "z": 7.3}}
+    place.addons["kiosk"].look()
+    place.addons["standby"].bed.change("phone", {"sleep": 1, "sleep_when": "always"})
+    p = look("/a/standby?screen=phone")
+    p.until("S && L.sleep === 1")
+    felt = place.phone.felt
+    p.js("touched -= 61000")
+    p.until("asleep()")
+    end = time.time() + 20
+    while place.phone.felt < felt + 2 and time.time() < end:           # the hub knows how the phone lies
+        time.sleep(.1)
+    assert p.js("asleep()")
+    place.phone.state["sensors"]["proximity"] = 0       # a hand over the phone
+    p.until("!asleep()")
+
+
+def test_kiosk_opens_standby(look, place):
+    p = look("/a/kiosk")
+    p.click("Show StandBy on it")
+    p.until("document.body.innerText.includes('StandBy is opening')")
+    assert place.phone.state["webview"]["currentUrl"].endswith("/a/standby?screen=phone")
 
 
 def test_message_shows_on_the_frame_and_goes_away(look, place):

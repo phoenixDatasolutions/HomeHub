@@ -469,6 +469,9 @@ class Hub:
     def clocks(self):
         return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]
 
+    def today(self):
+        return [str(t)[:60] for a in self.active() for t in self._guard(a, a.today, []) or []][:3]
+
     def search_music(self, text):
         out = []
         for a in self.active(MusicSource):
@@ -500,11 +503,11 @@ class Hub:
         with self._lock:
             return list(self.notices.values())[-1] if self.notices else None
 
-    def show_notice(self, addon, title, text="", sound=False, button="OK", post="", body=None):
-        """Show a message over the photos on every screen, with one button that calls the add-on's route `post`."""
+    def show_notice(self, addon, title, text="", sound=False, button="OK", post="", body=None, more=None):
+        """Show a message over the photos on every screen, with one button that calls the add-on's route `post`. `more` is a second button: {"label", "post"}."""
         with self._lock:
             self.notices.pop(addon.id, None)
-            self.notices[addon.id] = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}}
+            self.notices[addon.id] = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}, "more": more}
         self.emit("notice", self.notice)
 
     def hide_notice(self, addon):

@@ -204,6 +204,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             traceback.print_exc()
             self.answer(Response('{"error": "Something went wrong. The details are in the window the hub runs in."}',
                                  "application/json", 500))
+        if self.command == "POST":
+            self.linger()
+
+    def linger(self):
+        """Take in what is still on its way. Otherwise Windows cuts the connection, sometimes before the answer has arrived."""
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            self.connection.settimeout(.5)
+            for _ in range(64):
+                if not self.connection.recv(65536):
+                    break
+        except OSError:
+            pass
 
     do_GET = do_HEAD = do_POST = handle_any
 
@@ -298,7 +311,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return find_cities(text)
 
     def get_api_frame(self, req):
-        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "clocks": self.hub.clocks(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
 
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())

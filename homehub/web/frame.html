@@ -27,19 +27,20 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #song{display:flex;align-items:center;gap:4px;max-width:100%;background:#0e2a2ce6;border-radius:4px 4px 18px 4px;overflow:hidden}
 #song img{width:64px;height:64px;object-fit:cover}#song div{padding:0 6px 0 12px;min-width:0}#song b,#song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#song b{font-weight:600}#song small{color:#a5c2bb}
 #song button{color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
+#special{display:block;color:var(--lamp);font-weight:600;text-shadow:0 1px 3px #000c,0 0 14px #000a;font-size:clamp(16px,2.7vmin,30px)}
 #night{background:#000;opacity:0;transition:opacity 1.2s;pointer-events:none}
 #menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
 #notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e2a2cf5;color:#edf4f0}
-#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
+#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#nm{min-height:60px;padding:0 34px;border-radius:30px;font-size:20px}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
 #empty{position:absolute;inset:0;background:linear-gradient(160deg,#17494a,#7c5b45 65%,#f0a868);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
 </style></head><body>
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
-<div id="stage"></div><div id="shade"></div><div id="foot"><div id="clock"><div id="here"><b id="time"></b><span id="date"></span></div><div id="world" hidden></div></div>
+<div id="stage"></div><div id="shade"></div><div id="foot"><div id="clock"><div id="here"><b id="time"></b><span id="date"></span><span id="special" hidden></span></div><div id="world" hidden></div></div>
 <div id="corner"><div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
 <div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div></div>
 <div id="night"></div>
 <div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
-<div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button></div>
+<div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
 <script type="module">
 import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
@@ -169,7 +170,7 @@ function step(by) {
 
 /* ---- clock, night and the corner that keeps moving so that nothing burns into the screen ---- */
 function tick() {
-  const d = new Date();
+  const d = new Date(); midnight();
   $('#time').textContent = clock(d); $('#date').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
   document.querySelectorAll('#world div').forEach(e => { const t = there(e.dataset.zone); e.firstChild.textContent = t ? t.time : '?'; e.lastChild.textContent = [e.dataset.name, t && dayName(t)].filter(Boolean).join(', '); });
   document.body.classList.toggle('other', Math.floor(Date.now() / 1200000) % 2 === 1);
@@ -178,6 +179,9 @@ function tick() {
 }
 function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#here').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
 
+const special = d => { $('#special').textContent = d.today.join(', '); $('#special').hidden = !d.today.length; };
+let date;                                       // a new day has other holidays
+function midnight() { const d = new Date().toDateString(); if (date && d !== date) load().catch(() => {}); date = d; }
 function world(list) {
   $('#world').hidden = !list.length; $('#world').style.setProperty('--n', list.length > 5 ? Math.ceil(list.length / 2) : list.length || 1);
   $('#world').replaceChildren(...list.map(c => h('div', {'data-zone': c.zone, 'data-name': c.name}, h('b'), h('span')))); tick();
@@ -214,6 +218,7 @@ function notice(n) {
   if (!n) return;
   $('#nt').textContent = n.title; $('#nx').textContent = n.text; $('#nb').textContent = n.button;
   $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); else notice(null); });
+  $('#nm').hidden = !n.more; if (n.more) { $('#nm').textContent = n.more.label; $('#nm').onclick = act(() => post(`/api/addons/${n.addon}/${n.more.post}`)); }
   if (n.sound) { ding(); chime = setInterval(ding, 2500); }
 }
 
@@ -230,9 +235,9 @@ async function load() {
   const d = await get('/api/frame'), before = photos.size;
   photos = new Map(d.photos.map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   $('#empty').hidden = photos.size > 0; $('#addr').textContent = location.host + '/a/photos';
-  world(d.clocks); lights(d.screens); settings(d.settings); notice(d.notice);
+  world(d.clocks); special(d); lights(d.screens); settings(d.settings); notice(d.notice);
   if (!photos.size) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
 }
-listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, screens: lights, music, notice, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
+listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, screens: lights, music, notice, today: special, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
 setInterval(tick, 1000);
 </script></body></html>

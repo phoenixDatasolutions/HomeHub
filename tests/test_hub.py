@@ -270,6 +270,18 @@ def test_timer_rings_and_stops(web, hub):
     assert web("POST", "/api/addons/timers/timer", {"seconds": 0}).status == 400
 
 
+def test_snooze_rings_again_after_ten_minutes(web, hub):
+    t = hub.addons["timers"]
+    t.stop()
+    t.ring("Up", time.time())
+    assert hub.notice["more"]["label"] == "10 more minutes"
+    assert web("POST", "/api/addons/timers/snooze", {}).status == 200
+    assert hub.notice is None and 590 < t.timers[0]["end"] - time.time() <= 600
+    t.check(time.time() + 601)
+    assert t.ringing["label"] == "Up" and t.timers == []
+    t.ring(None)
+
+
 def test_alarm_days(hub):
     t = hub.addons["timers"]
     t.stop()
@@ -359,6 +371,17 @@ def test_kiosk_phone_that_does_not_know_its_battery(hub):
 
 def at(hour, minute=0, day=10):
     return time.mktime((2024, 1, day, hour, minute, 0, 0, 0, -1))
+
+
+def test_next_alarm_for_standby(hub):
+    import time
+    t = hub.addons["timers"]
+    assert t.coming() is None
+    now = time.localtime()
+    past = time.strftime("%H:%M", time.localtime(time.time() - 120))
+    t.data.set("alarms", [{"id": "a", "on": True, "time": past, "days": [], "label": "Tomorrow"}, {"id": "b", "on": False, "time": past, "days": [], "label": "Off"},
+                          {"id": "c", "on": True, "time": past, "days": [now.tm_wday], "label": "Next week"}])
+    assert t.coming()["label"] == "Tomorrow" and 0 < t.coming()["at"] - time.time() < 90000
 
 
 def test_night_by_the_clock(hub):
