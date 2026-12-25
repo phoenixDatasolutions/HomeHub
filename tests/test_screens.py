@@ -236,7 +236,7 @@ def test_standby_photos(look, place, size):
 
 
 def test_standby_timer_stopwatch_and_alarms(look, place):
-    p = look("/a/standby?screen=tools", zone="Asia/Kolkata")
+    p = look("/a/standby?screen=tools")
     p.until("first === false")
     p.js("look({page: 'timers'}); show()")
     p.click("[data-tool=timer] [aria-label='10 min']")
