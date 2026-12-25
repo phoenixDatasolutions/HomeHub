@@ -213,6 +213,16 @@ def test_the_menu_stays_clear_beside_a_camera_cutout(look, place, left, right):
     assert last <= 915 - right - 8, last
 
 
+def test_the_words_of_the_menu_stay_inside_it_with_a_wide_font(look):
+    p = look("/music", (780, 360, True))
+    p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: `*{font-family:Verdana,'DejaVu Sans',sans-serif!important}`}))")
+    out = p.js("""(bar => [...bar.querySelectorAll('a')].map(a => { const r = document.createRange(); r.selectNodeContents(a); const w = r.getBoundingClientRect(), b = bar.getBoundingClientRect();
+        return [a.innerText.trim(), Math.round(Math.min(w.left - b.left, b.right - w.right))]; }))(document.querySelector('.bar'))""")
+    assert len(out) == 4 and all(room >= 2 for _, room in out), out
+    low = p.js("(r => [r.top, innerHeight - r.bottom])(document.querySelector('.bar').getBoundingClientRect())")
+    assert min(low) >= 0, low
+
+
 def test_radio_stations_live_on_the_music_page(look, place):
     p = look("/music", "hub phone upright")
     p.until("document.querySelectorAll('.source').length === 4")
