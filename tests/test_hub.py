@@ -609,6 +609,28 @@ def test_phone_light_goes_down_at_night_and_comes_back(hub, phone):
     assert s["screen"]["brightness"] == 50
 
 
+def test_phone_light_rises_before_an_alarm(hub, phone, monkeypatch):
+    k, s, asked = phone
+    hub.save_addon("kiosk", settings={"own_light": True})
+    hub.save_hub_settings({"night_level": "dark"})
+    hub.lights.command({"night": True})
+    k.look()
+    assert s["screen"]["brightness"] == 5
+    rise = [.4]
+    monkeypatch.setattr(hub.addons["standby"], "dawn", lambda screen: rise[0])
+    k.look()
+    assert s["screen"]["brightness"] == 40
+    rise[0] = 1.0
+    k.look()
+    assert s["screen"]["brightness"] == 100
+    rise[0] = None
+    k.look()
+    assert s["screen"]["brightness"] == 5                       # the night is not over yet
+    hub.lights.command({"night": False})
+    k.look()
+    assert s["screen"]["brightness"] == 70 and not k.data.get("before")
+
+
 def test_light_sensor(hub, phone):
     k, s, _ = phone
     for lux, bright in ((2, False), (2, False), (200, False), (200, True), (3, True), (200, True), (3, False), (30, False)):

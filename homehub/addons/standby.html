@@ -14,6 +14,9 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;ba
 #pages{transition:transform 4s linear;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}.page{container-type:size;position:relative;inset:auto;flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden}
 .stack{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}.stack>*{height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;position:relative}
 #pages::-webkit-scrollbar,.stack::-webkit-scrollbar{display:none}
+/* the sunrise before an alarm: the sky behind the clock gets light, and once it is bright the clock turns dark */
+#dawn{position:fixed;inset:0}.dawn #all{background:none}.dawn #call{background:none}
+body.day[data-color]{--ink:#2a1206;--soft:#55300f;--a:#6d2408;--b:#8f3a10;--c:#4a1503;--d:#a34a14}.day .float .n{mix-blend-mode:multiply}.day .flip .time{--ink:#fff3e2}
 /* the hub phone may show a small video in the corner */
 .corner #all{right:calc(34vw + 30px)}@media(orientation:portrait){.corner #all{right:0;bottom:calc(34vw + 34px)}}
 /* the dark: everything turns red and dim, photos too */
@@ -80,7 +83,7 @@ dialog{border:0;border-radius:26px;background:#202226;color:var(--ink);width:min
 .flip .time{flex-direction:column}.leaf{max-width:none;max-height:42cqh}.flip{--pen:min(4cqh,6cqw)}.half .n{max-width:36cqw}.half .n1{max-width:15cqw}.analog{grid-template:minmax(0,1.3fr) minmax(0,1fr)/minmax(0,1fr)}.words p{font-size:min(11cqh,17cqw)}.solar .top{height:24%;--pen:3cqw}.solar .top .n{flex-basis:15cqw}.solar .top .n1{flex-basis:6cqw}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}#all,#menu,#pages{transition:none}}
 </style></head><body data-color="lamp">
-<div id="all"><div id="pages"><section class="page" data-page="clock"><div class="stack" id="faces"></div></section><section class="page duo" data-page="widgets"><div class="stack" id="left"></div><div class="stack" id="right"></div></section><section class="page" data-page="photos" id="photos"><div class="shot"></div><div class="shot"></div><div id="over"></div></section><section class="page" data-page="timers"><div class="stack" id="tools"></div></section></div></div>
+<div id="dawn"></div><div id="all"><div id="pages"><section class="page" data-page="clock"><div class="stack" id="faces"></div></section><section class="page duo" data-page="widgets"><div class="stack" id="left"></div><div class="stack" id="right"></div></section><section class="page" data-page="photos" id="photos"><div class="shot"></div><div class="shot"></div><div id="over"></div></section><section class="page" data-page="timers"><div class="stack" id="tools"></div></section></div></div>
 <div id="red"></div><div id="dots"></div><nav id="menu" aria-label="StandBy"></nav><div id="black"></div><div id="call" role="alertdialog" aria-labelledby="ct" hidden></div><dialog id="sheet"></dialog><div id="note" role="status" hidden></div>
 <script>
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),SCREEN=Q.get('screen')||'main',API=location.pathname.startsWith('/a/')?'/api/addons/standby/':'/api/standby/';
@@ -187,7 +190,7 @@ function tools(){
   else once(m,'none',()=>h('div',{className:'many'},[1,3,5,10,15,20,30,60].map(x=>h('button',{'aria-label':x===60?'1 hour':x+' min',onclick:()=>act('timer',x*60)},h('b',{},x===60?1:x),x===60?'hour':x===1?'minute':'minutes'))));
   once(part('timer','line'),T?T.id:'none',()=>T?[h('button',{className:'go',onclick:()=>act('timer_more',T.id)},'1 more minute'),h('button',{onclick:()=>act('timer_del',T.id)},'Cancel'),h('button',{onclick:()=>act('timer',300)},'Another 5 min')]:[]);
   const w=S.watch;once(part('watch','line'),!!w.from+'/'+!!w.sum,()=>[h('button',{className:'go',onclick:()=>act('watch',w.from?'pause':'start')},w.from?'Pause':w.sum?'Go on':'Start'),w.from?h('button',{onclick:()=>act('watch','lap')},'Lap'):w.sum?h('button',{onclick:()=>act('watch','reset')},'Reset'):null]);watch();
-  once(part('alarms','mid'),JSON.stringify([S.alarms,L.hour24]),()=>S.alarms.length?S.alarms.map(a=>h('div',{className:'alarm'+(a.on?'':' off')},h('span',{},h('b',{},a.once?clock(new Date(a.once*1000)):hm(a.time)),[a.label,a.once||!a.days.length?'Once':a.days.length===7?'Every day':a.days.map(x=>NAMES7[x]).join(', ')].filter(Boolean).join(', ')),!a.once&&h('button',{className:'switch',role:'switch','aria-checked':String(a.on),'aria-label':'Alarm at '+a.time,onclick:()=>act('alarm_on',{id:a.id,on:!a.on})}),h('button',{className:'x','aria-label':'Remove the alarm'+(a.time?' at '+a.time:''),onclick:()=>act('alarm_del',a.id)},icon('cross')))):h('p',{style:'margin:auto'},'No alarm is set'));
+  once(part('alarms','mid'),JSON.stringify([S.alarms,L.hour24,L.sunrise,S.alarm]),()=>S.alarms.length?S.alarms.map(a=>h('div',{className:'alarm'+(a.on?'':' off')},h('span',{},h('b',{},a.once?clock(new Date(a.once*1000)):hm(a.time)),[a.label,a.once||!a.days.length?'Once':a.days.length===7?'Every day':a.days.map(x=>NAMES7[x]).join(', ')].filter(Boolean).join(', ')),!a.once&&h('button',{className:'switch',role:'switch','aria-checked':String(a.on),'aria-label':'Alarm at '+a.time,onclick:()=>act('alarm_on',{id:a.id,on:!a.on})}),h('button',{className:'x','aria-label':'Remove the alarm'+(a.time?' at '+a.time:''),onclick:()=>act('alarm_del',a.id)},icon('cross')))).concat(L.sunrise&&S.alarm?h('p',{className:'soft'},'This screen gets light from '+clock(new Date((S.alarm.at-L.sunrise*60)*1000))):[]):h('p',{style:'margin:auto'},'No alarm is set'));
 }
 function watch(){const x=watched();once(part('watch','mid'),count(x)+S.watch.laps.length+'/'+(S.watch.from?0:Math.floor(x*10)),()=>[h('div',{className:'num'},number(count(x))),S.watch.laps.length?h('div',{className:'laps'},S.watch.laps.slice(-4).map((t,i,a)=>{const n=S.watch.laps.length-a.length+i;return h('span',{},`${n+1}. ${count(t-(n?S.watch.laps[n-1]:0))}`)})):!S.watch.from&&x>0&&h('p',{},x.toFixed(1)+' seconds')])}
 /* ---- an alarm or message covers everything ---- */
@@ -210,13 +213,17 @@ async function photos(){
     const S2=document.querySelectorAll('.shot');sl^=1;S2[sl].replaceChildren(...pics);S2[sl].classList.add('on');S2[sl^1].classList.remove('on')}catch(e){nextShot=Date.now()+3000}}
 /* ---- colour, dark and sleep ---- */
 let dark=false,touched=Date.now(),stirs=null;
+const rising=()=>S&&S.dawn!=null;
+const SKY=[[0,[0,0,0],[0,0,0]],[.3,[64,12,6],[12,3,12]],[.6,[200,78,20],[74,26,44]],[.82,[255,168,84],[206,122,96]],[1,[255,228,180],[176,206,234]]];
+function glow(k){const i=Math.max(1,SKY.findIndex(s=>s[0]>=k)),[a,b]=[SKY[i-1],SKY[i]],t=(k-a[0])/(b[0]-a[0]),mix=n=>`rgb(${a[n].map((v,j)=>Math.round(v+(b[n][j]-v)*t))})`;return `radial-gradient(130% 125% at 50% 110%,${mix(1)} 12%,${mix(2)})`}
 function dress(){
+  const up=rising();document.body.classList.toggle('dawn',up);document.body.classList.toggle('day',up&&S.dawn>.7);$('#dawn').style.background=up?glow(S.dawn):'';
   document.body.dataset.color=L.color;const lux=S&&S.lux,night=S&&(S.night||S.late);
   if(L.red==='never')dark=false;else if(L.red==='always')dark=true;else if(lux==null)dark=!!night;else if(lux<=3||(night&&lux<=8))dark=true;else if(lux>=(night?15:9))dark=false;
-  document.body.classList.toggle('dark',dark&&!(S&&S.call));document.body.classList.toggle('lit',!!(S&&S.dimmed));
+  document.body.classList.toggle('dark',dark&&!up&&!(S&&S.call));document.body.classList.toggle('lit',!!(S&&S.dimmed));
 }
 const asleep=()=>document.body.classList.contains('asleep'),wake=()=>{touched=Date.now();document.body.classList.remove('asleep')};
-function rest(){const quiet=L.sleep&&Date.now()-touched>L.sleep*60000&&(L.sleep_when==='always'||dark)&&!(S&&(S.call||S.timers.length&&L.page==='timers'))&&!$('#sheet').open;if(quiet)document.body.classList.add('asleep')}
+function rest(){if(rising()){document.body.classList.remove('asleep');return}const quiet=L.sleep&&Date.now()-touched>L.sleep*60000&&(L.sleep_when==='always'||dark)&&!(S&&(S.call||S.timers.length&&L.page==='timers'))&&!$('#sheet').open;if(quiet)document.body.classList.add('asleep')}
 const drift=()=>{const m=Math.floor(Date.now()/60000);$('#pages').style.transform=`translate(${[0,3,5,3,0,-3,-5,-3][m%8]}px,${[0,2,0,-2,0,3,0,-3][(m>>1)%8]}px)`};
 /* ---- moving between pages and faces ---- */
 const at=(e,x)=>Math.round(x?e.scrollLeft/e.clientWidth:e.scrollTop/e.clientHeight),PAGES=()=>[...$('#pages').children],stackOf=()=>PAGES()[at($('#pages'),true)]?.querySelector('.stack');
@@ -243,6 +250,7 @@ function settings(){open(h('h2',{},'StandBy'),row('Clock',pick('face',Object.ent
   row('Colour',h('div',{className:'tint',role:'group'},['lamp','coral','rose','violet','sky','leaf','lime','white'].map(c=>h('button',{'data-color':c,'aria-label':c,'aria-pressed':String(L.color===c),onclick:e=>{look({color:c});for(const b of e.currentTarget.parentNode.children)b.setAttribute('aria-pressed',b===e.currentTarget)}})))),
   row('Widget on the left',choose('left')),row('Widget on the right',choose('right')),row('Hours',pick('hour24',[[false,'12'],[true,'24']])),row('Red and dim',pick('red',[['auto','In the dark'],['always','Always'],['never','Never']])),
   row('Screen goes black after',pick('sleep',[[0,'Never'],[1,'1 min'],[5,'5 min'],[15,'15 min'],[60,'1 hour']])),row('Only black',pick('sleep_when',[['dark','in the dark'],['always','day and night']])),
+  row('Sunrise before an alarm',pick('sunrise',[[0,'Off'],[10,'10 min'],[20,'20 min'],[30,'30 min']])),
   h('p',{style:'color:var(--soft);margin:6px 0 0'},S&&S.can_feel?'Tap the screen, wave a hand over the phone, bump the table or switch on a lamp to wake it.':'Tap the screen to wake it.'))}
 $('#sheet').addEventListener('click',e=>{if(e.target===$('#sheet'))$('#sheet').close()});
 /* ---- news from the hub ---- */
