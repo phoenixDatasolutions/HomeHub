@@ -57,7 +57,7 @@ def page():
 <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
-<nav aria-label="Main"><a href="./">Home Hub</a><a href="./#download">Download</a><a href="{REPO}">GitHub</a></nav>
+<nav aria-label="Main"><a href="./">Home Hub</a><a href="how-to-use.html">How to use it</a><a href="./#download">Download</a><a href="{REPO}">GitHub</a></nav>
 <main>
 <h1>All versions</h1>
 <p>Take the newest one: the older ones lack later repairs. Everything is free. Each release page has checksums, so you can check a file.</p>
