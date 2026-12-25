@@ -4,6 +4,7 @@ import copy
 import http.server
 import json
 import threading
+import time
 
 NEW = {"battery": {"level": 64, "charging": True, "temperature": 31}, "screen": {"on": True, "brightness": 70}, "audio": {"volume": 40},
        "sensors": {"light": 120}, "autoBrightness": {"enabled": False}, "webview": {"currentUrl": "http://hub/frame?screen=phone"},
@@ -14,7 +15,7 @@ PICTURE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlE
 
 class FakePhone:
     def __init__(self):
-        self.asked, self.down, self.felt = [], False, 0
+        self.asked, self.down, self.felt, self.slow = [], False, 0, 0
         self.state = copy.deepcopy(NEW)
         me = self
 
@@ -51,6 +52,7 @@ class FakePhone:
         self.down = False
 
     def do(self, path, body):
+        time.sleep(self.slow)
         s = self.state
         if path in ("/api/status", "/api/health"):
             return s
