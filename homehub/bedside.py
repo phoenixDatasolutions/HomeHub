@@ -13,9 +13,9 @@ FACES = ["digital", "float", "flip", "analog", "solar", "words"]
 COLORS = ["lamp", "coral", "rose", "violet", "sky", "leaf", "lime", "white"]
 WIDGETS = ["clock", "calendar", "weather", "hours", "world", "todo", "air", "music", "phone", "timer"]
 PAGES = ["clock", "widgets", "photos", "timers"]
-CHOICES = {"face": FACES, "color": COLORS, "page": PAGES, "left": WIDGETS, "right": WIDGETS, "seconds": [False, True], "hour24": [False, True],
+CHOICES = {"face": FACES, "color": COLORS, "page": PAGES, "left": WIDGETS, "right": WIDGETS, "hour24": [False, True],
            "red": ["auto", "never", "always"], "sleep": [0, 1, 5, 15, 60], "sleep_when": ["dark", "always"]}
-START = {"face": "digital", "color": "lamp", "page": "clock", "left": "clock", "right": "weather", "seconds": False, "hour24": False, "red": "auto", "sleep": 0, "sleep_when": "dark"}
+START = {"face": "digital", "color": "lamp", "page": "clock", "left": "clock", "right": "weather", "hour24": False, "red": "auto", "sleep": 0, "sleep_when": "dark"}
 
 
 class Bedside:

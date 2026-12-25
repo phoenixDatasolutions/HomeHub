@@ -27,6 +27,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **StandBy widgets**: swipe left for two widgets next to each other: clock, month with the next event, weather now, the next hours with rain, world clock, to-do list to tick off, air quality with sunrise and sunset. One swipe further are your photos with a clock.
 - **StandBy timers, stopwatch and alarms**: large while they run, and the running timer is also under every clock face. An alarm or a message covers the whole screen, also when it was black.
 - **Snooze**: "10 more minutes" next to Stop, in StandBy and on the photo frames.
+- **Music and battery in StandBy**: a card with the song, its picture and large buttons for previous, pause and next, and a battery ring that also fills the screen for a moment when the kiosk phone is put on its charger. The song that plays is under the clock as well.
 
 ### Fixed
 

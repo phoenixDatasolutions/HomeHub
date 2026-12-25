@@ -131,6 +131,7 @@ def test_home_controls_reach_the_phone_and_the_frames(look, place):
     home.fill("#light", "35")
     home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 35)")
     home.fill("#light", "100")
+    home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 100)")
     frame.until("document.querySelector('#time').innerText")
 
 
@@ -300,6 +301,48 @@ def test_standby_shows_messages(look, place):
     p.click("OK")
     p.until("document.querySelector('#call').hidden")
     assert place.addons["messages"].shown is None
+
+
+def test_standby_music_and_battery(look, place):
+    place.addons["kiosk"].look()
+    place.addons["standby"].bed.change("music", {"page": "widgets", "left": "music", "right": "phone"})
+    music = place.music
+    music.queue, music.index, music.playing = [{"title": "Song one", "artist": "Somebody", "art": ""}, {"title": "Song two", "artist": "Somebody else", "art": ""}], 0, True
+    p = look("/a/standby?screen=music")
+    p.until("first === false && document.querySelector('#left').innerText.includes('Song one') && document.querySelector('#right').innerText.includes('64%')")
+    p.fits("#left [data-w=music] > div", "#right [data-w=phone] > div")
+    p.shot("StandBy music and battery on the hub phone")
+    p.click("#left [aria-label=Pause]")
+    p.until("S.music.playing === false")
+    assert not music.playing
+    p.click("#left [aria-label='Next song']")
+    p.until("document.querySelector('#left').innerText.includes('Song two')")
+    music.command("clear", {})
+    p.until("document.querySelector('#left').innerText.includes('Nothing is playing')")
+
+
+def test_standby_shows_the_charge_when_plugged_in(look, place):
+    phone, kiosk = place.phone.state, place.addons["kiosk"]
+    phone["battery"]["charging"] = False
+    kiosk.look()
+    p = look("/a/standby?screen=phone")
+    p.until("S && S.phone && S.phone.charging === false")
+    phone["battery"]["charging"] = True
+    kiosk.look()
+    p.until("document.querySelector('#plug') && document.querySelector('#plug').innerText.includes('Charging')")
+    p.until("!document.querySelector('#plug')")
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright"])
+def test_standby_makes_room_for_a_video(look, size):
+    p = look("/a/standby?screen=test", size)
+    p.until("first === false")
+    for face in FACES:
+        p.js(f"look({{page: 'clock', face: '{face}'}}); document.body.classList.add('corner'); tick(true); show()")
+        p.js("new Promise(r => setTimeout(r, 300))")
+        wide, high = SIZES[size][:2]
+        box = p.box(f".{face} .dial" if face == "analog" else f".{face} .time, .{face} .top, .{face} .say")
+        assert (box[2] <= wide * .66 if wide > high else box[3] <= high - wide * .34), face
 
 
 FACES = ["digital", "float", "flip", "analog", "solar", "words"]

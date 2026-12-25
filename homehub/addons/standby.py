@@ -25,7 +25,8 @@ class StandBy(Addon):
         screen = self.bed.screen(req.query.get("screen"))
         lights, kiosk, weather, timers = self.hub.lights.state(), self.other("kiosk"), self.other("weather"), self.other("timers")
         calendar, clocks, lists = self.other("calendar"), self.other("clocks"), self.other("lists")
-        phone = kiosk.seen if kiosk and screen == "phone" and isinstance(kiosk.seen, dict) else None
+        battery = kiosk.seen if kiosk and isinstance(kiosk.seen, dict) else None
+        phone = battery if screen == "phone" else None
         if phone and req.query.get("asleep"):
             kiosk.stir(self.bed)
         notice, call = self.hub.notice, None
@@ -34,11 +35,15 @@ class StandBy(Addon):
             call = {"title": notice["title"], "text": notice["text"], "sound": notice["sound"], "actions": [{"label": notice["button"], "url": at + notice["post"], "body": notice["body"]}]}
             if notice["more"]:
                 call["actions"].append({"label": notice["more"]["label"], "url": at + notice["more"]["post"]})
-        return {"now": time.time(), "call": call, "watch": self.bed.data["watch"], "alarms": timers.alarms() if timers else [],
+        music = self.hub.music.state()
+        song = music["queue"][music["index"]] if music["index"] < len(music["queue"]) else None
+        return {"now": time.time(), "call": call,
+                "music": {"title": song["title"], "artist": song["artist"], "art": song["art"], "playing": music["playing"], "pos": music["position"], "dur": music["duration"]} if song else None,
+                 "watch": self.bed.data["watch"], "alarms": timers.alarms() if timers else [],
                 "timers": sorted(({"id": t["id"], "label": t["label"], "end": t["end"], "len": t["of"]} for t in timers.timers), key=lambda t: t["end"]) if timers else [],
                 "look": self.bed.look(screen), "stirs": self.bed.stirs, "can_feel": bool(phone),
                 "night": lights["night"], "late": False, "lux": phone["lux"] if phone else None, "dimmed": bool(phone and kiosk.data.get("before")),
-                "phone": {"battery": phone["battery"], "charging": phone["charging"], "warm": phone["warm"]} if phone else None,
+                "phone": {"battery": battery["battery"], "charging": battery["charging"], "warm": battery["warm"]} if battery else None,
                 "today": self.hub.today(), "weather": weather.facts if weather else None, "alarm": timers.coming() if timers else None,
                 "events": calendar.agenda.next(4) if calendar else [], "cities": clocks.setting("cities") if clocks else [],
                 "todo": [{"id": i["id"], "text": i["text"]} for i in lists.items("todo") if not i["done"]] if lists else []}
@@ -56,6 +61,8 @@ class StandBy(Addon):
                 self.bed.change(b.get("screen"), value)
             elif op == "night":
                 self.hub.lights.command({"night": bool(value)})
+            elif op == "music" and value in ("resume", "pause", "next", "prev"):
+                self.hub.music.command(value, {})
             elif op == "watch":
                 self.bed.watch(value)
             elif op in ("timer", "timer_more", "timer_del", "alarm_add", "alarm_on", "alarm_del"):
