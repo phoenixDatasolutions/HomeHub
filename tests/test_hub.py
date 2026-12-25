@@ -494,3 +494,32 @@ def test_phone_buttons(web, hub, phone):
     s["battery"] = {"level": 12, "charging": False}
     k.look()
     assert "charger" in k.card()["text"]
+
+
+def test_status_watches_devices(web, hub):
+    import socket
+
+    from homehub.addons.status import read_address
+    assert read_address("nas.local:5000") == ("nas.local", 5000) and read_address("https://x.lan/a") == ("x.lan", 443) and read_address("192.168.1.1") == ("192.168.1.1", 0)
+    for bad in ("", "a b", "x:99999", "http://"):
+        with pytest.raises(HubError):
+            read_address(bad)
+    s, api = hub.addons["status"], "/api/addons/status/"
+    listener = socket.create_server(("127.0.0.1", 0))
+    assert web("POST", api + "add", {"name": "Door", "address": "127.0.0.1:%d" % listener.getsockname()[1]}).status == 200
+    assert web("GET", api + "all").data["devices"][0]["up"] is True and s.troubles() == []
+    listener.close()
+    s.check()
+    assert s.troubles() == []                   # one missed answer is not news
+    s.check()
+    assert s.troubles() == ["Door does not answer"] and "attention" in s.card()["value"]
+    assert [e["up"] for e in web("GET", api + "all").data["events"]] == [False]
+    web("POST", api + "remove", {"id": s.devices()[0]["id"]})
+    assert s.troubles() == []
+
+
+def test_status_collects_trouble(hub, phone):
+    k, s, _ = phone
+    s["battery"] = {"level": 12, "charging": False}
+    k.look()
+    assert hub.addons["status"].troubles() == ["Kiosk phone: battery at 12%, not charging"]

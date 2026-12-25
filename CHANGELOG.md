@@ -12,6 +12,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Kiosk phone:** see its values live, switch its screen off and on, let its brightness follow the room, and let it say something out loud.
 - **Light sensor:** photos on the kiosk phone stay bright at night while the lamps are on. Open the frame from the Kiosk phone page to use this.
 - The kiosk phone can turn its own screen light down at night and put it back in the morning. Off until you switch it on in the settings.
+- **Status:** open screens, disk space, the internet connection and any device you want to watch, such as a router or camera. The home page puts what needs attention at the top.
+- Add-ons can report trouble with `trouble()`. The kiosk phone does so when its battery is low, hot or it stops answering.
 
 ### Fixed
 

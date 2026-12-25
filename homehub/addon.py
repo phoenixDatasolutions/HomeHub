@@ -108,6 +108,10 @@ class Addon:
         """What to show on the home page, or None. See docs/ADDONS.md for the fields."""
         return None
 
+    def trouble(self):
+        """One sentence when something needs attention, else an empty text. Shown by the Status add-on. Must be quick."""
+        return ""
+
     # -- use these ---------------------------------------------------------
     def setting(self, key):
         for s in self.settings:

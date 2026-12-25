@@ -389,7 +389,7 @@ class Hub:
             card = self._guard(a, a.card)
             if card:
                 out.append(dict(card, id=a.id, name=a.name, page="/a/" + a.id if a.page else ""))
-        return out
+        return sorted(out, key=lambda c: not c.get("urgent"))
 
     def describe(self):
         """Everything the settings page needs. Secrets are left out."""

@@ -29,7 +29,10 @@ class Hello(Addon):
 | `icon` | `photo` `music` `weather` `list` `clock` `print` `phone` `house` |
 | `rows` | A list of `{"text", "note", "value", "until", "action"}`. `until` is a unix time and becomes a countdown |
 | `actions` | Buttons: `{"label": "Lamp on", "post": "switch", "body": {"on": true}}` calls your route `switch` |
+| `urgent` | `True` moves the card to the top |
 | `link` | Where the title leads, when you have no `page` |
+
+When something needs attention, such as an empty battery, return one short sentence from `trouble()`. The Status add-on collects them.
 
 Call `self.hub.emit("cards", {})` when something changed, and every open home page updates.
 

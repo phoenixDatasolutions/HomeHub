@@ -50,7 +50,7 @@ class Kiosk(Addon):
     # -- in the background -----------------------------------------------------
     def watch(self, run):
         while self.run is run:
-            self.look()
+            self.look(run)
             night = self.hub.lights.night()
             for _ in range(10):
                 time.sleep(1)
@@ -59,12 +59,16 @@ class Kiosk(Addon):
                 if self.hub.lights.night() != night:        # do not wait when somebody pressed Night
                     break
 
-    def look(self):
+    def look(self, run=None):
         try:
             seen = self.status()
+            if run and self.run is not run:
+                return
             self.feel(seen["lux"])
             self.night(seen)
         except HubError as e:
+            if run and self.run is not run:
+                return                  # the settings changed meanwhile, so this is about the old address
             seen = str(e)
             self.hub.lights.set_room(None)
         shown = self.card()
@@ -111,6 +115,14 @@ class Kiosk(Addon):
             return {"icon": "phone", "value": "Kiosk phone", "text": "Connected"}
         return {"icon": "phone", "value": f"{s['battery']}%", "text": "Phone battery, " + (
             "charging" if s["charging"] else "low. Put it on its charger." if s["battery"] <= LOW else "not charging")}
+
+    def trouble(self):
+        s = self.seen
+        if not isinstance(s, dict):
+            return s or ""
+        if s["battery"] is not None and s["battery"] <= LOW and not s["charging"]:
+            return f"battery at {s['battery']}%, not charging"
+        return "the battery is hot" if (s["warm"] or 0) >= 46 else ""
 
     @route("GET", "status")
     def get_status(self, req):
