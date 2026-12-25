@@ -50,7 +50,7 @@ def main():
         cases, bad, shots = [], [], []
         with tempfile.TemporaryDirectory() as tmp:
             env, parts = dict(os.environ, HUB_SHOTS=tmp), []
-            for group in [quick[i::2] for i in range(2)] + [slow[i::3] for i in range(3)]:
+            for group in [quick] + [slow[i::3] for i in range(3)]:
                 if group:
                     xml = os.path.join(tmp, f"{len(parts)}.xml")
                     parts.append((pytest("--junitxml=" + xml, *group, env=env), xml))
@@ -73,7 +73,7 @@ def main():
                         b.write(a.read())
                     shots.append(f[:-4])
         with open(os.path.join(ROOT, "tests", "features.json"), encoding="utf-8") as f:
-            features = [{"name": n, "match": m, "tests": []} for n, m in json.load(f).items()]
+            features = [{"name": n, "match": m, "tests": []} for n, m in json.load(f).items() if n[0] != "_"]
         for c in cases:
             home = next((x for x in features if re.search(x["match"], c["id"])), None)
             if not home:

@@ -84,6 +84,11 @@ def look(browser, place):
         assert not errors
 
 
+def at(hour, minute):
+    """The page thinks it is 25 December 2026, at this time in London."""
+    return "{ const D = Date, off = D.UTC(2026, 11, 25, %d, %d) - D.now(); window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])) } static now() { return D.now() + off } } }" % (hour, minute)
+
+
 @pytest.mark.parametrize("size", ["hub phone", "small phone", "computer"])
 @pytest.mark.parametrize("name", PAGES)
 def test_page_fits(look, name, size):
@@ -97,7 +102,7 @@ def test_page_fits(look, name, size):
 
 @pytest.mark.parametrize("size", SIZES)
 def test_frame_fits(look, size):
-    p = look("/frame", size, zone="Asia/Kolkata")
+    p = look("/frame", size, zone="Asia/Kolkata", start=at(7, 28))     # 12:58, the widest time there is
     p.until("[...document.querySelectorAll('#stage img')].some(i => i.complete && i.naturalWidth > 100)")
     p.until("document.querySelector('#world').children.length === 4")
     p.fits("#time", "#date", "#world")
@@ -108,9 +113,7 @@ def test_frame_fits(look, size):
 
 
 def test_world_clock_shows_the_right_times(look):
-    # 25 December 2026, 07:30 in London
-    noon = "{ const D = Date, now = Date.UTC(2026, 11, 25, 7, 30); window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [now])) } static now() { return now } } }"
-    p = look("/frame", zone="Asia/Kolkata", start=noon)
+    p = look("/frame", zone="Asia/Kolkata", start=at(7, 30))
     text = p.until("document.querySelector('#world').children.length === 4 && document.querySelector('#world').innerText").replace("\u202f", " ")
     for time_there in ("1:00 PM", "2:30 AM", "11:30 PM", "7:30 AM"):
         assert time_there in text

@@ -1,4 +1,5 @@
 """A pretend hub phone. It answers like FreeKiosk's REST API and remembers what it was asked, so no real phone is touched."""
+import base64
 import copy
 import http.server
 import json
@@ -7,6 +8,8 @@ import threading
 NEW = {"battery": {"level": 64, "charging": True, "temperature": 31}, "screen": {"on": True, "brightness": 70}, "audio": {"volume": 40},
        "sensors": {"light": 120}, "autoBrightness": {"enabled": False}, "webview": {"currentUrl": "http://hub/frame?screen=phone"},
        "storage": {"usedPercent": 40, "availableMB": 60000}, "device": {"manufacturer": "Test", "model": "phone", "androidVersion": "15"}}
+
+PICTURE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==")
 
 
 class FakePhone:
@@ -21,13 +24,18 @@ class FakePhone:
                 if me.down:
                     self.close_connection = True
                     return self.connection.close()
+                if "screenshot" in self.path or "camera" in self.path:
+                    return self.send(PICTURE, "image/png")
                 out = json.dumps({"success": True, "data": me.do(self.path.split("?")[0], body)}).encode()
+                self.send(out, "application/json")
+            do_GET = do_POST = answer
+
+            def send(self, out, kind):
                 self.send_response(200)
-                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Type", kind)
                 self.send_header("Content-Length", str(len(out)))
                 self.end_headers()
                 self.wfile.write(out)
-            do_GET = do_POST = answer
 
             def log_message(self, *a):
                 pass

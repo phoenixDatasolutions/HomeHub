@@ -64,13 +64,15 @@ class Socket:
 
 
 class Browser:
+    """The proxy that does not exist keeps the browser off the internet and the home network: only this computer answers."""
+
     def __init__(self):
         exe = find_browser()
         if not exe:
             raise FileNotFoundError("No Chrome, Edge or Chromium on this computer")
         self.dir = tempfile.mkdtemp(prefix="hub-browser-")
         self.process = subprocess.Popen([exe, "--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + self.dir, "--no-first-run", "--mute-audio",
-                                         "--disable-extensions", "--disable-background-networking", "--disable-gpu", "--lang=en-US", "about:blank"],
+                                         "--disable-extensions", "--disable-background-networking", "--proxy-server=127.0.0.1:9", "--lang=en-US", "about:blank"],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port, end = os.path.join(self.dir, "DevToolsActivePort"), time.time() + 20
         while not (os.path.exists(port) and len(open(port).read().split()) == 2):
@@ -157,7 +159,7 @@ class Page:
                 value = self.js(code)
             except (AssertionError, RuntimeError):      # the page is still being replaced
                 value = None
-            if value:
+            if value or value == {}:            # {} is an element of the page
                 return value
             assert time.time() < end, "This did not happen in %s s: %s" % (seconds, code)
             time.sleep(.05)
