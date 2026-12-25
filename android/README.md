@@ -6,6 +6,7 @@ One spare phone or tablet is the hub and the display. The app holds the same hub
 - At first only the phone itself can open the hub. A switch on the welcome page lets the other devices on the Wi-Fi in and shows a code to scan. The settings can only be changed on the phone.
 - The tile **This phone** has its battery, brightness, volume, night and light sensor. FreeKiosk is not needed.
 - It keeps running behind other apps and starts again after a restart. As the home screen of the phone it also opens by itself.
+- New versions install over the old one and keep your photos, songs, lists and settings. The test version 0.7.2 is an app of its own, so its photos and settings do not move over. What each version brings is in the [list of versions](../README.md#versions).
 - Not in the app: printing and the test page. They need a computer. An iPhone can show the hub, but cannot run it.
 
 ## How it is made
@@ -32,4 +33,4 @@ python test_app.py app/build/outputs/apk/debug/app-debug.apk          # add --re
 
 `tests/test_android_hub.py` tests the Python side without Android.
 
-The test version has its own name (`.test`), so it can be next to the real one. A release needs the key in `HOMEHUB_KEYSTORE` and `HOMEHUB_KEYSTORE_PASSWORD`. The key is never in the repository.
+`HomeHub-android.apk` of a release is signed with the key of the project. The test version has its own name (`.test`), so it can be next to the real one. A release needs the key in `HOMEHUB_KEYSTORE` and `HOMEHUB_KEYSTORE_PASSWORD`. The key is never in the repository.

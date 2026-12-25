@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -16,6 +17,14 @@ from homehub import clips, tools
 from homehub.addon import HubError
 from homehub.hub import Hub
 from homehub.server import known_host, make_server
+
+
+def until(ready, seconds=10):
+    """Wait until something is true. Much quicker and surer than sleeping."""
+    end = time.time() + seconds
+    while not ready():
+        assert time.time() < end, "it did not happen in time"
+        time.sleep(.02)
 
 
 def picture(w, h, taken=None):
@@ -49,6 +58,7 @@ def web(hub):
         c.close()
         r.data = json.loads(data) if r.getheader("Content-Type") == "application/json" else data
         return r
+    ask.address = server.server_address
     yield ask
     server.shutdown()
 
@@ -170,7 +180,8 @@ def test_add_show_and_remove_a_photo(web, hub):
     assert r.status == 200 and Image.open(io.BytesIO(r.data)).size == (400, 533)
     id = p["id"].split("/")[1]
     assert web("POST", "/api/addons/photos/remove", {"id": id}).status == 200
-    assert web("GET", "/api/frame").data["photos"] == []
+    left = web("GET", "/api/frame").data["photos"]
+    assert left and all(p["id"].startswith("included/") for p in left), "the included photos come back"
 
 
 def test_uploaded_photos_lose_their_place(web, hub):
@@ -328,6 +339,23 @@ def test_find_and_stream_music(web, songs):
     assert web("GET", found[0]["play"]["url"], None, {"Range": "bytes=99999-"}).status == 416
 
 
+def test_music_starts_on_the_frame_that_opens_later(hub, songs):
+    """The hub says "Open it on a screen" when no photo frame is open. The frame that was opened then stayed silent."""
+    m = hub.music
+    m.command("play", {"tracks": songs, "index": 0})
+    assert m.playing and m.speaker is None
+    hub.connect("phone", "Phone", "remote")
+    assert m.speaker is None, "a remote control makes no sound by itself"
+    tv = hub.connect("tv", "TV", "frame")
+    assert m.speaker == "tv" and tv.get_nowait()[1]["speaker"] == "tv"
+    hub.connect("kitchen", "Kitchen", "frame")
+    assert m.speaker == "tv", "it stays where it plays"
+    m.command("clear", {})
+    m.speaker = None
+    hub.connect("hall", "Hall", "frame")
+    assert m.speaker is None and not m.playing, "without a Play nothing starts"
+
+
 def test_queue(hub, songs):
     q = hub.connect("tv", "TV", "frame")
     m = hub.music
@@ -461,12 +489,53 @@ def test_example_addon(tmp_path):
     assert next(c for c in h.cards() if c["id"] == "countdown")["value"] == "10 days"
 
 
+def test_a_closed_screen_is_noticed_at_once(hub, web):
+    """Without this the hub thought for up to half a minute that the photo frame is open, and could send the music there."""
+    with socket.create_connection(web.address, timeout=10) as s:
+        s.sendall(b"GET /api/events?id=a&name=A&kind=frame HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+        until(lambda: [x["kind"] for x in hub.screens()] == ["frame"])
+        time.sleep(3)
+        assert hub.screens(), "a quiet screen stays"
+    until(lambda: not hub.screens(), 5)
+
+
+def wait_for(q, kind, seconds=5):
+    """The next event of this kind. Add-ons work in the background and send events of their own at any time, so skip those."""
+    end = time.time() + seconds
+    while True:
+        event, data = q.get(timeout=max(.01, end - time.time()))
+        if event == kind:
+            return data
+
+
 def test_live_events(hub, web):
     q = hub.connect("a", "A", "frame")
-    while not q.empty():
-        q.get()
+    hub.emit("photos", {})              # as when the first look through the photo folder ends just now
     web("POST", "/api/frame/step", {"by": 1})
-    assert q.get(timeout=2) == ("step", {"by": 1})
+    assert wait_for(q, "step") == {"by": 1}
+
+
+def test_where_the_data_is(hub, web, monkeypatch):
+    """Only somebody who sits at the computer gets to see and open the folder."""
+    opened = []
+    monkeypatch.setattr(os, "startfile", opened.append, raising=False)
+    assert web("GET", "/api/settings").data["folder"] == hub.dir
+    assert web("POST", "/api/folder", {}).status == (200 if os.name == "nt" else 403) and opened == [hub.dir] * (os.name == "nt")
+    hub.device = object()               # in the Android app nobody can open it
+    assert web("GET", "/api/settings").data["folder"] == ""
+
+
+def test_sources(hub, web):
+    hub.save_addon("immich", on=True, settings={"address": "http://127.0.0.1:9", "key": "very-secret"})
+    r = web("GET", "/api/sources?kind=photos")
+    assert {s["id"] for s in r.data} == {"photos", "immich", "included"} and "very-secret" not in json.dumps(r.data)
+    music = {s["id"]: s for s in web("GET", "/api/sources?kind=music").data}
+    assert set(music) == {"music_folder", "radio", "spotify", "youtube"} and not music["youtube"]["on"]
+    assert set(music["youtube"]["hosts"]) == {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"} and set(music["spotify"]["hosts"]) == {"open.spotify.com"}
+    web("POST", "/api/addons/radio/add", {"name": "Jazz", "url": "http://127.0.0.1:9/a"})
+    assert next(s["text"] for s in web("GET", "/api/sources?kind=music").data if s["id"] == "radio") == "1 station"
+    assert [t["source"] for t in web("GET", "/api/music/search?q=&source=radio").data] == ["radio"] and web("GET", "/api/music/search?q=&source=music_folder").data == []
+    assert web("GET", "/api/sources?kind=nonsense").status == 404 and web("GET", "/api/sources").status == 404
 
 
 def test_numbers_have_limits_and_plain_messages(web, hub):
@@ -530,9 +599,10 @@ def test_screen_controls(web, hub):
     q = hub.connect("a", "A", "frame")
     while not q.empty():
         q.get()
+    hub.emit("status", {})              # as when an add-on that looks after the devices reports just now
     assert web("POST", "/api/screens", {"brightness": 40, "paused": True}).status == 200
-    event, data = q.get(timeout=2)
-    assert event == "screens" and data["brightness"] == 40 and data["paused"]
+    data = wait_for(q, "screens")
+    assert data["brightness"] == 40 and data["paused"]
     assert web("GET", "/api/frame").data["screens"]["brightness"] == 40
     assert Hub(hub.dir).lights.brightness == 40                             # survives a restart
     web("POST", "/api/screens", {"brightness": 0})
@@ -872,3 +942,73 @@ def test_versions_page_is_complete():
     assert m.versions()[0][0] == __version__ and len(m.versions()) >= 10
     with open(os.path.join(root, "docs", "versions.html"), encoding="utf-8") as f:
         assert f.read() == m.page()
+
+
+def test_included_photos_show_until_there_are_own_photos(web, hub):
+    def shown():
+        return [p["id"] for p in web("GET", "/api/frame").data["photos"]]
+
+    until(lambda: hub.addons["photos"].looked)
+    ids = shown()
+    assert len(ids) >= 20 and all(i.startswith("included/") for i in ids)
+    r = web("GET", f"/photo/{ids[0]}?w=400")
+    assert r.status == 200 and Image.open(io.BytesIO(r.data)).size[0] <= 400
+    who = web("GET", "/api/addons/included/credits").data
+    assert len(who) == len(ids) and all(c["licence"] == "CC0 1.0" and c["author"] and c["source"].startswith("https://commons.wikimedia.org/") for c in who)
+    folder = os.path.join(os.path.dirname(clips.__file__), "included")
+    assert {c["file"] for c in who} | {"credits.json"} == set(os.listdir(folder)), "every picture needs its credit"
+    assert web("POST", "/api/addons/photos/add", picture(40, 30)).status == 200
+    assert len(shown()) == 1 and shown()[0].startswith("photos/")
+    hub.save_addon("included", settings={"mix": True})
+    assert len(shown()) == len(ids) + 1
+    hub.save_addon("included", on=False)
+    assert len(shown()) == 1
+    mine = web("GET", "/api/addons/photos/mine").data
+    assert len(mine) == 1, "the included photos are not among my photos"
+
+
+def test_included_photos_never_take_the_place_of_photos_on_their_way(hub):
+    until(lambda: hub.addons["photos"].looked)
+    assert hub.photos()
+    hub.addons["photos"].looked = False
+    assert hub.photos() == []
+    hub.addons["photos"].looked = True
+    hub.save_addon("immich", on=True, settings={"address": "http://127.0.0.1:9", "key": "x"})
+    assert hub.photos() == []
+
+
+def test_add_and_remove_my_own_music(web, hub):
+    song = b"ID3\x04" + bytes(2000)
+    add = "/api/addons/music_folder/add?name="
+    assert web("POST", add + "Tina%20-%20My%20song.mp3", song).status == 200
+    assert web("POST", add + "..%2F..%2Fout%3Aside.MP3", song + b"1").status == 200
+    assert web("POST", add + "document%3A17", b"fLaC" + bytes(50)).status == 200         # Android does not always give the name
+    assert sorted(os.listdir(hub.path("music"))) == ["Tina - My song.mp3", "document 17.flac", "out side.mp3"]
+    assert "already" in web("POST", add + "Tina%20-%20My%20song.mp3", song).data["error"]
+    assert "not a music file" in web("POST", add + "virus.mp3", b"MZ" + bytes(90)).data["error"]
+    assert len(os.listdir(hub.path("music"))) == 3
+    mine = web("GET", "/api/addons/music_folder/mine").data
+    t = next(t for t in mine["tracks"] if t["title"] == "My song")
+    assert t["artist"] == "Tina" and mine["problem"] == ""
+    assert web("GET", t["play"]["url"]).data == song
+    assert web("POST", "/api/addons/music_folder/remove", {"id": t["id"]}).status == 200
+    assert "Tina - My song.mp3" not in os.listdir(hub.path("music"))
+
+
+def test_own_music_next_to_a_music_folder(web, hub, songs, tmp_path):
+    folder = tmp_path / "elsewhere"
+    folder.mkdir()
+    (folder / "Theirs.mp3").write_bytes(b"ID3" + bytes(99))
+    hub.save_addon("music_folder", settings={"folder": str(folder)})
+    m = hub.addons["music_folder"]
+    m.scan()
+    assert "Theirs" in {f["title"] for f in m.files.values()} and len(m.files) > 1
+    theirs = next(i for i, f in m.files.items() if f["title"] == "Theirs")
+    assert web("POST", "/api/addons/music_folder/remove", {"id": theirs}).status == 404 and (folder / "Theirs.mp3").exists()
+    hub.save_addon("music_folder", settings={"folder": str(tmp_path / "gone")})
+    assert "cannot be found" in web("GET", "/api/addons/music_folder/mine").data["problem"]
+    hub.device = object()               # in the Android app, where the folder only looks empty
+    try:
+        assert "Choose music" in m.trouble()
+    finally:
+        hub.device = None

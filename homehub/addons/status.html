@@ -2,12 +2,12 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Status</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.dot{width:12px;height:12px;border-radius:50%;background:var(--soft);flex:none}.dot.up{background:var(--leaf)}.dot.down{background:none;border:3px solid var(--bad)}</style></head><body><main>
 <h1 id="title">Status</h1>
-<ul id="troubles" class="rows"></ul>
-<h2>Devices</h2><ul id="devices" class="rows"></ul>
-<form id="add" class="line" style="margin-top:12px"><input name="name" placeholder="Name, such as Router" aria-label="Name of the device" maxlength="40" autocomplete="off"><input name="address" placeholder="192.168.1.1" aria-label="Address of the device" required autocomplete="off" autocapitalize="off"><button class="main">Watch it</button></form>
-<h2>Open screens</h2><ul id="screens" class="rows"></ul>
-<h2>This computer</h2><ul id="computer" class="rows"></ul>
-<div id="past" hidden><h2>What happened</h2><ul id="events" class="rows"></ul></div>
+<section class="card" id="wrong" hidden><ul id="troubles" class="rows"></ul></section>
+<section class="card"><h2>Devices</h2><ul id="devices" class="rows"></ul>
+<form id="add" class="line" style="margin-top:12px"><input name="name" placeholder="Name, such as Router" aria-label="Name of the device" maxlength="40" autocomplete="off"><input name="address" placeholder="192.168.1.1" aria-label="Address of the device" required autocomplete="off" autocapitalize="off"><button class="main">Watch it</button></form></section>
+<section class="card"><h2>Open screens</h2><ul id="screens" class="rows"></ul></section>
+<section class="card"><h2>This computer</h2><ul id="computer" class="rows"></ul></section>
+<section class="card" id="past" hidden><h2>What happened</h2><ul id="events" class="rows"></ul></section>
 </main><script type="module">
 import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
 bar();
@@ -17,7 +17,7 @@ const said = up => up === true ? 'Answers' : up === false ? 'Does not answer' : 
 async function load() {
   const d = await get(api + 'all'), hours = (Date.now() / 1000 - d.since) / 3600;
   $('#title').textContent = d.troubles.length ? 'Needs attention' : 'All is well';
-  $('#troubles').replaceChildren(...d.troubles.map(t => h('li', {class: 'bad'}, t)));
+  $('#wrong').hidden = !d.troubles.length; $('#troubles').replaceChildren(...d.troubles.map(t => h('li', {class: 'bad'}, t)));
   $('#devices').replaceChildren(...(d.internet == null ? [] : [li(d.internet, 'Internet', said(d.internet))]), ...d.devices.map(x => li(x.up, x.name, `${said(x.up)}, ${x.host}${x.port ? ':' + x.port : ''}`,
     h('button', {class: 'bare', 'aria-label': 'Stop watching ' + x.name, onclick: act(() => post(api + 'remove', {id: x.id}))}, icon('cross')))));
   if (!$('#devices').children.length) $('#devices').append(h('li', {class: 'soft'}, 'Add your router, a NAS or a camera, and the home page tells you when it stops answering.'));

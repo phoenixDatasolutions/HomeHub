@@ -1,4 +1,5 @@
 """The pages in a real browser, on screens of every size, with a pretend phone. Skipped when this computer has no Chrome, Edge or Chromium."""
+import calendar
 import io
 import json
 import os
@@ -16,7 +17,7 @@ from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
 PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
-         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "radio": "/a/radio", "tests": "/a/tests"}
+         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer"}
 
 
 def scene(w, h, n):
@@ -51,6 +52,9 @@ def place(tmp_path_factory):
     hub.save_hub_settings({"night": False})
     hub.save_addon("kiosk", on=True, settings={"address": phone.address})
     hub.save_addon("tests", on=True)
+    printer = hub.addons["printer"]
+    printer.start = lambda: setattr(printer, "jobs", [{"name": "Tickets.pdf", "copies": 2, "state": "sent", "error": ""}])       # its page needs no real printer
+    hub.save_addon("printer", on=True)
     for i, size in enumerate([(1600, 1000), (900, 1400), (1500, 1100), (1000, 1500), (1700, 1000), (900, 1300)]):
         path = f"{hub.dir}/photo.jpg"
         with open(path, "wb") as f:
@@ -103,6 +107,184 @@ def test_page_fits(look, name, size):
         p.shot(f"{name} on the {size}")
 
 
+# What is hard to read or hard to hit: text against what is behind it, and the size of everything that can be pressed.
+HARD = r"""(() => {
+const L = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); cv.canvas.width = cv.canvas.height = 1;
+const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+const out = [], seen = new Set();
+for (const e of document.querySelectorAll('body *')) {
+  const r = e.getBoundingClientRect(), st = getComputedStyle(e); if (!r.width || !r.height || st.visibility === 'hidden' || e.closest('.window,[aria-hidden=true],#toast')) continue;
+  const name = e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '') + ' "' + (e.textContent || e.placeholder || e.getAttribute('aria-label') || '').trim().slice(0, 24) + '"';
+  if (e.matches('button,a.button,select,input:not([type=checkbox]),nav a') && (r.height < 38 || r.width < 38) && !e.matches('[type=range]')) out.push('small: ' + name + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+  if (parseFloat(st.fontSize) < 1 || ![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) || e.disabled || e.closest(':disabled')) continue;
+  let chain = [], op = 1; for (let q = e; q; q = q.parentElement) { chain.push(q); op *= +getComputedStyle(q).opacity; }
+  let bg = [255, 255, 255, 1]; for (const q of chain.reverse()) bg = over(rgba(getComputedStyle(q).backgroundColor), bg);
+  const fg = rgba(st.color); fg[3] *= op; const c = over(fg, bg), a = L(c), b = L(bg), k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), big = parseFloat(st.fontSize) >= 24;
+  const key = name + k.toFixed(1); if (k < (big ? 3 : 4.5) && !seen.has(key)) { seen.add(key); out.push('contrast ' + k.toFixed(2) + ': ' + name); }
+}
+return out.slice(0, 12); })()"""
+
+
+@pytest.mark.parametrize("name", [n for n in PAGES if n != "standby"])
+def test_easy_to_read_in_light_and_dark(look, name):
+    p = look(PAGES[name], "hub phone upright")
+    p.until("document.body.innerText.trim().length > 20")
+    p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: '*{transition:none!important;animation:none!important}'})); new Promise(r => setTimeout(r, 400))")
+    grounds = []
+    for theme in ("light", "dark"):
+        p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": theme}])
+        p.js("new Promise(r => setTimeout(r, 60))")
+        assert p.js(HARD) == [], theme
+        grounds.append(p.js("getComputedStyle(document.body).backgroundColor"))
+    assert grounds[0] != grounds[1]
+
+
+def test_the_checker_finds_what_is_hard_to_read(browser):
+    p = browser.page("hub phone").go("data:text/html,<meta name=viewport content=width=device-width><body style='background:white'><p style='color:rgb(150,150,150)'>grey</p><p style='color:black'>fine</p><button style='width:20px;height:20px'>x</button>")
+    assert [x.split(":")[0].split()[0] for x in p.js(HARD)] == ["contrast", "small"]
+    p.close()
+
+
+def test_colors_can_be_chosen(look, place):
+    ground = "getComputedStyle(document.body).backgroundColor"
+    p = look("/settings", "hub phone upright")
+    p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": "light"}])
+    p.until("document.querySelector('[name=theme]')")
+    light = p.js(ground)
+    try:
+        p.js("(() => { const s = document.querySelector('[name=theme]'); s.value = 'dark'; s.dispatchEvent(new Event('change', {bubbles: true})); })()")       # saves itself
+        p.until("document.documentElement.dataset.theme === 'dark'")
+        assert place.hub_settings()["theme"] == "dark" and p.js(ground) != light
+        assert look("/a/calendar").js(ground) == p.js(ground)          # the calendar brings its own colours, and they are the same
+    finally:
+        place.save_hub_settings({"theme": "auto"})
+    assert p.go(place.url + "/settings").js("document.documentElement.dataset.theme || ''") == ""
+
+
+def test_every_source_of_music_is_on_the_music_page(look, place):
+    """On, off, set up and played right there, without a way through the settings."""
+    p = look("/music", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 4")
+    assert p.js("[...document.querySelectorAll('.source')].map(e => e.id)") == ["music_folder", "radio", "spotify", "youtube"]
+    assert p.js("[...document.querySelectorAll('.source [role=switch]')].map(e => e.checked)") == [True, True, False, False]
+    try:
+        p.js("document.querySelector('#spotify [role=switch]').click()")
+        p.until("document.querySelector('#spotify .room form')")                 # it opens by itself, and shows what to do next
+        assert place.is_on(place.addons["spotify"])
+        assert p.js("document.querySelector('#spotify .room a').href") == "https://open.spotify.com/"
+        p.js("(i => { i.value = 'half a link'; i.focus(); })(document.querySelector('#spotify .room input'))")
+        place.emit("cards", {})
+        p.js("new Promise(r => setTimeout(r, 500))")
+        assert p.js("document.querySelector('#spotify .room input').value") == "half a link", "news from the hub must not wipe what somebody types"
+        p.no_sideways()
+        p.js("document.querySelector('#spotify [role=switch]').click()")
+        p.until("document.querySelector('#spotify .room').hidden && document.querySelector('#spotify').classList.contains('off')")
+        assert not place.is_on(place.addons["spotify"])
+    finally:
+        place.save_addon("spotify", on=False)
+
+
+@pytest.mark.parametrize("size", [(915, 411, True), (780, 360, True), "computer"], ids=["phone on its side", "small phone on its side", "computer"])
+def test_music_and_its_sources_fit_on_one_screen(look, size):
+    """A hub phone often lies on its side. The player alone filled that screen, and every source was out of sight.
+    Phones have different fonts, so it must also fit with a wide one."""
+    p = look("/music", size)
+    p.until("document.querySelectorAll('.source').length === 4")
+    for font in ("", "*{font-family:Verdana,'DejaVu Sans',sans-serif!important}"):
+        p.js(f"document.head.append(Object.assign(document.createElement('style'), {{textContent: {json.dumps(font)}}}))")
+        low = p.js("Object.fromEntries([...document.querySelectorAll('.source, #deck, #where, #sleep')].map((e, i) => [e.id || 'source ' + i, Math.round(e.getBoundingClientRect().bottom - innerHeight)]))")
+        assert max(low.values()) <= 0, (font, low)
+        p.no_sideways()
+
+
+@pytest.mark.parametrize("left, right", [(41, 0), (0, 41)])
+def test_the_menu_stays_clear_beside_a_camera_cutout(look, place, left, right):
+    """A phone on its side has its camera at one edge, and Android asks to keep away from it."""
+    p = look("/music", (915, 411, True))
+    p.call("Emulation.setSafeAreaInsetsOverride", insets={"left": left, "right": right})
+    p.go(place.url + "/music").until("document.querySelectorAll('.source').length === 4")
+    menu, first, last = p.js("(b => [[b.left, b.right], document.querySelector('#player').getBoundingClientRect().left, document.querySelector('#from').getBoundingClientRect().right])(document.querySelector('.bar').getBoundingClientRect())")
+    assert menu[0] >= left + 8 and first - menu[1] >= 12, (menu, first)
+    assert last <= 915 - right - 8, last
+
+
+def test_radio_stations_live_on_the_music_page(look, place):
+    p = look("/music", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 4")
+    p.js("document.querySelector('#radio .name').click()")
+    p.until("document.querySelector('#radio .room form')")
+    p.fill("#radio input[name=name]", "Jazz at Night")
+    p.fill("#radio input[name=url]", "http://127.0.0.1:9/jazz")
+    p.click("Add station")
+    p.until("document.querySelector('#radio .room .rows').innerText.includes('Jazz at Night') && document.querySelector('#radio .name').innerText.includes('1 station')")
+    p.js("document.querySelector('#radio [aria-label=\"Remove Jazz at Night\"]').click()")
+    p.until("document.querySelector('#radio .name').innerText.includes('No stations yet')")
+    assert place.addons["radio"].stations() == []
+
+
+def test_a_link_can_switch_its_source_on(look, place, monkeypatch):
+    monkeypatch.setitem(type(place.addons["youtube"]).open_link.__globals__, "fetch_json", lambda url: {"title": "A song from a link", "author_name": "Somebody"})
+    p = look("/music", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 4")
+    try:
+        p.fill("#q", "https://music.youtube.com/watch?v=abcdefghijk")
+        p.click("Search")
+        p.until("document.querySelector('#found').innerText.includes('YouTube Music, and that is switched off')")
+        assert not place.is_on(place.addons["youtube"]), "never without a tap"
+        p.click("Switch on and play")
+        p.until("document.querySelector('#queue').innerText.includes('A song from a link') && document.querySelector('#results').hidden")
+        assert place.is_on(place.addons["youtube"])
+        p.until("!document.querySelector('#here').hidden")                       # no photo frame is open, so this device is offered
+    finally:
+        place.music.command("clear", {})
+        place.save_addon("youtube", on=False)
+
+
+def test_photos_have_their_sources_on_their_page(look, place):
+    p = look("/a/photos", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 3")
+    assert p.js("[...document.querySelectorAll('.source')].map(e => [e.id, !!e.querySelector('[role=switch]')])") == [["photos", False], ["immich", True], ["included", True]], "the page cannot switch itself off"
+    p.js("document.querySelector('#immich .name').click()")
+    p.click("Switch on")
+    try:
+        p.until("document.querySelector('#immich .room [name=address]') && document.querySelector('#immich .room details').open")       # it needs an address first, so that is open
+        p.until("document.querySelector('#immich .name .bad')")
+        p.no_sideways()
+    finally:
+        place.save_addon("immich", on=False)
+
+
+@pytest.mark.parametrize("size", ["computer", "hub phone upright"])
+def test_the_photo_on_the_home_page_is_not_cut_off(look, size):
+    """A little at the edges is fine, half a plane is not."""
+    p = look("/", size)
+    p.until("document.querySelector('.pane.on img:last-child')?.naturalWidth")
+    seen = p.js("""(() => { const pane = document.querySelector('.pane.on'), i = pane.lastElementChild, r = i.getBoundingClientRect(), part = r.width / r.height / (i.naturalWidth / i.naturalHeight);
+        return pane.classList.contains('whole') ? getComputedStyle(i).objectFit === 'contain' && pane.firstElementChild.src === i.src ? 1 : 0 : Math.min(part, 1 / part); })()""")
+    assert seen >= .8, seen
+
+
+def test_settings_save_themselves(look, place):
+    p = look("/settings", "hub phone upright")
+    p.until("document.querySelector('[name=night]')")
+    assert p.js("document.querySelector('[name=night_from]').closest('label').hidden") is True
+    try:
+        p.js("document.querySelector('[name=clock]').click()")
+        end = time.time() + 5
+        while place.hub_settings()["clock"] and time.time() < end:
+            time.sleep(.05)
+        assert place.hub_settings()["clock"] is False
+        p.js("document.querySelector('[name=night]').click()")
+        p.until("!document.querySelector('[name=night_from]').closest('label').hidden")
+        p.js("(() => { const s = document.querySelector('[name=seconds]'); s.value = 2; s.dispatchEvent(new Event('change', {bubbles: true})); })()")      # too short, so it is not saved
+        p.js("new Promise(r => setTimeout(r, 300))")
+        assert place.hub_settings()["seconds"] == 14
+    finally:
+        place.save_hub_settings({"clock": True, "night": False})
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_frame_fits(look, size):
     p = look("/frame", size, zone="Asia/Kolkata", start=at(7, 28))     # 12:58, the widest time there is
@@ -110,6 +292,8 @@ def test_frame_fits(look, size):
     p.until("document.querySelector('#world').children.length === 4")
     p.fits("#time", "#date", "#world")
     p.no_sideways()
+    left, below = p.js("(() => { const r = document.querySelector('#foot').getBoundingClientRect(); return [r.left, innerHeight - r.bottom]; })()")
+    assert 14 <= left <= 42 and 14 <= below <= 42       # the clock stands at the lower edge, with a margin
     small = p.js("Math.min(...[...document.querySelectorAll('#world *')].filter(e => !e.children.length && e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
     assert small >= 12
     p.shot(f"photo frame on the {size}")
@@ -204,6 +388,61 @@ def test_home_controls_reach_the_phone_and_the_frames(look, place):
     frame.until("document.querySelector('#time').innerText")
 
 
+def test_a_tile_leads_to_one_page_wherever_it_is_tapped(look):
+    """The word "Photos" opened the photo frame, and the rest of the tile the page where photos are added."""
+    home = look("/", "small phone")
+    home.until("document.querySelector('[data-control=photos] .k-head')?.getAttribute('href') === '/a/photos'")
+    home.js("document.querySelector('[data-control=photos] .k-head').click()")
+    home.until("location.pathname === '/a/photos'")
+    home = look("/", "small phone")
+    home.until("document.querySelector('[data-control=photos] .k-text b').innerText")
+    home.js("document.querySelector('[data-control=photos] .k-text').click()")
+    home.until("location.pathname === '/a/photos'")
+
+
+SLOW = """(() => { const real = window.real ||= window.fetch; let first = true; window.sent = [];
+  window.fetch = async (path, o) => {
+    if (!o || o.method !== 'POST') return real(path, o);
+    if (first) { first = false; await new Promise(r => setTimeout(r, WAIT)); }
+    sent.push(path.split('?')[0].split('/').pop() + (typeof o.body === 'string' ? o.body : '')); return real(path, o); }; })()"""
+
+
+def test_quick_taps_keep_their_order(look, place):
+    """The first command is slow here. The second one must not overtake it, or the music is off while the button says that it plays."""
+    music = place.music
+    music.queue, music.index, music.playing, music.position, music.duration, music.volume = [{"title": "Song one", "artist": "Somebody", "art": ""}], 0, True, 30, 180, 20
+    page = look("/music")
+    page.until("document.querySelector('[data-control=music] [data-do=toggle]').ariaLabel === 'Pause'")
+    page.js(SLOW.replace("WAIT", "600"))
+    page.js("(() => { const b = document.querySelector('[data-control=music] [data-do=toggle]'); b.click(); b.click(); })()")
+    page.until("sent.length === 2")
+    assert page.js("sent") == ["pause{}", "resume{}"]
+    place_wait(lambda: music.playing)
+    page.until("document.querySelector('[data-control=music] [data-do=toggle]').ariaLabel === 'Pause'")
+    page.js(SLOW.replace("WAIT", "600"))        # of a slider the first and the last place go out, not all between them
+    page.js("(() => { const i = document.querySelector('[data-control=music] [data-do=volume]'); for (const v of [30, 40, 50, 60]) { i.value = v; i.dispatchEvent(new Event('change')); } })()")
+    page.until("sent.length === 2")
+    assert page.js("sent") == ['volume{"volume":30}', 'volume{"volume":60}']
+    place_wait(lambda: music.volume == 60)
+    page.js(SLOW.replace("WAIT", "60000"))      # no answer at all: the next command still goes out
+    page.js("(() => { const b = document.querySelector('[data-control=music] [data-do=toggle]'); b.click(); b.click(); })()")
+    page.until("sent.length === 1", 8)
+    assert page.js("sent") == ["resume{}"]
+    place_wait(lambda: music.playing)
+    music.queue, music.playing = [], False      # the next tests find a quiet hub
+
+
+@pytest.mark.parametrize("path, name, kind", [("/a/photos", "a.jpg", "image/jpeg"), ("/a/music_folder", "a.mp3", "audio/mpeg")])
+def test_a_page_says_that_it_still_sends_files(look, path, name, kind):
+    """The Android app goes back to the photo frame after five minutes, but not while files are on their way."""
+    page = look(path)
+    page.until("!!document.querySelector('#files').onchange")       # the page listens
+    page.js(SLOW.replace("WAIT", "500").replace("return real(path, o); };", "return new Response('{}', {headers: {'Content-Type': 'application/json'}}); };"))
+    page.js(f"(() => {{ const d = new DataTransfer(), i = document.querySelector('#files'); d.items.add(new File(['x'], '{name}', {{type: '{kind}'}})); i.files = d.files; i.dispatchEvent(new Event('change')); }})()")
+    assert page.js("window.busy") is True
+    page.until("window.busy === false")
+
+
 def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
     here = os.path.dirname(os.path.abspath(__file__))
     for name, source in (("a.mp4", "clip.mp4"), ("b.jpg", None), ("b.mov", "live.mov")):
@@ -255,6 +494,33 @@ def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
         photos.scan()
 
 
+SEEN = """(() => { document.getAnimations().forEach(a => { try { a.finish(); } catch {} });
+  return [...[...document.querySelectorAll('.scene.on')].pop().querySelectorAll('.tile')].map(t => {
+    const m = [...t.querySelectorAll('img')].pop(), r = m.getBoundingClientRect(), T = t.getBoundingClientRect(), ar = m.naturalWidth / m.naturalHeight;
+    const w = Math.max(r.width, r.height * ar), h = w / ar;       // the picture covers its box
+    return (Math.min(r.right, T.right, innerWidth) - Math.max(r.left, T.left, 0)) * (Math.min(r.bottom, T.bottom, innerHeight) - Math.max(r.top, T.top, 0)) / (w * h); }); })()"""
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "tablet"])
+@pytest.mark.parametrize("style", ["wall", "cinema", "gallery"])
+def test_photos_are_not_cut_off(look, place, style, size):
+    frame = look("/frame?look=" + style, size)
+    for _ in range(4):
+        frame.until("document.querySelector('.scene.on .tile img')")
+        seen = frame.js(SEEN)
+        assert seen and min(seen) > .94, "a part of a photo is missing"
+        frame.js("window.old = [...document.querySelectorAll('.scene.on')].pop(); 1")
+        send(place, "/api/frame/step", {"by": 1})
+        frame.until("[...document.querySelectorAll('.scene.on')].pop() !== old")
+    if style == "wall" and size == "hub phone upright":
+        place.save_hub_settings({"whole": False})
+        try:
+            frame.until("!document.querySelector('.scene.on:last-child .back, .scene.on:last-child.whole') && document.querySelector('.scene.on:last-child .tile img')")      # who likes a full screen better still gets it
+            assert frame.js("[...document.querySelectorAll('.scene.on:last-child .tile')].reduce((s, t) => s + t.offsetWidth * t.offsetHeight, 0) / innerWidth / innerHeight") > .98
+        finally:
+            place.save_hub_settings({"whole": True})
+
+
 def test_night_button_dims_the_frame(look, place):
     home, frame = look("/", "small phone"), look("/frame")
     frame.until("document.querySelector('#time').innerText")
@@ -297,8 +563,22 @@ FORECAST = {"current": {"temperature_2m": 27.4, "apparent_temperature": 28.1, "w
             "hourly": {"time": HOURS, "temperature_2m": [14 + 13 * max(0, 1 - abs(i % 24 - 14) / 9) for i in range(48)], "weather_code": [2] * 19 + [61] * 29, "precipitation_probability": [5] * 19 + [70] * 29}}
 
 
+class Then:
+    """StandBy goes by the clock of the hub, not by that of the page. So this one says 7:28 in London on 25 December 2026 too."""
+    late = calendar.timegm((2026, 12, 25, 7, 28, 0)) - time.time()
+
+    def time(self):
+        return time.time() + self.late
+
+
 @pytest.fixture
-def bedside_place(place, monkeypatch):
+def then(monkeypatch):
+    from homehub.addons import standby
+    monkeypatch.setattr(standby, "time", Then())
+
+
+@pytest.fixture
+def bedside_place(place, then, monkeypatch):
     """Made-up weather and two things to do."""
     from homehub.addons import weather
     monkeypatch.setattr(weather, "fetch_json", lambda url: {"current": {"us_aqi": 142}} if "air-quality" in url else FORECAST)
@@ -351,6 +631,9 @@ def test_standby_photos(look, place, size):
     p.js("look({page: 'photos'}); show()")
     p.until("[...document.querySelectorAll('.shot.on img')].length && [...document.querySelectorAll('.shot.on img')].every(i => i.naturalWidth > 100)")
     p.fits("#over .time", "#over p")
+    whole = "[...document.querySelectorAll('.shot.on img')].map(i => { const r = i.getBoundingClientRect(), a = i.naturalWidth / i.naturalHeight; return [getComputedStyle(i).objectFit, Math.min(r.width, r.height * a) * Math.min(r.height, r.width / a) / innerWidth / innerHeight]; })"
+    seen = p.js(whole)
+    assert {fit for fit, _ in seen} == {"contain"} and sum(part for _, part in seen) > (.3 if size == "hub phone" else .4), seen        # nothing is cut off, and the screen is still well used
     p.js("new Promise(r => setTimeout(r, 1700))")
     p.shot(f"StandBy photos on the {size}")
 
@@ -375,7 +658,7 @@ def test_standby_timer_stopwatch_and_alarms(look, place):
     p.until("S.watch.from && watched() > 1")
     p.click("Lap")
     p.until("S.watch.laps.length === 1")
-    p.click("Pause")
+    p.click("[data-tool=watch] .go")            # Pause, and not the one of the music
     p.until("!S.watch.from && S.watch.sum > 1")
     p.fits("[data-tool=watch] .num", "[data-tool=watch] .line")
     p.shot("StandBy stopwatch on the hub phone")
@@ -490,7 +773,7 @@ FACES = ["digital", "float", "flip", "analog", "solar", "words"]
 
 
 @pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "photo frame", "TV"])
-def test_standby_faces_fit(look, place, size):
+def test_standby_faces_fit(look, place, then, size):
     p = look("/a/standby?screen=test", size, zone="Asia/Kolkata", start=at(7, 28))
     p.until("first === false")
     for face, color in zip(FACES, ("lamp", "rose", "white", "sky", "coral", "leaf")):

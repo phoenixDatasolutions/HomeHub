@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Included photos</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#all{list-style:none;padding:0;margin:26px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:26px 18px}#all img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:20px;margin-bottom:10px}#all small{display:block;color:var(--soft)}</style></head><body><main>
+<h1>Included photos</h1>
+<p class="soft">They show until you have photos of your own. In the <a href="/settings#included">settings</a> you can keep them next to yours, or switch them off.</p>
+<p class="soft">The people who took them gave them away for every use, under CC0 1.0. Thank you.</p>
+<ul id="all"></ul>
+</main><script type="module">
+import {$, h, get, bar, toast} from '/web/hub.js';
+bar();
+get('/api/addons/included/credits').then(all => $('#all').replaceChildren(...all.map(p => h('li', {}, h('img', {src: `/photo/included/${p.id}?w=600`, alt: '', loading: 'lazy'}), p.title, h('small', {}, 'by ' + p.author + ', ', h('a', {href: p.source, target: '_blank', rel: 'noopener noreferrer'}, 'source'), ', ', h('a', {href: p.licence_url, target: '_blank', rel: 'noopener noreferrer'}, p.licence)))))).catch(e => toast(e.message));
+</script></body></html>

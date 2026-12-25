@@ -17,9 +17,13 @@ from .tools import on_this_day
 
 LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
 
+THEMES = [["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]]
+
 HUB_SETTINGS = [
     Setting("home", "Name of your home", default="Home"),
+    Setting("theme", "Colors", "choice", "auto", choices=THEMES, help="Automatic follows the device you look at."),
     Setting("look", "Photo style", "choice", "mix", choices=LOOKS),
+    Setting("whole", "Show whole photos", "toggle", True, help="Off: photos fill the screen, and their edges may be cut off."),
     Setting("seconds", "Seconds per photo", "number", 14, low=4, high=3600),
     Setting("clock", "Clock on the photos", "toggle", True),
     Setting("captions", "Date and place on the photos", "toggle", True),
@@ -462,19 +466,29 @@ class Hub:
         saved = self.hub_settings()
         return {"hub": [s.public(saved[s.key]) for s in HUB_SETTINGS],
                 "addons": [{"id": a.id, "name": a.name, "about": a.about, "on": self.is_on(a),
-                            "page": "/a/" + a.id if a.page else "", "problem": self.problems.get(a.id, ""),
+                            "page": "/a/" + a.id if a.page else "", "problem": self.problems.get(a.id, ""), "kind": getattr(a, "kind", ""),
                             "settings": [s.public(self.addon_settings(a.id).get(s.key, s.default)) for s in a.settings]}
                            for a in self.addons.values()],
                 "broken": {k: v for k, v in self.problems.items() if k not in self.addons}}
 
     # -- photos and music from add-ons ----------------------------------------
+    def sources(self, kind):
+        """Everything that gives music or photos, on or off, with all that its line on the page needs. Secrets are left out."""
+        wanted = {"music": MusicSource, "photos": PhotoSource}.get(kind)
+        if not wanted:
+            raise HubError("Not found", 404)
+        return [{"id": a.id, "name": a.name, "about": a.about, "short": a.short, "icon": a.icon, "on": self.is_on(a), "problem": self.problems.get(a.id, ""),
+                 "text": (self._guard(a, a.summary, "") or "") if self.is_on(a) else "", "page": "/a/" + a.id if a.page else "",
+                 "sites": [{"name": n, "url": u} for n, u in a.sites], "hosts": list(a.hosts),
+                 "settings": [s.public(self.addon_settings(a.id).get(s.key, s.default)) for s in a.settings]}
+                for a in self.addons.values() if isinstance(a, wanted)]
+
     def photos(self, videos=False):
-        out = []
+        own, filler, waiting = [], [], False
         for a in self.active(PhotoSource):
-            for p in self._guard(a, a.photos, []) or []:
-                if videos or not p.get("video"):
-                    out.append(dict(p, id=a.id + "/" + p["id"]))
-        return on_this_day(out)
+            (filler if a.filler else own).extend(dict(p, id=a.id + "/" + p["id"]) for p in self._guard(a, a.photos, []) or [])
+            waiting = waiting or self._guard(a, a.waiting, False)
+        return on_this_day([p for p in own or ([] if waiting else filler) if videos or not p.get("video")])
 
     def clocks(self):
         return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]
@@ -482,9 +496,11 @@ class Hub:
     def today(self):
         return [str(t)[:60] for a in self.active() for t in self._guard(a, a.today, []) or []][:3]
 
-    def search_music(self, text):
+    def search_music(self, text, only=""):
         out = []
         for a in self.active(MusicSource):
+            if only and a.id != only:
+                continue
             found = self._guard(a, lambda: a.open_link(text) if "://" in text else a.search(text))
             for t in ([found] if isinstance(found, dict) else found or []):
                 out.append(dict(t, source=a.id, source_name=a.name))
@@ -531,6 +547,9 @@ class Hub:
         q = queue.Queue(200)
         with self._lock:
             self._clients[q] = {"id": id, "name": name, "kind": kind}
+        with self.music.lock:
+            if self.music.playing and self.music.speaker is None:
+                self.music.pick_speaker()       # Play was pressed before a photo frame was open
         self.music.tell()
         return q
 

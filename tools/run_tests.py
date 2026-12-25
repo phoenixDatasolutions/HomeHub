@@ -22,9 +22,32 @@ def write(path, data):
     os.replace(path + ".tmp", path)
 
 
+LIMIT = 15 * 60               # seconds for everything together
+
+
 def pytest(*args, **kw):
+    """In a gentle way: the computer that runs the tests may also be the one that runs the hub."""
+    kw |= {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {"start_new_session": True}
     return subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args], cwd=ROOT, text=True, encoding="utf-8", errors="replace",
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+
+
+def finish(proc, end):
+    """What it printed. After the time limit it is stopped, with every browser and hub it has started."""
+    try:
+        return proc.communicate(timeout=max(1, end - time.time()))[0]
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        else:
+            os.killpg(proc.pid, 9)
+        return (proc.communicate()[0] or "") + f"\nStopped: the tests took longer than {LIMIT // 60} minutes."
+
+
+def uses_browser(name):
+    with open(os.path.join(ROOT, name.split("::")[0]), encoding="utf-8") as f:
+        text = f.read()
+    return "browser import" in text or "test_screens import" in text
 
 
 def title(case):
@@ -45,17 +68,18 @@ def main():
         names = re.findall(r"^(tests[/\\][^\s:]+\.py::.+)$", listing, re.M)
         if not names:
             sys.exit("No tests were found:\n" + listing)
-        slow = [n for n in names if "test_screens" in n]            # these use a browser, so not too many at a time
+        heavy = {f: uses_browser(f) for f in {n.split("::")[0] for n in names}}
+        slow = [n for n in names if heavy[n.split("::")[0]]]         # a browser needs a whole processor core, so two at a time
         quick = [n for n in names if n not in slow]
         cases, bad, shots = [], [], []
         with tempfile.TemporaryDirectory() as tmp:
             env, parts = dict(os.environ, HUB_SHOTS=tmp), []
-            for group in [quick] + [slow[i::3] for i in range(3)]:
+            for group in [quick] + [slow[i::2] for i in range(2)]:
                 if group:
                     xml = os.path.join(tmp, f"{len(parts)}.xml")
                     parts.append((pytest("--junitxml=" + xml, *group, env=env), xml))
             for proc, xml in parts:
-                text = proc.communicate()[0]
+                text = finish(proc, began + LIMIT)
                 if proc.returncode > 1 or not os.path.exists(xml):
                     bad.append(text[-3000:])
                     continue

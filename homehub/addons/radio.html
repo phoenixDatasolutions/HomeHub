@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radio stations</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
 <h1>Radio stations</h1>
-<p class="soft">Stations you add here appear on the music page.</p><ul id="all" class="rows"></ul>
+<p class="soft">Stations you add here appear on the music page.</p>
+<section class="card"><ul id="all" class="rows" style="margin-bottom:16px"></ul>
 <h2>Add a station</h2><form id="add" class="line"><input name="name" placeholder="Name" aria-label="Name" required><input name="url" type="url" placeholder="Stream address, https://…" aria-label="Stream address" required><button class="main">Add</button></form>
-<p class="soft" style="margin-top:12px">You need the address of the stream itself. It often ends in .mp3 or .aac. A web page of a station does not work.</p>
+<p class="soft" style="margin-top:12px">You need the address of the stream itself. It often ends in .mp3 or .aac. A web page of a station does not work.</p></section>
 </main><script type="module">
 import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
 bar();

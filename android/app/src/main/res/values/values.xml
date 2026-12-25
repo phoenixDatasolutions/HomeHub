@@ -10,12 +10,14 @@
     <string name="old_browser">This phone has an old version of Android System WebView, which shows the pages of the hub. Update it, then open Home Hub again.</string>
     <string name="update">Update it</string>
     <string name="no_setting">This phone does not have that setting</string>
-    <color name="ground">#0E2A2C</color>
-    <color name="ink">#EDF4F0</color>
-    <style name="Hub" parent="android:Theme.Material.NoActionBar">
+    <color name="badge">#1C5DD0</color>
+    <color name="ground">#F2F6FC</color>
+    <color name="ink">#13203A</color>
+    <style name="Hub" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:statusBarColor">@color/ground</item>
         <item name="android:navigationBarColor">@color/ground</item>
-        <item name="android:colorAccent">#F4B57C</item>
+        <item name="android:colorAccent">#1C5DD0</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

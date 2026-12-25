@@ -8,6 +8,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: release                # only version tags and the branch android get the key
     permissions:
       contents: read
     steps:
@@ -21,17 +22,26 @@ jobs:
         with:
           gradle-version: "9.4.1"
           cache-disabled: true          # a release is built from nothing but its own source
-      - run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Put the key where only this job can read it
+        run: echo "$KEY" | base64 -d > "$RUNNER_TEMP/homehub.p12"
+        env:
+          KEY: ${{ secrets.HOMEHUB_KEYSTORE_FILE }}
+      - run: gradle --no-daemon --stacktrace assembleRelease
         working-directory: android
-      - run: mv android/app/build/outputs/apk/debug/app-debug.apk HomeHub-android-test.apk
+        env:
+          HOMEHUB_KEYSTORE: ${{ runner.temp }}/homehub.p12
+          HOMEHUB_KEYSTORE_PASSWORD: ${{ secrets.HOMEHUB_KEYSTORE_PASSWORD }}
+      - run: rm "$RUNNER_TEMP/homehub.p12" && mv android/app/build/outputs/apk/release/app-release.apk HomeHub-android.apk
+      - run: '"$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs HomeHub-android.apk | grep -i 9cdb9d52b1536b84dbcde6dd0b8dfe3b628f48e209ef9043728b1bf0fc284727'
       - uses: actions/upload-artifact@v7
         with:
           name: android
-          path: HomeHub-android-test.apk
+          path: HomeHub-android.apk
           if-no-files-found: error
-  release:
-    needs: android
+  windows:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,12 +51,41 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]" && python -m pytest
       - run: python tools/build_windows.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/HomeHub-windows.zip
+          if-no-files-found: error
+  update-windows:                       # nothing is released that would lose somebody's photos
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - uses: actions/download-artifact@v8
         with:
-          name: android
+          name: windows
+      - run: python -m pip install Pillow && python tests/update_windows.py HomeHub-windows.zip
+  release:
+    needs: [android, windows, update-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
           path: dist
-      - run: cd dist && sha256sum HomeHub-windows.zip HomeHub-android-test.apk > SHA256SUMS.txt
-      - run: gh release create "$TAG" dist/HomeHub-windows.zip dist/HomeHub-android-test.apk dist/SHA256SUMS.txt --title "Home Hub ${TAG#v}" --notes-file docs/release-notes.md
+          merge-multiple: true
+      - run: cd dist && sha256sum HomeHub-windows.zip HomeHub-android.apk > SHA256SUMS.txt
+      - run: gh release create "$TAG" dist/HomeHub-windows.zip dist/HomeHub-android.apk dist/SHA256SUMS.txt --title "Home Hub ${TAG#v}" --notes-file docs/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}

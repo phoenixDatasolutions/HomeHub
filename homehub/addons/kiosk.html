@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kiosk phone</title>
-<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#phone{margin-top:24px}</style></head><body><main>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
 <h1 id="name">Kiosk phone</h1>
-<div id="phone"></div>
+<section class="card"><div id="phone"></div></section>
 <div id="desk" hidden>
-<h2>Show on it</h2>
-<div class="line"><button id="frame">Photo frame</button><button id="standby">StandBy</button></div>
-<h2>Talk to the room</h2>
-<form id="say" class="line"><input name="text" placeholder="Dinner is ready" aria-label="What the phone should say" maxlength="300" autocomplete="off" required><button>Say it out loud</button></form>
+<section class="card"><h2>Show on it</h2>
+<div class="line"><button id="frame">Photo frame</button><button id="standby">StandBy</button></div></section>
+<section class="card"><h2>Talk to the room</h2>
+<form id="say" class="line"><input name="text" placeholder="Dinner is ready" aria-label="What the phone should say" maxlength="300" autocomplete="off" required><button>Say it out loud</button></form></section>
 </div>
-<p class="soft" style="margin-top:36px">Night dimming and the light sensor are in the <a href="/settings#kiosk">settings</a>.</p>
+<p class="soft" style="margin-top:20px">Night dimming and the light sensor are in the <a href="/settings#kiosk">settings</a>.</p>
 </main><script src="/web/controls.js"></script><script type="module">
 import {$, post, act, bar, listen, toast, controls} from '/web/hub.js';
 bar();

@@ -56,7 +56,7 @@ class StandBy(Addon):
 
     @route("GET", "photos")
     def photos(self, req):
-        return {"photos": [{"id": p["id"], "ar": p["ar"]} for p in self.hub.photos()]}
+        return {"photos": [{"id": p["id"], "ar": p["ar"]} for p in self.hub.photos()], "whole": self.hub.hub_settings()["whole"]}
 
     @route("POST", "do")
     def do(self, req):

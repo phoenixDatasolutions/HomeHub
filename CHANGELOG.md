@@ -1,6 +1,42 @@
 # Changelog
 
-Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
+Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on a branch of its own and comes to `main` with each version. A short description of each version is in the [README](README.md#versions).
+
+## 1.0.0, 25 December 2026
+
+### Added
+
+- **A new look**: white cards on a very pale blue by day, deep navy by night, and one clear blue for everything you can touch. The menu is at the bottom of a phone, near the thumb, and at the side of a wide screen. The logo has the same colors.
+- **Colors**: a new setting for light, dark or automatic. Automatic follows the device you look at.
+- **Whole photos**: the photo frame and StandBy show photos without cutting off their edges, and choose photos that fill the screen together. Switch off "Show whole photos" in the settings to have them fill the screen as before. The home page does not cut much off a photo either.
+- **Included photos**: 24 photos of planes and landscapes, so that a new photo frame is never empty. They make room as soon as there are photos of your own, or stay next to them if you like. All are free for every use (CC0), and a page in the settings names who took them.
+- **Your own songs**: choose music on your phone, and the hub keeps a copy. It plays on every screen and without internet.
+- **All your music in one place**: the music page shows every source in a line, with its switch. A tap opens what it needs right there: add songs or a station, open Spotify or YouTube Music, paste a link. A pasted link offers to switch its source on. On a phone that lies on its side, the player and all sources fit on the screen together. The page with your photos works the same way, and also has the settings of the photo frame.
+- **Windows: updates never take your data along.** Photos, music and settings are now in `%LOCALAPPDATA%\HomeHub`, outside the program folder. A folder `data` from an older version, next to the program or in a version beside it, is copied once and every file is compared. The original is never changed or deleted. When there are two sets of data, the hub asks which one to use, never mixes them, and keeps the other.
+- **Android app: a version that updates.** It is signed with a key of its own, so the next versions install over it and keep your photos and settings.
+
+### Fixed
+
+- Android app: after the hub had been the home screen of the phone, buttons such as "Photo frame" could do nothing.
+- Android app: a folder that Android keeps closed no longer looks like an empty one. The hub says so.
+- Android app: "Choose photos" and "Choose music" could do nothing until the app was started again, when the page had changed while Android's list of files was open.
+- Android app: the return to the photo frame after five minutes waits while you choose files, and while they are sent.
+- Android app: "Choose music" starts in the Music folder of the phone, and no longer with an empty list.
+- Android app: "This page" can be chosen as the start page again.
+- Android app: switching off "Let the other devices on this Wi-Fi use the hub" also cuts off devices that are connected at that moment. They could go on using the hub. The settings page shows the change at once, too.
+- Home page: a tap on the word "Photos" opens the page where you add photos, like a tap on the rest of that tile. It opened the photo frame.
+- The hub notices within two seconds that a photo frame has been closed. It could take half a minute, and music could go to the closed frame.
+- Music that was started before a photo frame was open now plays on the first frame that opens. It stayed silent.
+- Quick taps on the controls keep their order. A Play right after a Pause could arrive first, and then the music was off.
+
+### Changed
+
+- The settings page has the add-ons in groups: music, photos and the rest. On the computer the hub runs on, it also says where your data is.
+- When nothing can play yet, the music page offers to play on the device in your hand.
+- Settings save themselves when you change them, and the settings of an add-on open with a tap. Addresses, folders and keys still have a Save button.
+- The Android app follows the light and dark theme of the phone.
+- Android app: the start page says that a phone with a PIN starts the hub after you have unlocked it once.
+- The tests use less of the computer they run on, and stop by themselves when they hang.
 
 ## 0.7.2, 25 December 2026
 
@@ -119,3 +155,15 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - The kiosk phone no longer stays dark when automatic brightness comes back in the morning.
 - Status also warns when the storage of the kiosk phone is almost full.
 - The photo frame was a few pixels wider than the screen, which showed as a light line at the edge of touch screens.
+
+## 0.1.1, 24 December 2026
+
+### Added
+
+- **Like an app on an iPhone or iPad**: added to the home screen, the hub opens full screen with its own icon.
+
+## 0.1.0, 24 December 2026
+
+### Added
+
+- **The first version**: photo frame, music, timers, lists, weather, kiosk phone and printer, for a spare phone, tablet, TV or laptop. With a Windows download, and starters for Mac, Linux and Docker.

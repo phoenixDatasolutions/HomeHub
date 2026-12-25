@@ -22,14 +22,20 @@ echo   Home Hub is starting. It opens in your browser.
 echo   Keep this window open: closing it stops the hub.
 echo   If Windows asks, allow access on private networks, so that your phone can open the hub.
 echo.
-app\\python\\python.exe -m homehub --data "%~dp0data" --open %*
+app\\python\\python.exe -m homehub --data-beside "%~dp0data" --open %*
 pause
 """
 README = """Home Hub
 
 1. Double-click "Start Home Hub". Windows may warn about a file from the internet: choose More info, then Run anyway.
 2. The hub opens in your browser. The Settings page shows the address for your other devices.
-3. Your settings, photos and add-ons are in the folder "data". To update, put that folder next to the new version.
+3. To update, close Home Hub, extract the new version and start it. Your photos, music and settings are not in this
+   folder, so they stay, also when you delete it. They are in %LOCALAPPDATA%\\HomeHub: paste that into the address bar
+   of a folder to see them.
+
+   Coming from version 0.7.2 or older? There they are in a folder "data" next to the program. Do not delete the old version
+   before you have started the new one: it finds that folder when both versions are side by side, or when you put the
+   folder "data" next to the new "Start Home Hub". It makes a copy and leaves the original as it is.
 
 Guide: https://phoenixdatasolutions.github.io/HomeHub/
 """

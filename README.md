@@ -4,15 +4,15 @@ Turn an old tablet, phone, TV or laptop into a **digital photo frame**, music pl
 
 **[Website and download](https://phoenixdatasolutions.github.io/HomeHub/)**
 
-![Three photos side by side with a large clock on a digital photo frame](docs/frame.jpg)
+![A photo frame with a wooden boathouse on a mountain lake, and a large clock over the photo](docs/frame.jpg)
 
 Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/HomeHub/old-tablet-photo-frame.html), [Immich photo frame](https://phoenixdatasolutions.github.io/HomeHub/immich-photo-frame.html), [old phone as a bedside clock](https://phoenixdatasolutions.github.io/HomeHub/old-phone-bedside-clock.html)
 
 ## What it does
 
-- **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
+- **Photo frame** that shows every photo whole, or fills the screen if you like that better. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
 - **On this day:** photos from this day in earlier years come by more often, with how long ago it was. Screenshots are left out. Nothing is ever deleted.
-- **Music** from a folder, internet radio, or a pasted YouTube, YouTube Music or Spotify link. Pick a song on your phone, hear it on the hub.
+- **Music** from your own songs, internet radio, or a pasted Spotify, YouTube Music or YouTube link. Every source is on the music page, with its switch and all it needs. Pick a song on your phone, hear it on the hub.
 - **The same controls everywhere:** a tile for the music, the photos, the kiosk phone and the timers on the home page, with play, pause, volume and brightness right on it. Tap it for more. A change on one screen shows on the others. The photos dim at night by themselves.
 - **Photos** from a folder, also iPhone photos, videos and Live Photos, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
@@ -50,12 +50,12 @@ sh start.sh
 docker compose up -d
 ```
 
-**One Android phone and nothing else:** [download the app](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-android-test.apk). It is the hub and the screen at the same time. This is a test version: a newer one does not install over it. See [android](android/README.md).
+**One Android phone and nothing else:** [download the app](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-android.apk). It is the hub and the screen at the same time. See [android](android/README.md).
 
 ## First steps
 
 1. The hub opens in the browser of that computer. In Docker, open port 8090 of the server.
-2. **Settings:** pick your photo and music folders, your city, and the add-ons you want. The top of the page shows the address for your other devices, such as `http://192.168.1.10:8090`.
+2. **Settings:** give your home a name, pick your city, and switch on the add-ons you want. The sources of photos and music are also on the pages Photos and Music. The top of the page shows the address for your other devices, such as `http://192.168.1.10:8090`.
 3. **Photo frame:** open that address on the spare screen, go to Photo frame and tap it for full screen. Set the screen of the device to stay on.
 4. **Music:** open the address on your own phone, search or paste a link, and choose which screen plays.
 
@@ -63,14 +63,34 @@ docker compose up -d
 
 **Another device cannot open it?** Both must be on the same Wi-Fi, not the guest network. On Windows, allow Home Hub (Python) through the firewall for private networks.
 
-**Update:** get the new version and put your old `data` folder next to it. With git, run `git pull`. The settings are backed up every day; put one back at the bottom of the settings page.
+**Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
+
+## Versions
+
+Every version, the newest first. The [changelog](CHANGELOG.md) has every change, and [All versions](https://phoenixdatasolutions.github.io/HomeHub/versions.html) has the files to download.
+
+| Version | What it brings |
+|---|---|
+| **1.0.0**<br>25 December 2026 | **A new look, all your music in one place, and updates that keep your data.** A calm design in white and blue with a dark theme, photos shown whole, 24 included photos, and your own songs. The Android app can now be updated without losing anything, and on Windows your photos and settings are kept outside the program folder. |
+| **0.7.2**<br>25 December 2026 | **The Android app to download,** as a test version. It also shows a code to join your Wi-Fi. Backups now include the calendar and the looks of StandBy. |
+| **0.7.1**<br>25 December 2026 | **The Android app, in testing:** one spare phone is the hub and the display, without a computer. A kiosk phone no longer stays dark after its screen was switched off and on. |
+| **0.7.0**<br>25 December 2026 | **The same controls everywhere.** Tiles for music, photos, kiosk phone and timers on the home page, with the main buttons right on them. A change on one screen shows on the others. |
+| **0.6.0**<br>25 December 2026 | **Sunrise alarm:** the bedside screen slowly gets light 10, 20 or 30 minutes before the alarm. |
+| **0.5.0**<br>25 December 2026 | **On this day:** photos from this day in earlier years come by more often. Screenshots are left out, and the photo folder may hold 30,000 pictures. |
+| **0.4.0**<br>25 December 2026 | **iPhone photos, videos and Live Photos** play on the photo frame just as they come from the phone. |
+| **0.3.0**<br>25 December 2026 | **Calendar and StandBy.** Your events with the holidays of 22 countries, and a bedside screen with six clock faces, widgets, timers, alarms and snooze. |
+| **0.2.0**<br>25 December 2026 | **Control from any device.** Brightness, volume and night for every photo frame, plus a world clock, messages, links, a status page, a sleep timer and daily backups. |
+| **0.1.1**<br>24 December 2026 | **Like an app on an iPhone or iPad:** opened from the home screen, the hub fills the screen and has its own icon. |
+| **0.1.0**<br>24 December 2026 | **The first version:** photo frame, music, timers, lists, weather, kiosk phone and printer, for Windows, Mac, Linux and Docker. |
+
+Take the newest one: only it gets repairs. How to update is under [First steps](#first-steps).
 
 ## Options
 
 | Option | Meaning |
 |---|---|
 | `--port 8090` | Another port |
-| `--data folder` | Where settings, photos and your own add-ons are kept. The default is `data` |
+| `--data folder` | Where settings, photos, music and your own add-ons are kept. The default is `data`, and `%LOCALAPPDATA%\HomeHub` for the Windows download |
 | `--open` | Open the hub in the browser when it starts |
 | `--lock-settings` | Settings can only be changed on the computer itself |
 | `--only-this-computer` | Do not answer other devices |

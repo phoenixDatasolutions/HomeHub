@@ -1,19 +1,18 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Settings</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
-<style>form{display:grid;gap:18px;max-width:560px;margin:14px 0 6px}.addon{padding:20px 0;border-top:1px solid var(--line);scroll-margin-top:20px}.addon h2{margin:0}.addon .head{display:flex;gap:16px;align-items:center;justify-content:space-between}.addon p{margin:2px 0 0}.cities{max-width:560px;margin-top:10px}.cities .rows .bare{padding:8px 4px;min-width:40px}</style></head><body><main>
+<style>
+.addon{padding:14px 0;border-top:1px solid var(--line);scroll-margin-top:16px}h2+.addon,p+.addon{border-top:0;padding-top:4px}.addon h3{margin:0;font-size:16.5px;font-weight:600}.addon h3 a{text-decoration:none;color:var(--lamp)}.addon .head{display:flex;gap:16px;align-items:center;justify-content:space-between}.addon p{margin:2px 0 0;font-size:14.5px}
+.cities .rows .bare{padding:8px 4px;min-width:40px}
+</style></head><body><main>
 <h1>Settings</h1><p class="soft"><span id="reach">Other devices at home can open the hub at</span> <a id="address"></a></p>
-<h2>Photos and home</h2><div id="hub"></div><h2>Add-ons</h2><p class="soft">Switch on what you use. You can also write your own: see docs/ADDONS.md.</p><div id="addons"></div>
-<h2>Backups</h2><p class="soft">Settings, lists and keys are saved every day in data/backups on this computer. Your photos and music are not part of it.</p><ul id="backups" class="rows"></ul><button id="now" style="margin-top:14px">Back up now</button>
+<div id="hub"></div>
+<div id="addons"></div>
+<section class="card"><h2>Backups</h2><p class="soft">Settings, lists and keys are saved every day where the hub runs. Your photos and music are not part of it.</p><div id="folder" hidden><p class="soft">Your photos, music and settings are in this folder. For a backup of everything, copy it.</p><p style="overflow-wrap:anywhere"></p><button>Open the folder</button></div><ul id="backups" class="rows"></ul><button id="now" style="margin-top:14px">Back up now</button></section>
 </main><script type="module">
 import {$, h, get, post, act, bar, icon, there, apart, dayName, toast, signature} from '/web/hub.js';
+import {form, group, GROUPS} from '/web/forms.js';
 bar(); document.querySelector('main').append(signature());
-function field(s) {
-  if (s.kind === 'toggle') return h('label', {class: 'tick'}, h('input', {type: 'checkbox', name: s.key, checked: s.value}), h('span', {}, s.label));
-  const input = s.kind === 'choice' ? h('select', {name: s.key}, s.choices.map(([v, l]) => h('option', {value: v, selected: v === s.value}, l)))
-    : h('input', {name: s.key, type: {number: 'number', secret: 'password'}[s.kind] || 'text', step: 'any', min: s.low, max: s.high, value: s.value, autocomplete: 'off', placeholder: s.filled ? 'Saved. Type a new one to change it' : ''});
-  return h('label', {}, h('span', {}, s.label), input, s.help && h('small', {}, s.help));
-}
 /* A list of cities saves itself after every change. `save` gets the new list. */
 function cities(s, save) {
   const list = s.value, change = act(async next => { await save(next); await load(); });
@@ -36,29 +35,30 @@ function cities(s, save) {
       h('button', {class: 'bare', 'aria-label': 'Remove ' + c.name, onclick: () => change(list.filter((x, n) => n !== i))}, icon('cross'))))),
     h('form', {onsubmit: search}, h('div', {class: 'line'}, input, button), s.help && h('small', {class: 'soft'}, s.help)), found);
 }
-const form = (list, save) => h('form', {onsubmit: act(async e => {
-  e.preventDefault();
-  await save(Object.fromEntries(list.map(s => [s.key, s.kind === 'toggle' ? e.target[s.key].checked : e.target[s.key].value])));
-  toast('Saved'); setTimeout(load, 900);
-})}, list.map(field), h('div', {}, h('button', {class: 'main'}, 'Save')));
 const when = b => new Date(b.at * 1000).toLocaleString([], {weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
 async function load() {
   const d = await get('/api/settings');
   const own = d.addons.some(a => a.id === 'thisphone');
   $('#reach').textContent = d.address ? 'Other devices at home can open the hub at' : 'Only this device can open the hub.';
   $('#address').textContent = d.address || (own ? 'Let other devices use it' : ''); $('#address').href = d.address || (own ? '/a/thisphone' : '');
+  $('#folder').hidden = !d.folder; $('#folder p + p').textContent = d.folder; $('#folder button').hidden = !d.folder.includes('\\'); $('#folder button').onclick = act(() => post('/api/folder'));
   $('#backups').replaceChildren(...d.backups.map(b => h('li', {}, h('span', {class: 'grow'}, when(b)), h('button', {'aria-label': 'Restore the backup of ' + when(b), onclick: act(async () => {
     if (!confirm(`Put the settings back as they were on ${when(b)}? The settings of now are saved first.`)) return;
     await post('/api/backup', {restore: b.name}); toast('Restored'); await load();
   })}, 'Restore'))));
-  $('#hub').replaceChildren(form(d.hub, v => post('/api/settings', v)));
-  $('#addons').replaceChildren(...d.addons.map(a => h('section', {class: 'addon', id: a.id},
-    h('div', {class: 'head'}, h('h2', {}, a.page && a.on ? h('a', {href: a.page}, a.name) : a.name),
+  $('#hub').replaceChildren(...GROUPS.map(([name]) => h('section', {class: 'card'}, h('h2', {}, name), group(name, d.hub, v => post('/api/settings', v)))));
+  const open = new Set([...document.querySelectorAll('.addon details[open]')].map(e => e.closest('.addon').id));
+  const one = a => h('section', {class: 'addon', id: a.id},
+    h('div', {class: 'head'}, h('div', {}, h('h3', {}, a.page && a.on ? h('a', {href: a.page}, a.name) : a.name), h('p', {class: 'soft'}, a.about)),
       h('input', {type: 'checkbox', role: 'switch', checked: a.on, 'aria-label': 'Use ' + a.name, onchange: act(async e => { await post('/api/addon', {id: a.id, on: e.target.checked}); setTimeout(load, 500); })})),
-    h('p', {class: 'soft'}, a.about), a.on && a.problem && h('p', {class: 'bad'}, a.problem),
+    a.on && a.problem && h('p', {class: 'bad'}, a.problem),
+    a.on && !!a.settings.length && h('details', {open: open.has(a.id) || location.hash === '#' + a.id}, h('summary', {}, 'Settings', icon('fold')),
     a.on && a.settings.filter(s => s.kind === 'cities').map(s => cities(s, v => post('/api/addon', {id: a.id, settings: {[s.key]: v}}))),
-    a.on && a.settings.some(s => s.kind !== 'cities') ? form(a.settings.filter(s => s.kind !== 'cities'), v => post('/api/addon', {id: a.id, settings: v})) : null)),
-  ...Object.entries(d.broken).map(([name, why]) => h('section', {class: 'addon'}, h('h2', {}, name), h('p', {class: 'bad'}, why))));
+    a.on && a.settings.some(s => s.kind !== 'cities') ? form(a.settings.filter(s => s.kind !== 'cities'), v => post('/api/addon', {id: a.id, settings: v}), {saved: () => setTimeout(load, 900)}) : null));
+  const page = d.addons.find(a => a.id === 'photos' && a.on), part = (name, text, list, ...more) => h('section', {class: 'card'}, h('h2', {}, name), h('p', {class: 'soft'}, text), list.map(one), more);
+  $('#addons').replaceChildren(part('Music', ['Also on the ', h('a', {href: '/music'}, 'music page'), ', right where you play it.'], d.addons.filter(a => a.kind === 'music')),
+    part('Photos', page ? ['Also on the ', h('a', {href: page.page}, 'page with your photos'), '.'] : 'Where the photo frame gets its photos.', d.addons.filter(a => a.kind === 'photos')),
+    part('More add-ons', 'Switch on what you use. You can also write your own: see docs/ADDONS.md.', d.addons.filter(a => !a.kind), ...Object.entries(d.broken).map(([name, why]) => h('section', {class: 'addon'}, h('h3', {}, name), h('p', {class: 'bad'}, why)))));
 }
 $('#now').onclick = act(async () => { toast((await post('/api/backup')).made ? 'Backup made' : 'Nothing changed since the last backup'); await load(); });
 load().then(() => location.hash && document.getElementById(location.hash.slice(1))?.scrollIntoView()).catch(e => toast(e.message));

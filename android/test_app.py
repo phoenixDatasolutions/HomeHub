@@ -1,5 +1,6 @@
 """Tries the app on a connected phone or emulator. usage: test_app.py <app.apk> [folder for pictures] [--real]
-It removes the test version of the app first, never the real one.
+It removes the test version of the app first, never the real one, except with --update=<a later version of the real app, signed with the same key>:
+this tries the real app and then the update, so use it only on an empty virtual phone.
 --real is for a phone somebody uses: no restart, the volume goes back, and the app is stopped at the end and does not start by itself."""
 import json
 import os
@@ -9,11 +10,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from xml.etree import ElementTree
 
 REAL = "--real" in sys.argv
-ARGS = [a for a in sys.argv[1:] if a != "--real"]
+UPDATE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--update=")), None)
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 APK, SHOTS = ARGS[0], ARGS[1] if len(ARGS) > 1 else "shots"
-APP, MAIN = "io.github.phoenixdatasolutions.homehub.test", "io.github.phoenixdatasolutions.homehub.MainActivity"
+APP, MAIN = "io.github.phoenixdatasolutions.homehub" + ("" if UPDATE else ".test"), "io.github.phoenixdatasolutions.homehub.MainActivity"
 os.makedirs(SHOTS, exist_ok=True)
 
 
@@ -24,7 +27,15 @@ def adb(*a, binary=False, check=True):
     return r.stdout if binary else r.stdout.decode(errors="replace").strip()
 
 
+def ours():
+    """Is it the app under test that answers? The real app of somebody may be on the same phone, and as its home screen it starts by itself. It must never get test data."""
+    line = next((x.split() for x in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if x.split()[1].endswith(":1F9A") and x.split()[3] == "0A"), None)
+    return bool(line) and int(line[7]) == uid
+
+
 def call(path, body=None):
+    if body is not None and not ours():
+        raise SystemExit("Another app answers on port 8090, so the test stops here. That app was not changed.")
     r = urllib.request.Request("http://127.0.0.1:18090" + path, None if body is None else json.dumps(body).encode(), {"X-Hub": "1", "Content-Type": "application/json"})
     with urllib.request.urlopen(r, timeout=10) as a:
         d = a.read()
@@ -45,8 +56,16 @@ def wait(what, seconds, text):
 
 
 def shot(name):
+    try:
+        picture = adb("exec-out", "screencap", "-p", binary=True)
+    except RuntimeError as e:                   # an emulator sometimes drops the connection just here. If it is still there, one more try
+        if gone():
+            raise
+        print(f"         the picture '{name}' needed a second try: {e}", flush=True)
+        adb("forward", "tcp:18090", "tcp:8090")
+        picture = adb("exec-out", "screencap", "-p", binary=True)
     with open(os.path.join(SHOTS, name + ".png"), "wb") as f:
-        f.write(adb("exec-out", "screencap", "-p", binary=True))
+        f.write(picture)
 
 
 def step(text):
@@ -58,20 +77,43 @@ def listens():
     return [line.split()[1].split(":")[0] for line in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if line.split()[1].endswith(":1F9A") and line.split()[3] == "0A"]
 
 
-def got_it():
-    """Close the tip of Android about the whole screen. It lies over the app and catches the first touch."""
+def clear():
+    """Close what Android laid over the app and what would catch the next touch: its tip about the whole screen, or the news that another app does not answer."""
     adb("shell", "uiautomator", "dump", "/data/local/tmp/window.xml", check=False)
-    m = re.search(r'text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("shell", "cat", "/data/local/tmp/window.xml", check=False) or "")
-    if m:
-        l, t, r, b = map(int, m.groups())
+    try:
+        nodes = [n.attrib for n in ElementTree.fromstring(adb("shell", "cat", "/data/local/tmp/window.xml", check=False)).iter("node")]
+    except ElementTree.ParseError:
+        return
+    button = next((n for n in nodes if n["text"] == "Got it" or n["resource-id"] in ("android:id/aerr_wait", "android:id/aerr_close")), None)
+    if button:
+        words = " / ".join(n["text"] for n in nodes if n["text"])
+        assert "Home Hub" not in words or button["text"] == "Got it", f"Android says: {words}"
+        print(f"         closed a message of Android: {words}", flush=True)
+        l, t, r, b = map(int, re.findall(r"\d+", button["bounds"]))
         adb("shell", "input", "tap", str((l + r) // 2), str((t + b) // 2))
         time.sleep(1)
+
+
+def healthy():
+    """The messages about apps that stop or hang are hidden, so look for our own in the log."""
+    log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "HomeHub:E", "ActivityManager:E")
+    assert "FATAL" not in log and f"ANR in {APP}" not in log, log[-3000:]
+
+
+def gone():
+    """What adb says about a phone that is no longer there. Empty when it is."""
+    for _ in range(10):
+        r = subprocess.run(["adb", "get-state"], capture_output=True, timeout=60)
+        if r.stdout.strip() == b"device":
+            return ""
+        time.sleep(3)
+    return (r.stderr or r.stdout).decode(errors="replace").strip() or "no answer"
 
 
 def awake():
     if call("/api/addons/kiosk/status")["on"]:
         return True
-    got_it()
+    clear()
     adb("shell", "input", "tap", "200", "300")
     time.sleep(1)
     return call("/api/addons/kiosk/status")["on"]
@@ -83,28 +125,31 @@ def tidy():
         try:
             if loud is not None:
                 call(path, body)
-        except (OSError, urllib.error.URLError) as e:
+        except (OSError, SystemExit) as e:
             print("Not put back:", path, e)
     time.sleep(1)
     adb("shell", "am", "force-stop", APP, check=False)
     adb("forward", "--remove", "tcp:18090", check=False)
 
 
-loud = None
+loud = uid = None
 T, sdk = time.time(), int(adb("shell", "getprop ro.build.version.sdk"))
 try:
     step(f"Android API {sdk}, {adb('shell', 'getprop ro.product.cpu.abi')}")
     adb("uninstall", APP, check=False)
     adb("install", "-r", APK)
+    uid = int(re.search(r"(?:userId|appId)=(\d+)", adb("shell", f"dumpsys package {APP}"))[1])
     adb("logcat", "-c", check=False)
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
     if not REAL:
         adb("shell", "settings put secure immersive_mode_confirmations confirmed")        # the tip of Android about the whole screen catches the first tap
+        adb("shell", "settings put global hide_error_dialogs 1")                          # "Pixel Launcher isn't responding" does, too. Android before 9 does not know this, see clear()
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     adb("forward", "tcp:18090", "tcp:8090")
     started = time.time()
-    home = wait(lambda: call("/api/home"), 90, "the hub answers")
+    home = wait(lambda: ours() and call("/api/home"), 90, "the hub of this app answers, and not another one on port 8090")
     step(f"the hub answers {time.time() - started:.1f} s after the start")
+    wait(lambda: call("/api/addons/thisphone/state")["photos"] >= 20, 20, "the included photos show")
     ids = {c["id"] for c in home["cards"]}
     assert {"kiosk", "thisphone", "timers"} <= ids, ids
     assert not call("/api/settings")["broken"], call("/api/settings")["broken"]
@@ -126,7 +171,8 @@ try:
     for i, colour in enumerate(((190, 90, 50), (50, 110, 150), (70, 130, 80))):
         im, out = Image.linear_gradient("L").resize((1600, 1000)), io.BytesIO()
         Image.merge("RGB", [im.point(lambda v, c=c: int(c * (.4 + .6 * v / 255))) for c in colour]).save(out, "JPEG")
-        r = urllib.request.Request(f"http://127.0.0.1:18090/api/addons/photos/add", out.getvalue(), {"X-Hub": "1", "Content-Type": "image/jpeg"})
+        assert ours(), "another app answers"
+        r = urllib.request.Request("http://127.0.0.1:18090/api/addons/photos/add", out.getvalue(), {"X-Hub": "1", "Content-Type": "image/jpeg"})
         urllib.request.urlopen(r, timeout=30).read()
     wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 30, "three photos on the frame")
     call("/api/addons/thisphone/go", {"page": "frame"})
@@ -143,6 +189,8 @@ try:
     shot("4 home page")
     step("photos, photo frame, StandBy and home page")
 
+    if not REAL:
+        clear()
     call("/api/addons/kiosk/set", {"on": False})
     time.sleep(1.5)
     shot("5 screen off")
@@ -159,10 +207,18 @@ try:
     step(f"sharing works: {s['url']}")
 
     call("/api/addons/timers/timer", {"seconds": 600, "label": "Tea"})
-    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    adb("shell", *(["am", "start", "-a", "android.settings.SETTINGS"] if REAL else ["input", "keyevent", "KEYCODE_HOME"]))     # on a real phone the home screen may be the real hub
     time.sleep(25)
     assert [t["label"] for t in call("/api/addons/timers/state")["timers"]] == ["Tea"]
     step("it keeps running behind other apps")
+
+    healthy()
+    if UPDATE:
+        adb("install", "-r", UPDATE)
+        adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
+        wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 90, "the photos are still there after the update")
+        assert call("/api/addons/thisphone/state")["shared"] and "later" in adb("shell", f"dumpsys package {APP} | grep versionName")
+        step("an update keeps the photos and the settings")
 
     if REAL:
         adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
@@ -181,10 +237,14 @@ try:
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     time.sleep(15)
     shot("6 after a restart")
-    log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "HomeHub:E")
-    assert "FATAL" not in log, log[-3000:]
+    healthy()
     print("Everything works", flush=True)
 except Exception:
+    if away := gone():
+        print(f"::error::The phone is gone (adb: {away}). That says nothing about the app. When it was a virtual phone, start this job again.", flush=True)
+        with open(os.path.join(SHOTS, "phone-is-gone.txt"), "w", encoding="utf-8") as f:       # the workflow starts one new virtual phone when it finds this, and only then
+            f.write(away)
+        raise
     try:
         shot("problem")
         print(adb("logcat", "-d", "-t", "400", "python.stdout:V", "python.stderr:V", "AndroidRuntime:E", "HomeHub:V", "chromium:W", "*:S")[-9000:])

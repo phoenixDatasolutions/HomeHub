@@ -184,6 +184,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ext = os.path.splitext(path)[1].lower()
         if not path.startswith(os.path.realpath(folder) + os.sep) or ext == ".py" or not os.path.isfile(path):
             raise HubError("Not found", 404)
+        theme = self.hub.hub_settings()["theme"] if ext == ".html" else "auto"
+        if theme != "auto":                 # written into the page, so that it never shows in the other colours first
+            with open(path, encoding="utf-8") as f:
+                return Response(f.read().replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1), TYPES[ext], headers={"Cache-Control": "no-cache"})
         return Response(file=path, type=TYPES.get(ext) or mimetypes.guess_type(path)[0] or "application/octet-stream",
                         headers={"Cache-Control": "no-cache"})
 
@@ -296,8 +300,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def get_api_settings(self, req):
         here = re.sub(r":\d+$", "", req.headers.get("Host") or "") in ("localhost", "127.0.0.1", "[::1]", "")
-        shared = not here or self.server.server_address[0] not in ("127.0.0.1", "::1")      # by another name it did get here, so that works
-        return dict(self.hub.describe(), address=self.hub_address(req) if shared else "", backups=self.hub.backups.list())
+        shared = not here or self.hub.listens not in ("127.0.0.1", "::1")      # by another name it did get here, so that works
+        return dict(self.hub.describe(), address=self.hub_address(req) if shared else "", backups=self.hub.backups.list(),
+                    folder=self.hub.dir if ipaddress.ip_address(req.client).is_loopback and not self.hub.device else "")       # nobody else needs to know it
+
+    def post_api_folder(self, req):
+        """Open the folder with the data, on the computer the hub runs on and only for somebody who sits there."""
+        if os.name != "nt" or not ipaddress.ip_address(req.client).is_loopback:
+            raise HubError("Only on the computer the hub runs on", 403)
+        os.startfile(self.hub.dir)
 
     def post_api_settings(self, req):
         self.hub.save_hub_settings(req.json())
@@ -330,7 +341,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.hub.music.state()
 
     def get_api_music_search(self, req):
-        return self.hub.search_music(req.query.get("q", "").strip()[:500])
+        return self.hub.search_music(req.query.get("q", "").strip()[:500], req.query.get("source", ""))
+
+    def get_api_sources(self, req):
+        return self.hub.sources(req.query.get("kind"))
 
     def post_api_music_report(self, req):
         self.numbers(self.hub.music.report, req.json())
@@ -345,16 +359,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Connection", "close")
             self.common({})
+            quiet = 0
             while True:
                 try:
-                    event, data = q.get(timeout=15)
+                    event, data = q.get(timeout=2)
                     text = f"event: {event}\ndata: {json.dumps(data)}\n\n"
                 except queue.Empty:
+                    if self.left():
+                        return
+                    quiet += 1
+                    if quiet < 8:
+                        continue
                     text = ": still here\n\n"
+                quiet = 0
                 self.wfile.write(text.encode())
                 self.wfile.flush()
         finally:
             self.hub.disconnect(q)
+
+    def left(self):
+        """Has the page been closed? Without a look, the hub would notice only when it writes, and music could go to a frame that is gone."""
+        try:
+            self.connection.setblocking(False)
+            return self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (BlockingIOError, InterruptedError):
+            return False                        # still open, it just has nothing to say
+        except OSError:
+            return True
+        finally:
+            self.connection.settimeout(self.timeout)
 
 
 class Server(http.server.ThreadingHTTPServer):
@@ -362,6 +395,30 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 128        # a page asks for many things at once; with the usual 5, some were refused
     # On Windows this option would let two hubs share one port without a word.
     allow_reuse_address = os.name != "nt"
+
+    def __init__(self, *args):
+        self.open = {}                  # every connection, and who is at the other end
+        super().__init__(*args)
+
+    def process_request(self, request, client_address):
+        self.open[request] = client_address[0]
+        super().process_request(request, client_address)
+
+    def shutdown_request(self, request):
+        self.open.pop(request, None)
+        super().shutdown_request(request)
+
+    def leave(self):
+        """Stop, and end the open connections of other devices too. Without this, a device that is connected could go on using the hub.
+        Pages on this computer keep their connection, so the music plays on."""
+        self.shutdown()
+        self.server_close()
+        for connection, who in list(self.open.items()):
+            if not ipaddress.ip_address(who).is_loopback:
+                try:
+                    connection.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass                # it has just ended by itself
 
     def handle_error(self, request, client_address):
         # A browser that closes a page half way is not a problem worth a page of text.
@@ -371,4 +428,6 @@ class Server(http.server.ThreadingHTTPServer):
 
 def make_server(hub, address, port, hosts=(), locked=False):
     handler = type("HubHandler", (Handler,), {"hub": hub, "hosts": tuple(h.lower() for h in hosts), "locked": locked})
-    return Server((address, port), handler)
+    server = Server((address, port), handler)
+    hub.listens = server.server_address[0]          # not asked of the server: an older connection may still belong to the one before
+    return server

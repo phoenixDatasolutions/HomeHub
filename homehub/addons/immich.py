@@ -16,6 +16,7 @@ class Immich(PhotoSource):
     name = "Immich"
     about = "Shows photos from your own Immich server: everything, your favourites or one album."
     enabled = False
+    icon, short = "server", "From your own photo server"
     settings = [
         Setting("address", "Address of Immich", "address", help="For example http://192.168.1.10:2283"),
         Setting("key", "API key", "secret", help="Make one in Immich under Account settings, API keys. It needs only: asset.read, asset.view, album.read."),
@@ -91,6 +92,9 @@ class Immich(PhotoSource):
             except (HubError, KeyError, TypeError):
                 break                       # another version of Immich, so do without
         return out
+
+    def waiting(self):
+        return bool(self.setting("address") and self.setting("key"))        # somebody wants their own photos here, also while Immich is away
 
     def photos(self):
         return [dict(v, id=k) for k, v in self.items.items()]

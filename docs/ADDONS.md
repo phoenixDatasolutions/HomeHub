@@ -1,6 +1,6 @@
 # Write an add-on
 
-An add-on is one Python file with one class. Put it in `data/addons/` and restart the hub. The built-in features are add-ons too, so [homehub/addons](../homehub/addons) is full of examples.
+An add-on is one Python file with one class. Put it in `data/addons/` and restart the hub. With the Windows download that is `%LOCALAPPDATA%\HomeHub\addons`: the settings page has a button that opens the folder. The built-in features are add-ons too, so [homehub/addons](../homehub/addons) is full of examples.
 
 ## The smallest one
 
@@ -76,7 +76,7 @@ In the page:
 
 ```html
 <link rel="stylesheet" href="/web/hub.css">
-<main><button id="open" class="main">Open</button></main>
+<main><h1>Front door</h1><section class="card"><button id="open" class="main">Open</button></section></main>
 <script type="module">
 import {$, post, act, bar, toast} from '/web/hub.js';
 bar();
@@ -85,6 +85,8 @@ $('#open').onclick = act(async () => { await post('/api/addons/door/open', {seco
 ```
 
 Always change things with `POST` through `post()`; that keeps other web sites out.
+
+`hub.css` brings the look of the hub, light and dark. Put what belongs together in a `.card`, and lists in `ul.rows`. A checkbox in `label.tick` is a switch; with the class `check` it is a round box for things that get done. For colors of your own, use the names at the top of [hub.css](../homehub/web/hub.css), such as `var(--lamp)` for what can be touched and `var(--soft)` for small texts.
 
 ## Tell the whole house
 
@@ -110,6 +112,20 @@ For videos, give the entry `"video": seconds` and return the path of an MP4 or M
 ## Music
 
 Base the class on `MusicSource`. `search(text)` returns tracks, `open_link(link)` turns a pasted link into one.
+
+Your source gets a line on the music page by itself, with its switch and its settings. These make the line more useful, and all of them are optional:
+
+```python
+icon = "disc"                                           # one of the icons in homehub/web/hub.js
+short = "Songs, albums and playlists"                   # a few words under the name
+sites = (("My service", "https://music.example.com"),)  # buttons that open the place where people find a link
+hosts = ("music.example.com",)                          # a pasted link from here offers to switch your source on
+
+def summary(self):                                      # what the line says while it is on
+    return "12 songs"
+```
+
+A `PhotoSource` gets the same line on the page with the photos.
 
 If the browser can play an address by itself, you are done:
 

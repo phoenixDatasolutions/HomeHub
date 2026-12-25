@@ -1,9 +1,11 @@
 """The Python side of the Android app, with a pretend phone in place of Android."""
 import base64
+import http.client
 import io
 import json
 import os
 import shutil
+import socket
 import sys
 import time
 import urllib.error
@@ -17,6 +19,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from browser import Browser, find_browser  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with socket.socket() as s:          # a free port, so that several test runs can go at the same time
+    s.bind(("127.0.0.1", 0))
+    PORT = s.getsockname()[1]
 
 
 class Android:
@@ -56,7 +61,7 @@ def phone(tmp_path_factory):
     path = list(sys.path)
     sys.path.insert(0, os.path.join(ROOT, "android", "app", "src", "main", "python"))
     import phonehub
-    phonehub.PORT = phonehub.Device.port = 18093
+    phonehub.PORT = phonehub.Device.port = PORT
     java = Android()
     try:
         phonehub.start(java, str(code), str(where))
@@ -72,10 +77,22 @@ def phone(tmp_path_factory):
 
 
 def call(path, body=None, host="127.0.0.1"):
-    r = urllib.request.Request(f"http://{host}:18093{path}", None if body is None else json.dumps(body).encode(), {"X-Hub": "1", "Content-Type": "application/json"})
+    r = urllib.request.Request(f"http://{host}:{PORT}{path}", None if body is None else json.dumps(body).encode(), {"X-Hub": "1", "Content-Type": "application/json"})
     with urllib.request.urlopen(r, timeout=5) as a:
         d = a.read()
         return json.loads(d) if "json" in a.headers.get("Content-Type", "") else d.decode()
+
+
+def until(ready, seconds=10):
+    end = time.time() + seconds
+    while True:
+        try:
+            if ready():
+                return
+        except OSError:                     # the hub is just changing its server
+            pass
+        assert time.time() < end, "it did not happen in time"
+        time.sleep(.05)
 
 
 def test_the_app_starts_on_its_welcome_page(phone):
@@ -87,6 +104,7 @@ def test_the_app_starts_on_its_welcome_page(phone):
     call("/api/addons/thisphone/set", {"start": "standby", "boot": False})
     assert hub.first_page().startswith("/a/standby") and hub.wants_boot(str(where)) is False
     call("/api/addons/thisphone/set", {"start": "welcome", "boot": True})
+    assert hub.first_page() == "/a/thisphone" and hub.wants_boot(str(where)) is True, "back to the welcome page"
 
 
 def test_the_controls_work_on_the_phone_itself(phone):
@@ -113,7 +131,7 @@ def test_other_devices_only_when_allowed(phone):
         time.sleep(.05)
     time.sleep(.2)
     s = call("/api/addons/thisphone/state")
-    assert s["shared"] and s["url"].endswith(":18093") and call("/api/settings")["address"] == s["url"]
+    assert s["shared"] and s["url"].endswith(f":{PORT}") and call("/api/settings")["address"] == s["url"]
     from homehub.server import lan_address
     me = lan_address()
     if me != "127.0.0.1":           # somebody else at home may look, but not change what only the phone may
@@ -127,6 +145,45 @@ def test_other_devices_only_when_allowed(phone):
     while hub.run["server"].server_address[0] != "127.0.0.1":
         assert time.time() < end
         time.sleep(.05)
+
+
+def test_sharing_off_ends_the_open_connections_too(phone):
+    """A device that was connected could go on using the hub, because its connection stayed with the old server."""
+    from homehub.server import lan_address
+    me = lan_address()
+
+    def ask(c, path="/api/settings"):
+        c.request("GET", path, headers={"X-Hub": "1"})
+        return json.loads(c.getresponse().read())
+    own = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+    try:
+        assert ask(own)["address"] == ""
+        call("/api/addons/thisphone/set", {"shared": True})
+        until(lambda: call("/api/settings")["address"])
+        assert ask(own)["address"], "the page on the phone hears the truth, although its connection is older"
+        if me != "127.0.0.1":
+            page, screen = http.client.HTTPConnection(me, PORT, timeout=5), socket.create_connection((me, PORT), timeout=5)
+            assert ask(page, "/api/home")["cards"]
+            screen.sendall(f"GET /api/events?id=x&name=X&kind=frame HTTP/1.1\r\nHost: {me}\r\n\r\n".encode())
+            assert screen.recv(20).startswith(b"HTTP/1.1 200")
+        call("/api/addons/thisphone/set", {"shared": False})
+        until(lambda: not call("/api/settings")["address"])
+        assert ask(own)["address"] == ""
+        if me != "127.0.0.1":
+            with pytest.raises((OSError, http.client.HTTPException)) as e:
+                ask(page, "/api/home")
+            assert not isinstance(e.value, TimeoutError)
+            try:
+                while screen.recv(4096):
+                    pass
+            except ConnectionError:
+                pass
+            page.close()
+            screen.close()
+    finally:
+        own.close()
+        call("/api/addons/thisphone/set", {"shared": False})
+        until(lambda: not call("/api/settings")["address"])
 
 
 def test_the_wifi_code_is_for_the_phone_only(phone):
@@ -205,7 +262,7 @@ def test_the_wifi_code_on_the_screen(phone, browser, size):
     hub, java, where = phone
     pytest.importorskip("segno")
     call("/api/addons/thisphone/wifi", {"name": "", "password": ""})
-    p = browser.page(size).go("http://127.0.0.1:18093/a/thisphone")
+    p = browser.page(size).go(f"http://127.0.0.1:{PORT}/a/thisphone")
     try:
         p.until("document.querySelector('#join').hidden && !document.querySelector('#shared').checked")
         p.click("#shared")

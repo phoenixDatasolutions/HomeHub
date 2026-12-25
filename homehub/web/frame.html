@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Photo frame</title>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Photo frame</title>
 <link rel="icon" href="/web/icon.svg"><link rel="apple-touch-icon" href="/web/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Photo frame"><link rel="stylesheet" href="/web/hub.css">
 <style>
 :root{--edge:clamp(16px,2.6vmin,40px)}
@@ -14,6 +14,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 .tile.alone img:first-child{filter:blur(40px) brightness(.55);transform:scale(1.2)}.tile.alone img:nth-child(2),.tile.alone video{object-fit:contain}.clip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(40px) brightness(.5);transform:scale(1.2)}.clip .tile video{opacity:1}.clip .fits video{object-fit:contain}
 .gallery{padding:4.6vmin;gap:3.2vmin;background:linear-gradient(170deg,hsl(var(--tint) 27%),hsl(var(--tint) 11%))}.gallery .tile{border-radius:1.6vmin;box-shadow:0 2vmin 5vmin #0008}
 .cinema .tile img{will-change:transform}
+.whole{justify-content:center;align-items:center}.back{position:absolute;inset:0;width:100%;height:100%;filter:blur(40px) brightness(.5);transform:scale(1.25)}
 .film .track{display:flex;gap:3px;height:100%;will-change:transform}.film .tile{flex:none;height:100%}
 #shade{background:linear-gradient(transparent 58%,#000a),linear-gradient(#0006,transparent 16%)}
 /* The clock and the song share the lower edge. When both do not fit next to each other, the song goes above the clock. */
@@ -25,13 +26,13 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #world b{display:block;font-weight:400;font-size:clamp(22px,5.4vmin,58px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#world span{display:block;font-size:clamp(14px,2.7vmin,28px);line-height:1.25}
 @media(orientation:portrait){#world{grid-template-columns:repeat(2,auto)}}
 #corner{display:grid;gap:10px;justify-items:end;max-width:min(100%,420px)}.other #corner{justify-items:start}
-#song{width:min(100%,360px);background:#0e2a2ce6;color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
+#song{width:min(100%,360px);background:#0a111ee6;color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
 #special{display:block;color:var(--lamp);font-weight:600;text-shadow:0 1px 3px #000c,0 0 14px #000a;font-size:clamp(16px,2.7vmin,30px)}
 #night{background:#000;opacity:0;transition:opacity 1.2s;pointer-events:none}
-#menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
-#notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e2a2cf5;color:#edf4f0}
-#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#nm{min-height:60px;padding:0 34px;border-radius:30px;font-size:20px}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
-#empty{position:absolute;inset:0;background:linear-gradient(160deg,#17494a,#7c5b45 65%,#f0a868);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
+#menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0a111ef2;color:#e9eff9;--raised:#1f2f4b;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
+#notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0a111ef5;color:#e9eff9}
+#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#nm{min-height:60px;padding:0 34px;border-radius:30px;font-size:20px}#notice .main{background:var(--lamp);color:var(--on-lamp);font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
+#empty{position:absolute;inset:0;background:linear-gradient(160deg,#0d1b36,#1c4a9c 65%,#7fb0ff);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
 </style></head><body>
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
 <div id="stage"></div><div id="shade"></div><div id="foot"><div id="clock"><div id="here"><b id="time"></b><span id="date"></span><span id="special" hidden></span></div><div id="world" hidden></div></div>
@@ -50,6 +51,7 @@ let S = {}, L = {}, photos = new Map(), clips = [], deck = [], recent = [], past
    A group is as many photos as fill the screen: next to each other on a wide screen, above each other on a tall one. */
 const wide = () => innerWidth >= innerHeight, room = () => wide() ? innerWidth / innerHeight : innerHeight / innerWidth;
 const takes = p => wide() ? p.ar : 1 / p.ar;                      // how much of that room a photo needs
+const whole = () => S.whole !== false;
 let turns = 0, yore = [];
 function earlier() {                                              // photos of this day in other years, the more often the more there are
   const all = S.memories === false ? [] : [...photos.values()].filter(p => p.ago);
@@ -69,7 +71,8 @@ function group(first) {
   while (sum < full * .8 && g.length < 4) {
     const fits = p => !g.includes(p) && sum + takes(p) <= full * 1.25, apart = p => Math.abs(p.taken - first.taken);
     const same = first.taken ? [...photos.values()].filter(p => fits(p) && p.taken && !recent.includes(p.id) && apart(p) < 172800).sort((a, b) => apart(a) - apart(b)) : [];
-    const p = same[0] || deck.find(fits) || shuffle([...photos.values()].filter(fits))[0];
+    const off = p => Math.abs(Math.log((sum + takes(p)) / full));      // whole photos leave the least room empty when their shapes add up to the screen
+    const p = same[0] || (whole() ? deck.filter(fits).slice(0, 8).sort((a, b) => off(a) - off(b))[0] : deck.find(fits)) || shuffle([...photos.values()].filter(fits))[0];
     if (!p) break;
     g.push(p); sum += takes(p); used(p);
   }
@@ -121,7 +124,7 @@ async function movie(p, me) {
   const ready = await Promise.race([new Promise(r => { v.onloadeddata = () => r(v.videoWidth > 0); v.onerror = () => { cannot.add(p.id); r(false); }; }), new Promise(r => setTimeout(r, 8000, false))]);
   if (me !== turn || !ready) { drop(v); if (me === turn) { cannot.add(p.id); step(1); } return; }
   const ar = v.videoWidth / v.videoHeight, screen = innerWidth / innerHeight;
-  if (Math.max(ar / screen, screen / ar) > 1.35) { const c = h('canvas', {width: 64, height: 64}); c.getContext('2d').drawImage(v, 0, 0, 64, 64); t.classList.add('fits'); t.prepend(c); }
+  if (Math.max(ar / screen, screen / ar) > (whole() ? 1.04 : 1.35)) { const c = h('canvas', {width: 64, height: 64}); c.getContext('2d').drawImage(v, 0, 0, 64, 64); t.classList.add('fits'); t.prepend(c); }
   el.style.setProperty('--tint', tint(v));
   el.until = Math.min(LONGEST, Math.max(v.duration || 0, 3)) * 1000 + 1500;
   v.onended = () => { if (scene === el && !L.paused) step(1); };
@@ -150,6 +153,16 @@ function put(el) {
   $('#stage').append(el); el.offsetWidth; el.classList.add('on');
   if (old) setTimeout(() => { old.stop?.(); old.remove(); }, 2000);
 }
+/* Whole photos: each tile gets the shape of its photo, all of them as large as the screen allows. What stays empty shows a blurred copy.
+   Only a sliver may be cut, where there would be a thin line next to the photo otherwise. */
+function fit(el, got, k) {
+  const v = Math.min(innerWidth, innerHeight) / 100, [pad, gap] = k === 'gallery' ? [4.6 * v, 3.2 * v] : [0, 3], w = innerWidth - 2 * pad, h = innerHeight - 2 * pad;
+  const across = wide() ? h : w, along = (wide() ? w : h) - gap * (got.length - 1), sum = got.reduce((s, x) => s + takes(x.p), 0), size = Math.min(across, along / sum), part = along / sum / across;
+  if (k !== 'gallery') { const c = document.createElement('canvas'); c.width = c.height = 48; c.className = 'back'; c.getContext('2d').drawImage(got[0].im, 0, 0, 48, 48); el.prepend(c); }
+  if (Math.min(part, 1 / part) > .96) return;
+  el.classList.add('whole');
+  el.querySelectorAll('.tile').forEach((t, i) => { t.style.flex = `0 0 ${takes(got[i].p) * size}px`; t.style[wide() ? 'height' : 'width'] = size + 'px'; });
+}
 async function show(view) {
   const me = ++turn, {g, k} = view;
   if (k === 'film') return film(g[0], me);
@@ -163,8 +176,10 @@ async function show(view) {
   got.forEach(({p, im}, i) => { const t = tile(p, im, days.size > 1 || !i); t.style.flexGrow = takes(p); t.style.animationDelay = i * .3 + 's'; el.append(t); });
   if (k !== 'cinema') alive(el, got.map(({p}, i) => ({p, el: el.children[i]})).filter(t => t.p.live && !cannot.has(t.p.id)));
   const need = got.reduce((s, x) => s + takes(x.p), 0);
-  if (got.length === 1 && k !== 'cinema' && need < room() * .6) { const t = el.firstChild; t.classList.add('alone'); t.prepend(got[0].im.cloneNode()); }
-  if (k === 'cinema') {
+  if (whole()) fit(el, got, k);
+  else if (got.length === 1 && k !== 'cinema' && need < room() * .6) { const t = el.firstChild; t.classList.add('alone'); t.prepend(got[0].im.cloneNode()); }
+  if (k === 'cinema' && whole()) el.querySelector('.tile').animate([{transform: 'scale(.93)'}, {transform: 'none'}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
+  else if (k === 'cinema') {
     // One wide photo and a slow camera. The picture is as tall as its shape asks for, and glides from its lower part to where faces usually are.
     const im = got[0].im, tall = Math.max(innerWidth / got[0].p.ar, innerHeight * 1.05), spare = tall - innerHeight;
     Object.assign(im.style, {inset: '0 0 auto', width: '100%', height: tall + 'px'});
@@ -201,7 +216,7 @@ function make() {
     return {k: 'clip', g: [clipDeck.shift()]};
   }
   if (k === 'film' && !wide()) k = 'wall';
-  if (k === 'cinema') { const big = [...photos.values()].filter(p => p.ar >= room() * .52 && p.ar >= 1.15 && !recent.includes(p.id)); first = wide() && shuffle(big)[0]; if (first) used(first); else k = 'wall'; }
+  if (k === 'cinema') { const s = innerWidth / innerHeight, big = [...photos.values()].filter(p => (whole() ? Math.min(p.ar / s, s / p.ar) > .5 : wide() && p.ar >= room() * .52 && p.ar >= 1.15) && !recent.includes(p.id)); first = shuffle(big)[0]; if (first) used(first); else k = 'wall'; }
   return {k, g: k === 'cinema' ? [first] : k === 'film' ? [draw1()] : group(draw1())};
 }
 function plan() { ahead = make(); if (!['film', 'clip'].includes(ahead.k)) ahead.g.forEach(p => picture(p, takes(p) / room()).catch(() => {})); }
@@ -225,7 +240,7 @@ function tick() {
   const film = scene?.classList.contains('film');
   if (photos.size + clips.length && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.until ? scene.until / 1000 : scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
 }
-function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#here').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
+function settings(s) { const other = S.look && (S.look !== s.look || S.whole !== s.whole); S = s; $('#here').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
 
 const special = d => { $('#special').textContent = d.today.join(', '); $('#special').hidden = !d.today.length; };
 let date;                                       // a new day has other holidays
