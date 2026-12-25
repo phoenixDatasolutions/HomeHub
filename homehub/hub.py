@@ -530,6 +530,9 @@ class Hub:
         q = queue.Queue(200)
         with self._lock:
             self._clients[q] = {"id": id, "name": name, "kind": kind}
+        with self.music.lock:
+            if self.music.playing and self.music.speaker is None:
+                self.music.pick_speaker()       # Play was pressed before a photo frame was open
         self.music.tell()
         return q
 

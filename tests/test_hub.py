@@ -339,6 +339,23 @@ def test_find_and_stream_music(web, songs):
     assert web("GET", found[0]["play"]["url"], None, {"Range": "bytes=99999-"}).status == 416
 
 
+def test_music_starts_on_the_frame_that_opens_later(hub, songs):
+    """The hub says "Open it on a screen" when no photo frame is open. The frame that was opened then stayed silent."""
+    m = hub.music
+    m.command("play", {"tracks": songs, "index": 0})
+    assert m.playing and m.speaker is None
+    hub.connect("phone", "Phone", "remote")
+    assert m.speaker is None, "a remote control makes no sound by itself"
+    tv = hub.connect("tv", "TV", "frame")
+    assert m.speaker == "tv" and tv.get_nowait()[1]["speaker"] == "tv"
+    hub.connect("kitchen", "Kitchen", "frame")
+    assert m.speaker == "tv", "it stays where it plays"
+    m.command("clear", {})
+    m.speaker = None
+    hub.connect("hall", "Hall", "frame")
+    assert m.speaker is None and not m.playing, "without a Play nothing starts"
+
+
 def test_queue(hub, songs):
     q = hub.connect("tv", "TV", "frame")
     m = hub.music
