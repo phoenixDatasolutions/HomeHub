@@ -139,7 +139,8 @@ export function controls() {
   const events = {music, screens: photos, timers: clocks, kiosk, position: p => C.push('music', {...C.get('music'), pos: p.position, dur: p.duration})};
   setInterval(kiosk, 8000);
   return {events, async start({kiosk: k, timers: t} = {}) {
-    phone = k; const d = await get('/api/home'); photos(d.screens);
+    phone = k; const d = await get('/api/home');
     const has = id => d.cards.some(c => c.id === id); if (k == null) phone = has('kiosk'); if (has('photos')) names.photos = '/a/photos';
+    photos(d.screens);
     if (t ?? has('timers')) clocks(await get('/api/addons/timers/state')); kiosk(); return d; }};
 }

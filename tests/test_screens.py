@@ -205,6 +205,18 @@ def test_home_controls_reach_the_phone_and_the_frames(look, place):
     frame.until("document.querySelector('#time').innerText")
 
 
+def test_a_tile_leads_to_one_page_wherever_it_is_tapped(look):
+    """The word "Photos" opened the photo frame, and the rest of the tile the page where photos are added."""
+    home = look("/", "small phone")
+    home.until("document.querySelector('[data-control=photos] .k-head')?.getAttribute('href') === '/a/photos'")
+    home.js("document.querySelector('[data-control=photos] .k-head').click()")
+    home.until("location.pathname === '/a/photos'")
+    home = look("/", "small phone")
+    home.until("document.querySelector('[data-control=photos] .k-text b').innerText")
+    home.js("document.querySelector('[data-control=photos] .k-text').click()")
+    home.until("location.pathname === '/a/photos'")
+
+
 SLOW = """(() => { const real = window.real ||= window.fetch; let first = true; window.sent = [];
   window.fetch = async (path, o) => {
     if (!o || o.method !== 'POST') return real(path, o);

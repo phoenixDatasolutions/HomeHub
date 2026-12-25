@@ -131,6 +131,7 @@ function show(p) {
   const s = state[p.kind], K = KINDS[p.kind], u = p.u;
   p.root.hidden = !s || (p.size === 'mini' && !s.title); if (!s || p.root.hidden) return;
   if (u.name) text(u.name, s.name || K.name);
+  const to = p.size === 'tile' && here.page(p.kind); if (to && u.head.getAttribute('href') !== to) u.head.href = to;      // the hub may know the right page only later
   const title = s.title || K.idle, off = !!s.off; text(u.title, title); text(u.text, s.text || '');
   u.now.hidden = !title && !s.text; u.title.hidden = !title;
   if (u.pic !== (s.art || '')) { u.pic = s.art || ''; u.art.style.backgroundImage = u.pic ? 'url("' + u.pic.replace(/["\\\n]/g, encodeURIComponent) + '")' : ''; u.art.replaceChildren(...(u.pic ? [] : [icon(K.icon)])); }

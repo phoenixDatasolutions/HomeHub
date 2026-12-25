@@ -19,6 +19,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Android app: "Choose music" starts in the Music folder of the phone, and no longer with an empty list.
 - Android app: "This page" can be chosen as the start page again.
 - Android app: switching off "Let the other devices on this Wi-Fi use the hub" also cuts off devices that are connected at that moment. They could go on using the hub. The settings page shows the change at once, too.
+- Home page: a tap on the word "Photos" opens the page where you add photos, like a tap on the rest of that tile. It opened the photo frame.
 - The hub notices within two seconds that a photo frame has been closed. It could take half a minute, and music could go to the closed frame.
 - Quick taps on the controls keep their order. A Play right after a Pause could arrive first, and then the music was off.
 
