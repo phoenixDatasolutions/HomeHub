@@ -20,6 +20,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
+import android.webkit.WebBackForwardList;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -31,6 +32,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 
 import java.util.regex.Matcher;
@@ -39,7 +41,9 @@ import java.util.regex.Pattern;
 /** Shows the pages of the hub on the whole screen. */
 public class MainActivity extends Activity {
     static MainActivity now;
-    static final String HUB = "http://127.0.0.1:8090";
+    static volatile String at = "";                       // the page that is open
+    static final String SETUP = "/a/thisphone";
+    private String HUB;                                   // this device's own hub
     static final int PICK = 7, OLDEST = 111;            // the pages need this version of the browser inside Android
     static final long REST = 5 * 60 * 1000;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -50,13 +54,14 @@ public class MainActivity extends Activity {
     private LinearLayout hello;
     private TextView say;
     private ValueCallback<Uri[]> picked;
-    private String first;
+    private String first, code;                           // code: of a main hub, read by the camera while the hub here was still starting
     private long touched = SystemClock.elapsedRealtime();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         MainActivity older = now;               // Android makes a second window when the hub becomes the home screen. One is enough: two would both play.
         now = this;
+        HUB = "http://127.0.0.1:" + HubService.port(this);
         if (older != null && !older.isDestroyed()) { if (older.getTaskId() == getTaskId()) older.finish(); else older.finishAndRemoveTask(); }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -82,6 +87,7 @@ public class MainActivity extends Activity {
         cover.setOnClickListener(v -> Device.get(this).wake());
         root.addView(cover, full());
         HubService.start(this);
+        if (b == null) came(getIntent());
         await();
         ui.postDelayed(this::rest, 30000);
     }
@@ -93,10 +99,39 @@ public class MainActivity extends Activity {
         if (HubService.problem != null) { say.setText(getString(R.string.failed, HubService.problem)); return; }
         if (!HubService.ready) { ui.postDelayed(this::await, 150); return; }
         new Thread(() -> {
-            String page = Python.getInstance().getModule("phonehub").callAttr("first_page").toString();
-            ui.post(() -> { first = page; begin(page); });
+            PyObject hub = Python.getInstance().getModule("phonehub");
+            String page = hub.callAttr("first_page").toString(), read = code;
+            code = null;
+            String to = read == null ? page : read.startsWith("/") ? read : hub.callAttr("offer", read).toString();
+            ui.post(() -> { first = page; begin(to); });
         }).start();
     }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); came(i); }
+
+    /** The camera read the code of a main hub, or somebody wants the page of this device. Joining is only a question there. */
+    private void came(Intent i) {
+        String read = i == null ? null : i.getBooleanExtra("setup", false) ? SETUP : i.getDataString();
+        if (read == null || !read.equals(SETUP) && !read.startsWith("homehub:")) return;
+        i.setData(null).removeExtra("setup");
+        if (web == null) { code = read; return; }
+        if (read.equals(SETUP)) { open(SETUP); return; }
+        new Thread(() -> {
+            String page = Python.getInstance().getModule("phonehub").callAttr("offer", read).toString();
+            ui.post(() -> open(page));
+        }).start();
+    }
+
+    /** The photo frame or StandBy, here or on the main hub. */
+    private static boolean calm(String url) {
+        String path = url == null ? "" : String.valueOf(Uri.parse(url).getPath());
+        return path.equals("/frame") || path.equals("/a/standby");
+    }
+
+    private static String origin(Uri u) { return u.getScheme() + "://" + u.getEncodedAuthority(); }
+
+    /** Is it a page of the main hub that this device is a screen of? */
+    private boolean there(String url) { String hub = Device.get(this).there; return url != null && !hub.isEmpty() && url.startsWith(hub + "/"); }
 
     private void begin(String page) {
         if (isDestroyed()) return;
@@ -108,7 +143,7 @@ public class MainActivity extends Activity {
         }
         Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(web.getSettings().getUserAgentString());
         if (m.find() && Integer.parseInt(m.group(1)) < OLDEST) { old(); return; }
-        web.setBackgroundColor(page.startsWith("/frame") || page.startsWith("/a/standby") ? Color.BLACK : getColor(R.color.ground));     // no white flash next to the bed
+        web.setBackgroundColor(calm(page) ? Color.BLACK : getColor(R.color.ground));     // no white flash next to the bed
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -136,11 +171,14 @@ public class MainActivity extends Activity {
         hello.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    void open(String path) {
+    /** A page of this device's own hub, or with the whole address one of the main hub. */
+    void open(String page) {
         if (web == null) return;
         if (picked != null) { answer(null); finishActivity(PICK); }
-        web.loadUrl(HUB + path);
+        web.loadUrl(page.startsWith("/") ? HUB + page : page);
     }
+
+    void reload() { if (web != null && picked == null) web.reload(); }
 
     /** Give the page the files it asked for. It has to get an answer before another page opens, or no page can ask for files again. */
     private void answer(Uri[] files) {
@@ -168,9 +206,7 @@ public class MainActivity extends Activity {
             ui.post(() -> {
                 first = page;
                 if (web == null) return;
-                String path = web.getUrl() == null ? "" : String.valueOf(Uri.parse(web.getUrl()).getPath());
-                boolean calm = path.equals("/frame") || path.equals("/a/standby");
-                if (calm || !page.startsWith("/frame") && !page.startsWith("/a/standby")) return;
+                if (calm(web.getUrl()) || !calm(page)) return;
                 // Not while somebody chooses files, or while the page still sends them.
                 web.evaluateJavascript("window.busy === true", busy -> { if (picked == null && !"true".equals(busy)) open(page); });
             });
@@ -204,6 +240,15 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
         if (video != null) { videoDone.onCustomViewHidden(); return; }
+        if (web != null && !Device.get(this).there.isEmpty()) {
+            // From a page of the main hub to its home page, from there to the page of this device, and then out.
+            String url = web.getUrl();
+            WebBackForwardList l = web.copyBackForwardList();
+            if (!there(url)) moveTaskToBack(true);
+            else if (l.getCurrentIndex() > 0 && there(l.getItemAtIndex(l.getCurrentIndex() - 1).getUrl())) web.goBack();
+            else open("/".equals(Uri.parse(url).getPath()) ? SETUP : Device.get(this).there + "/");
+            return;
+        }
         if (web != null && web.canGoBack()) { web.goBack(); return; }
         if (web != null && web.getUrl() != null && !"/".equals(Uri.parse(web.getUrl()).getPath())) { open("/"); return; }
         moveTaskToBack(true);
@@ -234,21 +279,25 @@ public class MainActivity extends Activity {
     private class Pages extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
-            if (!r.isForMainFrame() || HUB.equals(u.getScheme() + "://" + u.getAuthority())) return false;
+            if (!r.isForMainFrame() || HUB.equals(origin(u)) || there(origin(u) + "/")) return false;
             if ("http".equals(u.getScheme()) || "https".equals(u.getScheme()))
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
             return true;                        // other pages open in the browser, never inside the hub
         }
 
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-            if (r.isForMainFrame()) ui.postDelayed(() -> { if (web == v) v.loadUrl(r.getUrl().toString()); }, 1000);       // the hub is just starting again
+            if (!r.isForMainFrame()) return;
+            String url = r.getUrl().toString();             // the hub is just starting again, or the main hub is away: then the page here waits for it
+            ui.postDelayed(() -> { if (web == v) v.loadUrl(there(url) ? HUB + SETUP + "?wait" : url); }, 1000);
         }
 
+        @Override public void doUpdateVisitedHistory(WebView v, String url, boolean again) { at = url == null ? "" : url; }
+
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-            String at = v.getUrl();
+            String was = v.getUrl();
             root.removeView(v);
             v.destroy();
-            if (web == v) { web = null; begin(at != null && at.startsWith(HUB) ? at.substring(HUB.length()) : first); }
+            if (web == v) { web = null; begin(was != null && (was.startsWith(HUB + "/") || there(was)) ? was : first); }
             return true;
         }
     }

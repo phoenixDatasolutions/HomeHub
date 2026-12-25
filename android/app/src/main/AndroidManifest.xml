@@ -23,6 +23,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- The camera app reads the code of a main hub. The app only asks whether to join. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="homehub" android:host="join" />
+            </intent-filter>
         </activity>
         <!-- Off until chosen on the welcome page: then the phone opens the hub by itself after a restart. -->
         <activity-alias android:name=".HomeScreen" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false">

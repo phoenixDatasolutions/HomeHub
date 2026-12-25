@@ -85,7 +85,7 @@ class Screens(Addon):
         secret = link.new_secret()
         with self.change:
             self.code = {"id": link.name_of(secret), "secret": secret, "until": time.monotonic() + GOOD_FOR}
-        return {"code": qr_code(link.write_code(f"http://{address}:{req.port}", self.hub.hub_settings()["home"], secret)), "seconds": GOOD_FOR}
+        return {"code": qr_code(link.write_code(f"http://{address}:{req.port}", self.hub.hub_settings()["home"], secret)), "address": f"{address}:{req.port}", "letters": " ".join(secret[i:i + 4] for i in range(0, 16, 4)), "seconds": GOOD_FOR}
 
     @route("POST", "no-code")
     def no_code(self, req):

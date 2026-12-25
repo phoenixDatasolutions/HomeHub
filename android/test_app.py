@@ -17,6 +17,7 @@ UPDATE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--update=")
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 APK, SHOTS = ARGS[0], ARGS[1] if len(ARGS) > 1 else "shots"
 APP, MAIN = "io.github.phoenixdatasolutions.homehub" + ("" if UPDATE else ".test"), "io.github.phoenixdatasolutions.homehub.MainActivity"
+PORT = 8090 if UPDATE else 8091           # the test version runs next to the real one
 os.makedirs(SHOTS, exist_ok=True)
 
 
@@ -29,13 +30,13 @@ def adb(*a, binary=False, check=True):
 
 def ours():
     """Is it the app under test that answers? The real app of somebody may be on the same phone, and as its home screen it starts by itself. It must never get test data."""
-    line = next((x.split() for x in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if x.split()[1].endswith(":1F9A") and x.split()[3] == "0A"), None)
+    line = next((x.split() for x in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if x.split()[1].endswith(f":{PORT:04X}") and x.split()[3] == "0A"), None)
     return bool(line) and int(line[7]) == uid
 
 
 def call(path, body=None):
     if body is not None and not ours():
-        raise SystemExit("Another app answers on port 8090, so the test stops here. That app was not changed.")
+        raise SystemExit("Another app answers on this port, so the test stops here. That app was not changed.")
     r = urllib.request.Request("http://127.0.0.1:18090" + path, None if body is None else json.dumps(body).encode(), {"X-Hub": "1", "Content-Type": "application/json"})
     with urllib.request.urlopen(r, timeout=10) as a:
         d = a.read()
@@ -62,7 +63,7 @@ def shot(name):
         if gone():
             raise
         print(f"         the picture '{name}' needed a second try: {e}", flush=True)
-        adb("forward", "tcp:18090", "tcp:8090")
+        adb("forward", "tcp:18090", f"tcp:{PORT}")
         picture = adb("exec-out", "screencap", "-p", binary=True)
     with open(os.path.join(SHOTS, name + ".png"), "wb") as f:
         f.write(picture)
@@ -73,8 +74,8 @@ def step(text):
 
 
 def listens():
-    """Where the hub listens: 0100007F is only this phone, 00000000 is the whole network. 1F9A is port 8090."""
-    return [line.split()[1].split(":")[0] for line in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if line.split()[1].endswith(":1F9A") and line.split()[3] == "0A"]
+    """Where the hub listens: 0100007F is only this phone, 00000000 is the whole network. The number behind it is the port."""
+    return [line.split()[1].split(":")[0] for line in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if line.split()[1].endswith(f":{PORT:04X}") and line.split()[3] == "0A"]
 
 
 def clear():
@@ -158,9 +159,9 @@ try:
         shot("0 before the app")                # so that a phone that cannot even take a picture of itself is not mistaken for a fault of the app
         step("the phone takes pictures")
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
-    adb("forward", "tcp:18090", "tcp:8090")
+    adb("forward", "tcp:18090", f"tcp:{PORT}")
     started = time.time()
-    home = wait(lambda: ours() and call("/api/home"), 90, "the hub of this app answers, and not another one on port 8090")
+    home = wait(lambda: ours() and call("/api/home"), 90, "the hub of this app answers, and not another one on its port")
     step(f"the hub answers {time.time() - started:.1f} s after the start")
     wait(lambda: call("/api/addons/thisphone/state")["photos"] >= 20, 20, "the included photos show")
     ids = {c["id"] for c in home["cards"]}
@@ -243,7 +244,7 @@ try:
     adb("wait-for-device")
     wait(lambda: adb("shell", "getprop sys.boot_completed") == "1", 150, "the phone has started again")
     adb("shell", "input", "keyevent", "82", check=False)
-    wait(lambda: adb("forward", "tcp:18090", "tcp:8090") is not None and call("/api/home"), 120, "the hub starts by itself after a restart")
+    wait(lambda: adb("forward", "tcp:18090", f"tcp:{PORT}") is not None and call("/api/home"), 120, "the hub starts by itself after a restart")
     s = call("/api/addons/thisphone/state")
     assert s["photos"] == 3 and s["shared"] and s["start"] == "frame", s
     step("after a restart the hub runs again, with its photos and settings")

@@ -13,7 +13,10 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.net.Uri;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -40,6 +43,7 @@ public class Device implements SensorEventListener {
     private volatile float light = -1, near = -1;
     private volatile float[] push;
     private volatile boolean on = true;
+    volatile String there = "";              // the address of the main hub, when this device is a screen of it
     private boolean feeling;
     private TextToSpeech voice;
     private boolean canSpeak;
@@ -71,7 +75,11 @@ public class Device implements SensorEventListener {
                 case "/api/screen/on": on = true; show(); break;
                 case "/api/screen/off": on = false; show(); break;
                 case "/api/tts": speak(b.getString("text")); break;
-                case "/api/url": open(b.getString("url")); break;
+                case "/api/url": open(b.optString("hub"), b.getString("url")); break;
+                case "/app/role": there = b.optString("hub"); break;
+                case "/app/about": return about().toString();
+                case "/app/reload": window(); ui.post(() -> { if (MainActivity.now != null) MainActivity.now.reload(); }); break;
+                case "/app/find": find(); break;
                 case "/app/state": out.put("saver", !c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName())).put("home", isHome()); break;
                 case "/app/battery": screen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))); break;
                 case "/app/home": home(b.getBoolean("on")); break;
@@ -135,11 +143,32 @@ public class Device implements SensorEventListener {
         a.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(percent * a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 100f), 0);
     }
 
-    private void open(String path) {
-        if (!path.startsWith("/")) throw new IllegalArgumentException("Only pages of the hub can be opened");
+    /** hub: empty for this device's own hub, or the main hub. Nothing else can be opened. */
+    private void open(String hub, String path) {
+        if (!path.startsWith("/") || !hub.isEmpty() && !hub.equals(there)) throw new IllegalArgumentException("Only pages of the hub can be opened");
         window();
         on = true;
-        ui.post(() -> { if (MainActivity.now != null) { MainActivity.now.light(); MainActivity.now.open(path); } });
+        ui.post(() -> { if (MainActivity.now != null) { MainActivity.now.light(); MainActivity.now.open(hub + path); } });
+    }
+
+    /** What the main hub shows about this device. */
+    @SuppressWarnings("deprecation")
+    private JSONObject about() throws Exception {
+        String made = Build.MANUFACTURER, model = Build.MODEL, page = MainActivity.at;
+        JSONObject out = new JSONObject().put("model", model.toLowerCase(Locale.ROOT).startsWith(made.toLowerCase(Locale.ROOT)) ? model : made + " " + model).put("android", Build.VERSION.RELEASE)
+                .put("version", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+        if (!there.isEmpty() && page.startsWith(there + "/")) out.put("page", Uri.parse(page).getPath());
+        WifiInfo w = ((WifiManager) c.getSystemService(Context.WIFI_SERVICE)).getConnectionInfo();
+        if (w != null && w.getRssi() > -120 && w.getRssi() < 0) out.put("wifi", WifiManager.calculateSignalLevel(w.getRssi(), 101));
+        return out;
+    }
+
+    /** Somebody looks for this device: five beeps, as loud as its alarms, and the screen goes on. */
+    private void find() {
+        wake();
+        ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
+        for (int i = 0; i < 5; i++) ui.postDelayed(() -> tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 300), i * 600);
+        ui.postDelayed(tone::release, 3600);
     }
 
     /** Better an answer than a silent nothing. */

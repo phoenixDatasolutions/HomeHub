@@ -8,6 +8,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -37,6 +39,10 @@ public class HubService extends Service {
     private static boolean starting;
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock wifi;
+    private ConnectivityManager.NetworkCallback net;
+
+    /** The test version runs next to the real one, so it has a number of its own. */
+    static int port(Context c) { return c.getPackageName().endsWith(".test") ? 8091 : 8090; }
 
     static void start(Context c) {
         Intent i = new Intent(c, HubService.class);
@@ -83,8 +89,9 @@ public class HubService extends Service {
         }
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, HubService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent setup = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class).putExtra("setup", true), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = b.setSmallIcon(R.drawable.small).setContentTitle(getString(R.string.running)).setContentText(getString(R.string.running_more))
-                .setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null, getString(R.string.stop), stop).build()).build();
+                .setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null, getString(R.string.device), setup).build()).addAction(new Notification.Action.Builder(null, getString(R.string.stop), stop).build()).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, n);
     }
 
@@ -97,9 +104,13 @@ public class HubService extends Service {
             Device device = Device.get(this);
             if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
             PyObject hub = Python.getInstance().getModule("phonehub");
-            hub.callAttr("start", device, unpack().getPath(), getFilesDir().getPath());
+            hub.callAttr("start", device, unpack().getPath(), getFilesDir().getPath(), port(this));
             problem = null;
             ready = true;
+            net = new ConnectivityManager.NetworkCallback() {               // the Wi-Fi is back, or it is another one: try the main hub at once
+                @Override public void onAvailable(Network n) { new Thread(() -> hub.callAttr("network")).start(); }
+            };
+            getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(net);
         } catch (Throwable e) {
             Log.e(TAG, "The hub could not start", e);
             problem = String.valueOf(e.getMessage());
@@ -145,6 +156,7 @@ public class HubService extends Service {
     }
 
     @Override public void onDestroy() {
+        if (net != null) getSystemService(ConnectivityManager.class).unregisterNetworkCallback(net);
         if (awake != null && awake.isHeld()) awake.release();
         if (wifi != null && wifi.isHeld()) wifi.release();
         super.onDestroy();

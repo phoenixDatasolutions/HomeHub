@@ -382,7 +382,7 @@ def test_a_screen_of_another_hub_and_back(phone, main_hub):
         assert not screens.known() and own.only is None, "only a question until the person says yes"
         call(role + "no", {})
         assert "Your hub is ready" in call("/a/thisphone")
-        hub.offer(code)
+        call(role + "offer", {"hub": main_hub.url[7:], "code": " ".join(screens.code["secret"][i:i + 4] for i in range(0, 16, 4)).lower()})       # typed by hand
         call(role + "join", {"name": "Kitchen"})
         until(lambda: call(role + "role")["ok"] and hub.run["server"].server_address[0] == "127.0.0.1")
         assert [a.id for a in own.active()] == ["thisphone"] and timers.run is None, "its alarms rest"

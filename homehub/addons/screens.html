@@ -7,7 +7,7 @@
 .shows{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.shows button{min-height:72px;flex-direction:column;gap:6px;padding:8px 4px;font-size:14.5px;border-radius:18px}.shows button[aria-pressed=true]{background:var(--lamp);color:var(--on-lamp)}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0 14px}dt{color:var(--soft)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 #add{display:grid;gap:22px}@media(min-width:640px){#add.on{grid-template-columns:minmax(0,1fr) 260px}}#code svg{display:block;width:100%;max-width:260px;height:auto;aspect-ratio:1;border-radius:10px}#add ol{padding-left:22px;margin:10px 0;display:grid;gap:8px}[hidden]{display:none!important}
-.control .k-now{display:none}
+.control .k-now{display:none}.shows+.line{margin-top:14px}#letters,#address{white-space:nowrap}
 </style></head><body><main>
 <h1>Screens</h1>
 <p class="soft" id="none" hidden>Phones and tablets with the Home Hub app can show this hub. You see them all here and control them from here.</p>
@@ -16,6 +16,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <section class="card" id="add"><div><h2>Add a screen</h2>
 <div id="how"><p id="intro">Another phone or tablet becomes a screen of this hub.</p><button class="main" id="new">Add a screen</button></div>
 <div id="steps" hidden><ol><li>Install <b>Home Hub</b> on the other device and open it once.</li><li>Open its <b>camera</b> and point it at this code. Then tap the link that appears.</li><li>Say <b>Yes, join</b> there.</li></ol>
+<p id="byhand">Does the camera open nothing? On the other device tap <b>Make this a screen</b> and type <b id="address"></b> and <b id="letters"></b></p>
 <p class="soft">This code only adds a screen. It works once, until <b id="until"></b>.</p><button id="stop">Done</button></div></div>
 <div id="code" hidden></div></section>
 </main><script src="/web/controls.js"></script><script type="module">
@@ -56,7 +57,7 @@ async function load() {
 let ends;
 function done() { clearTimeout(ends); $('#add').classList.remove('on'); $('#steps').hidden = $('#code').hidden = true; $('#how').hidden = false; $('#code').replaceChildren(); }
 $('#new').onclick = act(async () => {
-  const r = await post(api + 'code', {}); $('#code').replaceChildren(drawing(r.code, 'Code to add a screen')); $('#until').textContent = clock(new Date(Date.now() + r.seconds * 1000));
+  const r = await post(api + 'code', {}); $('#code').replaceChildren(drawing(r.code, 'Code to add a screen')); $('#address').textContent = r.address; $('#letters').textContent = r.letters; $('#until').textContent = clock(new Date(Date.now() + r.seconds * 1000));
   $('#add').classList.add('on'); $('#steps').hidden = $('#code').hidden = false; $('#how').hidden = true; clearTimeout(ends); ends = setTimeout(done, r.seconds * 1000);
 });
 $('#stop').onclick = act(async () => { done(); await post(api + 'no-code', {}); });

@@ -44,7 +44,12 @@ class Device:
     def role(self):
         """After joining or leaving a main hub. The answer to this request goes out first."""
         run["hub"].only_run({"thisphone"} if self.screen.hub else None)
+        self.window()
         threading.Timer(.4, serve).start()
+
+    def window(self):
+        """The window of the app may open the pages of this main hub and of no other."""
+        self.ask("/app/role", {"hub": self.screen.hub["url"] if self.screen.hub else ""})
 
     def tell(self):
         """How this device is, for the main hub."""
@@ -122,8 +127,10 @@ def iphone_photos(java):
     homehub.tools.HEIC = True
 
 
-def start(java, code, data):
+def start(java, code, data, port=None):
     """code: the folder with the homehub package. data: where the settings and photos are."""
+    global PORT
+    PORT = Device.port = port or PORT
     if run["server"]:
         return PORT
     if code not in sys.path:
@@ -138,6 +145,7 @@ def start(java, code, data):
     hub.device = Device(java, hub.store("thisphone_app"), Store(os.path.join(data, "wifi.json")), Store(os.path.join(data, "screen.json")))      # these two are next to the hub's folder, so they are in no backup
     run["hub"] = hub
     hub.only = {"thisphone"} if hub.device.screen.hub else None
+    hub.device.window()
     hub.load_addons()
     serve()
     hub.device.screen.start()

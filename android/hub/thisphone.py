@@ -1,5 +1,6 @@
 """Only in the Android app: the phone that shows the hub also runs it. Start page, sharing with the other devices at home, and staying on."""
 from homehub.addon import Addon, HubError, route
+from homehub.link import write_code
 from homehub.server import lan_address
 from homehub.tools import qr_code
 
@@ -104,6 +105,15 @@ class ThisPhone(Addon):
             timers = next((a for a in self.hub.active() if a.id == "timers"), None)
             out["stops"] = [f"{a['time']} {a['label']}".strip() for a in timers.alarms() if a["on"]] + [t["label"] or "Timer" for t in timers.timers] if timers else []
         return out
+
+    @route("POST", "offer")
+    def offer(self, req):
+        """The code typed by hand, for a device without a camera."""
+        only_here(req)
+        b = req.json()
+        letters = "".join(c for c in str(b.get("code") or "").upper() if c.isalnum())
+        url = str(b.get("hub") or "").strip()
+        self.hub.device.screen.read(write_code(url if "://" in url else "http://" + url, "the main hub", letters))
 
     @route("POST", "join")
     def join(self, req):

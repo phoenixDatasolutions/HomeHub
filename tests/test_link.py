@@ -81,7 +81,7 @@ def ask(main, what, body, headers=None):
 def code(main):
     """What a camera reads from the page of the main hub."""
     got = ask(main, "code", {})[1]
-    assert got["code"].startswith("<svg") and "secret" not in got and main.addons["screens"].code["secret"] not in json.dumps(got), "the letters are only in the picture"
+    assert got["code"].startswith("<svg") and got["letters"].replace(" ", "") == main.addons["screens"].code["secret"] and got["address"].startswith("192.168.1.10:")
     return link.write_code(main.url, "Our home", main.addons["screens"].code["secret"])
 
 

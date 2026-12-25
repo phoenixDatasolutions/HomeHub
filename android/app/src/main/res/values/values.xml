@@ -5,6 +5,7 @@
     <string name="running">Home Hub is running</string>
     <string name="running_more">Tap to open it</string>
     <string name="stop">Stop the hub</string>
+    <string name="device">This device</string>
     <string name="starting">Starting your hub</string>
     <string name="failed">The hub could not start. %1$s</string>
     <string name="old_browser">This phone has an old version of Android System WebView, which shows the pages of the hub. Update it, then open Home Hub again.</string>

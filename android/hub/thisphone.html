@@ -36,6 +36,13 @@
 </form>
 <p class="soft">Scan with the camera of the other device, or type the whole address, also the number at the end. Everybody on this Wi-Fi can then see the photos and use the controls, so switch it on only at home.</p></div>
 <p class="soft" id="offline" hidden>This phone is not on a Wi-Fi network.</p></section>
+<section class="card"><h2>More devices with this app</h2>
+<p>One device is the main hub, and the others are its screens. The main hub shows them all on one page and controls them.</p>
+<div class="line"><a class="button" href="/a/screens">This is the main hub</a><button id="become">Make this a screen</button></div>
+<form id="typed" hidden style="margin-top:16px"><p>On the main hub open <b>Screens</b> and <b>Add a screen</b>. Point the camera of this device at the code there, or type it here:</p>
+<label><span>Address of the main hub</span><input name="hub" placeholder="192.168.1.10:8090" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+<label><span>Code</span><input name="code" placeholder="ABCD EFGH JKLM NPQR" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+<div class="line"><button class="main">Go on</button></div></form></section>
 <section class="card"><h2>Always on</h2>
 <label><span>When the app opens, show</span><select id="start"><option value="welcome">This page</option><option value="frame">Photo frame</option><option value="standby">StandBy</option><option value="home">Home page</option></select></label>
 <label class="tick" style="margin-top:10px"><input type="checkbox" id="boot"><span>Start the hub again after the phone restarts<small>If this phone has a PIN, the hub starts after you have unlocked it once. Until then no alarm rings.</small></span></label>
@@ -71,5 +78,7 @@ $('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').oncha
 $('#add').onclick = () => { location.href = '/a/photos'; };
 $('#songs').onclick = () => { location.href = '/a/music_folder'; };
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = act(() => post(api + 'go', {page: b.dataset.go})));
+$('#become').onclick = () => { $('#typed').hidden = !$('#typed').hidden; };
+$('#typed').onsubmit = e => { e.preventDefault(); act(async () => { const f = e.target.elements; await post(api + 'offer', {hub: f.hub.value, code: f.code.value}); location.reload(); })(); };
 load(); setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 5000);
 </script></body></html>
