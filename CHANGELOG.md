@@ -1,6 +1,6 @@
 # Changelog
 
-Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
+Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on a branch of its own and comes to `main` with each version. A short description of each version is in the [README](README.md#versions).
 
 ## 1.0.0, 25 December 2026
 
@@ -155,3 +155,15 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - The kiosk phone no longer stays dark when automatic brightness comes back in the morning.
 - Status also warns when the storage of the kiosk phone is almost full.
 - The photo frame was a few pixels wider than the screen, which showed as a light line at the edge of touch screens.
+
+## 0.1.1, 24 December 2026
+
+### Added
+
+- **Like an app on an iPhone or iPad**: added to the home screen, the hub opens full screen with its own icon.
+
+## 0.1.0, 24 December 2026
+
+### Added
+
+- **The first version**: photo frame, music, timers, lists, weather, kiosk phone and printer, for a spare phone, tablet, TV or laptop. With a Windows download, and starters for Mac, Linux and Docker.

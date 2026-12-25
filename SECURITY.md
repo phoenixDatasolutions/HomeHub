@@ -21,4 +21,6 @@ Two options for a network with guests: `--lock-settings` lets only the computer 
 
 Please do not open a public issue. Use **Security → Report a vulnerability** on the GitHub page of this project. Only the newest version gets fixes.
 
+The folder `data` is `%LOCALAPPDATA%\HomeHub` with the Windows download, from version 1.0.0 on.
+
 The daily backups in `data/backups` hold the same keys as the settings themselves. They stay on the computer, and no page can download them. Do not share that folder.

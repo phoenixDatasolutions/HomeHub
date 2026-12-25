@@ -65,6 +65,26 @@ docker compose up -d
 
 **Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
 
+## Versions
+
+Every version, the newest first. The [changelog](CHANGELOG.md) has every change, and [All versions](https://phoenixdatasolutions.github.io/HomeHub/versions.html) has the files to download.
+
+| Version | What it brings |
+|---|---|
+| **1.0.0**<br>25 December 2026 | **A new look, all your music in one place, and updates that keep your data.** A calm design in white and blue with a dark theme, photos shown whole, 24 included photos, and your own songs. The Android app can now be updated without losing anything, and on Windows your photos and settings are kept outside the program folder. |
+| **0.7.2**<br>25 December 2026 | **The Android app to download,** as a test version. It also shows a code to join your Wi-Fi. Backups now include the calendar and the looks of StandBy. |
+| **0.7.1**<br>25 December 2026 | **The Android app, in testing:** one spare phone is the hub and the display, without a computer. A kiosk phone no longer stays dark after its screen was switched off and on. |
+| **0.7.0**<br>25 December 2026 | **The same controls everywhere.** Tiles for music, photos, kiosk phone and timers on the home page, with the main buttons right on them. A change on one screen shows on the others. |
+| **0.6.0**<br>25 December 2026 | **Sunrise alarm:** the bedside screen slowly gets light 10, 20 or 30 minutes before the alarm. |
+| **0.5.0**<br>25 December 2026 | **On this day:** photos from this day in earlier years come by more often. Screenshots are left out, and the photo folder may hold 30,000 pictures. |
+| **0.4.0**<br>25 December 2026 | **iPhone photos, videos and Live Photos** play on the photo frame just as they come from the phone. |
+| **0.3.0**<br>25 December 2026 | **Calendar and StandBy.** Your events with the holidays of 22 countries, and a bedside screen with six clock faces, widgets, timers, alarms and snooze. |
+| **0.2.0**<br>25 December 2026 | **Control from any device.** Brightness, volume and night for every photo frame, plus a world clock, messages, links, a status page, a sleep timer and daily backups. |
+| **0.1.1**<br>24 December 2026 | **Like an app on an iPhone or iPad:** opened from the home screen, the hub fills the screen and has its own icon. |
+| **0.1.0**<br>24 December 2026 | **The first version:** photo frame, music, timers, lists, weather, kiosk phone and printer, for Windows, Mac, Linux and Docker. |
+
+Take the newest one: only it gets repairs. How to update is under [First steps](#first-steps).
+
 ## Options
 
 | Option | Meaning |

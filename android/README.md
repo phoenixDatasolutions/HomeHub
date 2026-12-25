@@ -6,6 +6,7 @@ One spare phone or tablet is the hub and the display. The app holds the same hub
 - At first only the phone itself can open the hub. A switch on the welcome page lets the other devices on the Wi-Fi in and shows a code to scan. The settings can only be changed on the phone.
 - The tile **This phone** has its battery, brightness, volume, night and light sensor. FreeKiosk is not needed.
 - It keeps running behind other apps and starts again after a restart. As the home screen of the phone it also opens by itself.
+- New versions install over the old one and keep your photos, songs, lists and settings. The test version 0.7.2 is an app of its own, so its photos and settings do not move over. What each version brings is in the [list of versions](../README.md#versions).
 - Not in the app: printing and the test page. They need a computer. An iPhone can show the hub, but cannot run it.
 
 ## How it is made

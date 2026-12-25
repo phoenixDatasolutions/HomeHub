@@ -7,8 +7,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "https://github.com/phoenixDatasolutions/HomeHub"
 SITE = "https://phoenixdatasolutions.github.io/HomeHub/"
 TEST_APP = "0.7.2"                      # the only version that had a test version of the Android app
-BEFORE = [("0.1.1", "24 December 2026", ["Opens like an app from the home screen of an iPhone or iPad."]),
-          ("0.1.0", "24 December 2026", ["The first version: photo frame, music, timers, lists, weather, kiosk phone and printer, with a Windows download and starters for Mac, Linux and Docker."])]
 
 
 def text(s):
@@ -23,8 +21,7 @@ def versions():
     """[(number, date, [(heading, [lines])])], the newest first."""
     with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
         parts = re.split(r"^## (\d+\.\d+\.\d+), (.+)$", f.read(), flags=re.M)[1:]
-    out = [(n, day, [(h, re.findall(r"^- (.+)$", b, re.M)) for h, b in zip(*[iter(re.split(r"^### (.+)$", body, flags=re.M)[1:])] * 2)]) for n, day, body in zip(*[iter(parts)] * 3)]
-    return out + [(n, day, [("Added", lines)]) for n, day, lines in BEFORE]
+    return [(n, day, [(h, re.findall(r"^- (.+)$", b, re.M)) for h, b in zip(*[iter(re.split(r"^### (.+)$", body, flags=re.M)[1:])] * 2)]) for n, day, body in zip(*[iter(parts)] * 3)]
 
 
 def page():
@@ -65,7 +62,7 @@ def page():
 <h1>All versions</h1>
 <p>Take the newest one: the older ones lack later repairs. Everything is free. Each release page has checksums, so you can check a file.</p>
 <p>The Android app is for Android 7 and newer. Open the file on the phone and allow your browser to install apps for this once. From 1.0.0 on, each version installs over the one before and keeps your photos and settings. The test version 0.7.2 is an app of its own: remove it when you have the new one.</p>
-<p>On a computer, put your folder <code>data</code> next to the new version to keep your photos and settings. On a Mac, on Linux or with Docker, follow <a href="{REPO}#get-it">the guide</a>.</p>
+<p>On Windows, keep the old version until you have started the new one: 1.0.0 and later find your photos and settings and copy them. On a Mac, on Linux or with Docker, follow <a href="{REPO}#get-it">the guide</a>.</p>
 {chr(10).join(out)}
 </main>
 {SIGN}
