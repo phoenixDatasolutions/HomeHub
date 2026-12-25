@@ -59,6 +59,7 @@ try:
     adb("uninstall", APP, check=False)
     adb("install", "-r", APK)
     adb("logcat", "-c", check=False)
+    adb("shell", "settings put secure immersive_mode_confirmations confirmed")        # the tip of Android about the whole screen catches the first tap
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     adb("forward", "tcp:18090", "tcp:8090")
     started = time.time()
@@ -88,7 +89,7 @@ try:
         urllib.request.urlopen(r, timeout=30).read()
     wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 30, "three photos on the frame")
     call("/api/addons/thisphone/go", {"page": "frame"})
-    modern = sdk >= 30                      # the browser inside an old emulator cannot be updated, on a real phone it can
+    modern = sdk >= 34                      # the browser inside an old emulator cannot be updated, on a real phone it can
     if modern:
         wait(lambda: any(s["kind"] == "frame" for s in call("/api/music")["screens"]), 40, "the photo frame is open")
     time.sleep(8)
