@@ -289,6 +289,7 @@ class Hub:
         self.lights = Screens(self)
         self.backups = Backups(self)
         self.notices = {}               # one for each add-on, the newest last
+        self.device = None              # in the Android app: the phone the hub runs on
 
     # -- storage and settings ------------------------------------------------
     def store(self, name):

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kiosk phone</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#phone{margin-top:24px}</style></head><body><main>
-<h1>Kiosk phone</h1>
+<h1 id="name">Kiosk phone</h1>
 <div id="phone"></div>
 <div id="desk" hidden>
 <h2>Show on it</h2>
@@ -15,7 +15,7 @@ import {$, post, act, bar, listen, toast, controls} from '/web/hub.js';
 bar();
 const api = '/api/addons/kiosk/', hub = controls();
 Controls.mount($('#phone'), 'phone', {size: 'page'});
-const desk = () => { const s = Controls.get('phone'); $('#desk').hidden = !s || !!s.off; };
+const desk = () => { const s = Controls.get('phone'); $('#desk').hidden = !s || !!s.off; if (s?.name) $('#name').textContent = document.title = s.name; };
 $('#frame').onclick = act(async () => { await post(api + 'frame'); toast('The photo frame is opening on the phone'); });
 $('#standby').onclick = act(async () => { await post(api + 'frame', {page: 'standby'}); toast('StandBy is opening on the phone'); });
 $('#say').onsubmit = act(async e => { e.preventDefault(); const i = e.target.elements.text; await post(api + 'say', {text: i.value}); i.value = ''; toast('Said on the phone'); });
