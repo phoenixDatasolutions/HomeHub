@@ -472,7 +472,25 @@ class Hub:
     def addon_settings(self, id):
         return self.config.get("addons", {}).get(id, {}).get("settings", {})
 
+    only = None         # the Android app as a screen of another hub: the add-ons that still work. Everything else rests, and nothing is deleted.
+
+    def only_run(self, ids):
+        """These add-ons and no others, or with None all of them again, as they were switched on."""
+        was = self.active()
+        if ids is not None and self.music.playing:
+            self.music.command("pause", {})
+        self.only = ids
+        now = self.active()
+        for a in was:
+            if a not in now:
+                self._guard(a, a.stop)
+        for a in now:
+            if a not in was:
+                self._guard(a, a.start)
+
     def is_on(self, addon):
+        if self.only is not None:
+            return addon.id in self.only
         return self.config.get("addons", {}).get(addon.id, {}).get("on", addon.enabled)
 
     @staticmethod

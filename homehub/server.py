@@ -227,6 +227,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def find(self, req):
         hub, p = self.hub, req.path
+        # A page of another site may ask without that header, but neither for news nor for changes. (Signing in to a service comes back by a link.)
+        if p.startswith("/api/") and self.headers.get("Sec-Fetch-Site") == "cross-site" and self.headers.get("Sec-Fetch-Mode") != "navigate":
+            raise HubError("Another web site cannot use the hub", 403)
+        if hub.only is not None and not re.match(r"/web/|/(a|api/addons)/(%s)(/|$)" % "|".join(hub.only), p):
+            if p in PAGES:
+                return Response(b"", "text/html", 302, headers={"Location": "/a/" + min(hub.only)})
+            raise HubError("This device is a screen of another hub", 409)
         if req.method == "POST":
             # Other web sites cannot send this header, so they cannot press buttons in the hub.
             if self.headers.get("X-Hub") != "1":
@@ -305,7 +312,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if name in ("localhost", "127.0.0.1", "[::1]", "") and (self.hub.listens in ("127.0.0.1", "::1") or lan_address().startswith("127.")):
             return {"url": "", "code": ""}
         url = self.hub_address(req)
-        return {"url": url, "code": qr_code(url)}
+        return {"url": url, "code": qr_code(url), "add": "/a/screens" if any(a.id == "screens" for a in self.hub.active()) else ""}
 
     def get_api_remote(self, req):
         return self.remote(req)

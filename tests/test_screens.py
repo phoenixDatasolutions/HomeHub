@@ -20,7 +20,7 @@ from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
 PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
-         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer"}
+         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer", "screens": "/a/screens"}
 
 
 def scene(w, h, n):
@@ -665,6 +665,76 @@ def test_a_song_goes_on_where_it_was_on_the_frame_opened_instead(look, place):
         assert m.playing and m.speaker != "the music page" and "seek 41" in frame.js("did")
     finally:
         m.command("clear", {})
+
+
+@pytest.fixture
+def tablets(place, tmp_path, monkeypatch):
+    """Two pretend tablets that have joined this hub."""
+    from test_link import Tablet, joined
+    s, was = place.addons["screens"], place.listens
+    monkeypatch.setattr(sys.modules[type(s).__module__], "lan_address", lambda: "192.168.1.10")
+    place.listens = "0.0.0.0"
+    two = [Tablet(tmp_path, "Kitchen tablet"), Tablet(tmp_path, "Phone next to the bed")]
+    two[1].now.update(battery=34, charging=False, page="standby", light=10)
+    for t in two:
+        t.id = joined(place, t)
+    yield two
+    for t in two:
+        t.screen.stop()
+    for x in list(s.known()):
+        send(place, "/api/addons/screens/remove", json.dumps({"id": x["id"]}).encode())
+    place.listens = was
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_the_page_with_all_screens(look, place, tablets, size):
+    p, first = look("/a/screens", size), "[data-screen='" + tablets[0].id + "'] "
+    p.until("document.querySelectorAll('#list .card').length === 2 && document.querySelector(\"" + first + "[data-do=light]\")?.value === '50'")
+    p.no_sideways()
+    p.shot(f"screens {size}")
+    assert "Battery 80%, charging" in p.text(first) and "Battery 34%" in p.text(f"[data-screen='{tablets[1].id}']")
+    p.click(first + "[data-page=home]")
+    place_wait(lambda: {"page": "home"} in tablets[0].done)
+    p.until("document.querySelector(\"" + first + "[data-page=home]\").getAttribute('aria-pressed') === 'true'")
+    p.js("(i => { i.value = 85; i.dispatchEvent(new Event('change')); })(document.querySelector(\"" + first + "[data-do=volume]\"))")
+    place_wait(lambda: tablets[0].now["volume"] == 85)
+    assert tablets[1].now["volume"] == 30, "only this one"
+    p.click("#alloff")
+    place_wait(lambda: not tablets[0].now["on"] and not tablets[1].now["on"])
+    tablets[1].screen.stop()
+    tablets[1].screen.thread.join(10)       # its last question still waited for an answer
+    place.addons["screens"].live[tablets[1].id]["seen"] -= 60
+    p.click("#allon")
+    p.until("[...document.querySelectorAll('body *')].some(e => !e.children.length && e.textContent.includes('Phone next to the bed does not answer'))")
+    p.until("document.querySelector(\"[data-screen='" + tablets[1].id + "'] .who\").innerText.includes('Not connected')")
+    p.js("window.confirm = () => true")
+    p.js("document.querySelector(\"[data-screen='" + tablets[1].id + "'] details\").open = true")
+    p.click("[data-screen='" + tablets[1].id + "'] details button:nth-of-type(2)")
+    p.until("document.querySelectorAll('#list .card').length === 1")
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_add_a_screen_with_the_code_on_the_page(look, place, tablets, size, tmp_path):
+    from homehub import link
+    from test_link import Tablet
+    p, s = look("/a/screens", size), place.addons["screens"]
+    p.click("#new")
+    p.until("document.querySelector('#code svg path')")
+    assert p.js("(r => r.width >= 180 && Math.abs(r.width - r.height) < 1)(document.querySelector('#code svg').getBoundingClientRect())")
+    p.no_sideways()
+    p.shot(f"add a screen {size}")
+    third = Tablet(tmp_path, "New one")
+    third.screen.read(link.write_code(place.url, "Home", s.code["secret"]))
+    third.screen.join("New one")
+    try:
+        p.until("document.querySelectorAll('#list .card').length === 3 && !document.querySelector('#code svg')")
+        p.until("[...document.querySelectorAll('body *')].some(e => !e.children.length && e.textContent === 'New one has joined')")
+        p.click("#new")
+        p.until("document.querySelector('#code svg path')")
+        p.click("#stop")
+        place_wait(lambda: s.code is None)
+    finally:
+        third.screen.stop()
 
 
 # Like the player of YouTube: it takes a while, and says nothing any more once its place on the page is gone.

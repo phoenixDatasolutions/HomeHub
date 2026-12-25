@@ -89,6 +89,7 @@ def joined(main, t):
     t.screen.read(code(main))
     t.screen.join(t.name)
     until(lambda: t.screen.ok and main.addons["screens"].known())
+    until(lambda: any(s["name"] == t.name for s in main.addons["screens"].known()))
     return next(s["id"] for s in main.addons["screens"].known() if s["name"] == t.name)
 
 
@@ -261,7 +262,9 @@ def test_after_a_restart_of_the_hub_the_screen_comes_back(main, tablet, tmp_path
     assert not s.there(id)
     tablet.screen.retry()
     until(lambda: s.there(id) and tablet.screen.ok, 12)
-    names = main.backups.read(main.backups.make())
+    main.config.set("volume", 40)            # something to keep
+    assert main.backups.make()
+    names = main.backups.read(main.backups.list()[0]["name"])
     assert not any("screens" in n or json.dumps(s.known()[0]["key"]).encode() in data for n, data in names.items()), "the keys are in no backup"
 
 

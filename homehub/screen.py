@@ -21,7 +21,7 @@ class Screen:
     def __init__(self, store, state, do, changed=lambda: None, wait=WAIT):
         """store: a file of its own for the key. state(): how the device is. do(orders): carry them out. changed(): show something else."""
         self.store, self.state, self.do, self.changed, self.wait = store, state, do, changed, wait
-        self.offer, self.run, self.ok, self.why = None, None, False, ""
+        self.offer, self.wrong, self.run, self.ok, self.why = None, "", None, False, ""       # wrong: what is the matter with a code
         self.again = threading.Event()
         self.web = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
@@ -32,6 +32,7 @@ class Screen:
     # -- joining ---------------------------------------------------------------
     def read(self, text):
         """The code was scanned. Nothing happens until the person says yes."""
+        self.offer, self.wrong = None, ""
         self.offer = link.read_code(text)
         return {"url": self.offer["url"], "name": self.offer["name"]}
 
@@ -47,20 +48,21 @@ class Screen:
         self.stop()
         self.offer = None
         k = link.key(s, "for good", str(b["screen"]), mine, str(b["random"])).hex()
-        self.store.set("hub", {"url": o["url"], "name": link.tidy(b.get("hub"), o["name"]), "screen": b["screen"], "key": k})
+        self.store.set("hub", {"url": o["url"], "name": link.tidy(b.get("hub"), o["name"]), "screen": b["screen"], "me": link.tidy(name, "Screen"), "key": k})
         self.start()
 
     def leave(self):
         """Not a screen any more. Only the key is forgotten."""
         self.stop()
-        self.offer = None
+        self.offer, self.wrong = None, ""
         self.store.set("hub", None)
 
     # -- staying connected -----------------------------------------------------
     def start(self):
         if self.hub and not self.run:
             self.run, self.ok, self.why = object(), False, ""
-            threading.Thread(target=self.follow, args=(self.run,), daemon=True, name="screen").start()
+            self.thread = threading.Thread(target=self.follow, args=(self.run,), daemon=True, name="screen")
+            self.thread.start()
 
     def stop(self):
         self.run, self.ok = None, False

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A screen of another hub</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
+<style>
+main{max-width:560px;min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}.card>.round{margin-bottom:14px}h1{overflow-wrap:anywhere}
+.line{margin-top:18px}.at{overflow-wrap:anywhere}ul{margin:8px 0;padding-left:20px}[hidden]{display:none!important}
+</style></head><body><main>
+<section class="card" id="ask" hidden>
+  <h1>Show &ldquo;<span class="hubname"></span>&rdquo; on this device?</h1>
+  <p class="at soft"></p>
+  <p>This device becomes a screen of that hub: it shows the photos, the music and everything else from there, and can be controlled from there. Say yes only when this is your own hub.</p>
+  <p>Photos, music, lists and settings that are on this device stay on it. You can go back at any time.</p>
+  <div id="stops" hidden><p><b>These do not ring here while it is a screen:</b></p><ul></ul></div>
+  <form id="join"><label><span>Name of this device</span><input name="name" maxlength="40" autocomplete="off" required></label>
+  <div class="line"><button class="main">Yes, join</button><button type="button" id="no">Not now</button></div></form>
+</section>
+<section class="card" id="wrong" hidden><h1>This did not work</h1><p id="reason"></p><div class="line"><button class="main" id="ok">OK</button></div></section>
+<section class="card" id="screen" hidden>
+  <h1 id="state" role="status"></h1>
+  <p id="more"></p><p class="at soft"></p>
+  <div class="line"><button class="main" id="show">Show the hub</button><button id="again">Try again</button></div>
+  <p class="soft" style="margin-top:26px">Photos, music, lists and settings of this device are still here.</p>
+  <button id="leave">Use this device as its own hub again</button>
+</section>
+</main><script type="module">
+import {$, h, get, post, act} from '/web/hub.js';
+const api = '/api/addons/thisphone/', wait = new URLSearchParams(location.search).has('wait'); let asked = false, left = false;
+const say = (q, t) => { for (const e of document.querySelectorAll(q)) e.textContent = t; };
+async function load() {
+  const s = await get(api + 'role'), at = s.offer || s.hub;
+  if (!at && !s.wrong) return location.replace('/a/thisphone');
+  $('#wrong').hidden = !s.wrong; $('#ask').hidden = !!s.wrong || !s.offer; $('#screen').hidden = !!s.wrong || !!s.offer;
+  $('#reason').textContent = s.wrong; if (at) { say('.hubname', at.name); say('.at', at.url); }
+  if (s.offer && !asked) { asked = true; $('#join').elements.name.value = s.model || 'Tablet'; $('#stops').hidden = !s.stops.length; $('#stops ul').replaceChildren(...s.stops.map(t => h('li', {}, t))); }
+  if (s.offer || !s.hub) return;
+  $('#state').textContent = s.ok ? 'Connected to ' + s.hub.name : s.why === 'unknown' ? s.hub.name + ' does not know this screen any more' : 'Looking for ' + s.hub.name + ' \u2026';
+  $('#more').textContent = s.ok ? 'This device is its screen \u201c' + s.hub.me + '\u201d.' : s.why === 'unknown' ? 'It was removed there. To join again, open Screens on the main hub, add a screen and scan the new code with the camera of this device.' : 'It must be switched on and in the same Wi-Fi. This device keeps trying.';
+  $('#show').hidden = !s.ok; $('#again').hidden = s.ok;
+  if (s.ok && (wait || joined) && !left) { left = true; await post(api + 'go', {}); }
+}
+let joined = false;
+$('#join').onsubmit = e => { e.preventDefault(); act(async () => { await post(api + 'join', {name: $('#join').elements.name.value}); joined = true; await again(); })(); };
+/* the hub of this device starts again right after this, without the other devices or with them */
+async function again() { for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { await load(); if (left) return; } catch {} } }
+$('#no').onclick = $('#ok').onclick = act(async () => { await post(api + 'no', {}); await load(); });
+$('#show').onclick = act(() => post(api + 'go', {})); $('#again').onclick = act(async () => { await post(api + 'again', {}); await load(); });
+$('#leave').onclick = act(async () => { if (!confirm('This device stops being a screen, and its own hub starts again with everything it had.')) return; await post(api + 'leave', {}); await again(); });
+load(); setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 2000);
+</script></body></html>

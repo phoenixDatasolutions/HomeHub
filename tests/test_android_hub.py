@@ -43,6 +43,8 @@ class Android:
             self.light, self.follow = b["value"], False
         elif path == "/api/volume":
             self.sound = b["value"]
+        elif path == "/app/about":
+            return '{"model": "Pretend tablet", "android": "15", "version": "1.2.0", "wifi": 80, "page": "/frame"}'
         elif path == "/app/state":
             return '{"saver": true, "home": false}'
         elif path == "/api/tts":
@@ -55,7 +57,7 @@ def phone(tmp_path_factory):
     where, before = tmp_path_factory.mktemp("android"), {k: v for k, v in sys.modules.items() if k.split(".")[0] == "homehub"}
     code = where / "code"
     shutil.copytree(os.path.join(ROOT, "homehub"), code / "homehub", ignore=shutil.ignore_patterns("__pycache__", "tests.*", "printer.*"))
-    for f in ("thisphone.py", "thisphone.html"):
+    for f in ("thisphone.py", "thisphone.html", "joined.html"):
         shutil.copy(os.path.join(ROOT, "android", "hub", f), code / "homehub" / "addons" / f)
     for k in before:
         del sys.modules[k]
@@ -334,3 +336,99 @@ def test_the_page_waits_until_other_devices_can_come_in(phone, browser, monkeypa
         go.set()
         p.close()
         alone()
+
+
+@pytest.fixture
+def main_hub(phone, tmp_path, monkeypatch):
+    """Another device at home, with the real hub."""
+    from homehub.hub import Hub
+    from homehub.server import make_server
+    h = Hub(tmp_path / "main")
+    h.load_addons()
+    monkeypatch.setattr(sys.modules[type(h.addons["screens"]).__module__], "lan_address", lambda: "192.168.1.10")
+    server = make_server(h, "127.0.0.1", 0)
+    h.listens, h.url = "0.0.0.0", f"http://127.0.0.1:{server.server_address[1]}"
+    threading.Thread(target=server.serve_forever, args=(.05,), daemon=True).start()
+    yield h
+    for a in h.active():
+        a.stop()
+    server.shutdown()
+    server.server_close()
+
+
+def refused(path, body=None, headers=None):
+    r = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", None if body is None else json.dumps(body).encode(), headers or {"X-Hub": "1"})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(r, timeout=5)
+    return e.value.code
+
+
+def test_a_screen_of_another_hub_and_back(phone, main_hub):
+    """The camera of the tablet reads the code of the main hub. Nothing of the tablet is lost on the way there and back."""
+    from homehub import link
+    hub, java, where = phone
+    own, role = hub.run["hub"], "/api/addons/thisphone/"
+    timers, screens = own.addons["timers"], main_hub.addons["screens"]
+    timers.data.set("alarms", [{"id": "a", "time": "06:30", "label": "School", "days": [], "on": True}])
+    own.save_addon("youtube", on=True)
+    keep = lambda: {n: (where / "hub" / n).read_bytes() for n in os.listdir(where / "hub") if n.endswith(".json") and n != "thisphone_app.json"}
+    before, on = keep(), {a.id for a in own.active()}
+    urllib.request.urlopen(urllib.request.Request(main_hub.url + "/api/addons/screens/code", b"{}", {"X-Hub": "1"}), timeout=5).close()
+    code = link.write_code(main_hub.url, "Our home", screens.code["secret"])
+    try:
+        assert hub.offer(code) == "/a/thisphone" and "Yes, join" in call("/a/thisphone")
+        s = call(role + "role")
+        assert s["offer"] == {"name": "Our home", "url": main_hub.url} and s["stops"] == ["06:30 School"] and s["model"] == "Pretend tablet"
+        assert not screens.known() and own.only is None, "only a question until the person says yes"
+        call(role + "no", {})
+        assert "Your hub is ready" in call("/a/thisphone")
+        hub.offer(code)
+        call(role + "join", {"name": "Kitchen"})
+        until(lambda: call(role + "role")["ok"] and hub.run["server"].server_address[0] == "127.0.0.1")
+        assert [a.id for a in own.active()] == ["thisphone"] and timers.run is None, "its alarms rest"
+        assert hub.first_page() == main_hub.url + "/frame?name=Kitchen"
+        call(role + "go", {})
+        assert java.asked[-1] == ("/api/url", {"hub": main_hub.url, "url": "/frame?name=Kitchen"})
+        state = lambda: screens.public(screens.known()[0])
+        until(lambda: state()["state"].get("battery") == 90)
+        assert state()["name"] == "Kitchen" and state()["state"]["page"] == "frame" and state()["state"]["android"] == "15"
+        # Only the page to set it up answers, and only here.
+        for path in ("/api/home", "/api/settings", "/api/frame", "/api/music", "/api/addons/timers/state", "/a/timers"):
+            assert refused(path) == 409, path
+        assert "Yes, join" in call("/"), "every page leads to the page of this device"
+        assert refused(role + "leave", {}, {"X-Hub": "1", "Origin": main_hub.url}) == 403, "a page of the main hub cannot change it"
+        assert refused(role + "role", None, {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors"}) == 403
+        assert refused(role + "leave", {}, {"Origin": "null"}) == 403
+        # Orders from the main hub.
+        r = urllib.request.Request(main_hub.url + "/api/addons/screens/set", json.dumps({"id": "all", "light": 22, "volume": 33, "page": "standby", "find": True, "on": False}).encode(), {"X-Hub": "1"})
+        urllib.request.urlopen(r, timeout=5).close()
+        until(lambda: java.light == 22 and java.sound == 33 and ("/api/screen/off", {}) in java.asked and ("/app/find", {}) in java.asked)
+        assert ("/api/url", {"hub": main_hub.url, "url": "/a/standby?screen=" + screens.known()[0]["id"]}) in java.asked
+        assert hub.first_page().startswith(main_hub.url + "/a/standby")
+        # And back, without asking the main hub.
+        old = hub.run["server"]
+        call(role + "leave", {})
+        until(lambda: hub.run["server"] is not old and call("/api/home")["cards"])
+        assert {a.id for a in own.active()} == on and timers.run and keep() == before
+        assert "Your hub is ready" in call("/a/thisphone")
+        assert json.loads((where / "screen.json").read_text())["hub"] is None
+    finally:
+        if hub.run["hub"].device.screen.hub:
+            hub.run["hub"].device.screen.leave()
+            hub.run["hub"].device.role()
+            time.sleep(.6)
+        own.save_addon("youtube", on=False)
+        timers.data.set("alarms", [])
+        java.asked.clear()
+
+
+def test_a_wrong_code_for_the_tablet(phone):
+    from homehub import link
+    hub, java, where = phone
+    for code, says in (("homehub://join?v=1&hub=http%3A%2F%2Fevil.example&name=x#" + link.new_secret(), "not at home"), ("homehub://join?v=1", "not complete"),
+                       (link.write_code(f"http://127.0.0.1:{PORT}", "Me", link.new_secret()), "this device itself")):
+        hub.offer(code)
+        s = call("/api/addons/thisphone/role")
+        assert says in s["wrong"] and s["offer"] is None
+        call("/api/addons/thisphone/no", {})
+    assert "Your hub is ready" in call("/a/thisphone")

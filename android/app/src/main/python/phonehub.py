@@ -5,17 +5,22 @@ import json
 import os
 import sys
 import threading
+import urllib.parse
 
 PORT = 8090
+WAITING = "/a/thisphone?wait"
+THERE = {"frame": "/frame?name={name}", "standby": "/a/standby?screen={id}", "home": "/"}         # what this device shows as a screen of another hub
 run = {"server": None, "hub": None}
 
 
 class Device:
     port = PORT
 
-    def __init__(self, java, store, wifi):
+    def __init__(self, java, store, wifi, keys):
+        from homehub.screen import Screen
         self.java, self.store, self.wifi = java, store, wifi
-        self.defaults = {"shared": False, "start": "welcome", "boot": True}
+        self.defaults = {"shared": False, "start": "welcome", "boot": True, "page": "frame"}
+        self.screen = Screen(keys, self.tell, self.obey, self.turned)
 
     def ask(self, path, body=None):
         from homehub.addon import HubError
@@ -35,13 +40,66 @@ class Device:
         self.set("shared", on)
         threading.Timer(.4, serve).start()
 
+    # -- as a screen of another hub ----------------------------------------------
+    def role(self):
+        """After joining or leaving a main hub. The answer to this request goes out first."""
+        run["hub"].only_run({"thisphone"} if self.screen.hub else None)
+        threading.Timer(.4, serve).start()
+
+    def tell(self):
+        """How this device is, for the main hub."""
+        from homehub.addon import HubError
+        try:
+            s, more = self.ask("/api/status"), self.ask("/app/about")
+        except HubError:
+            return {}
+        part = lambda k: s.get(k) or {}
+        page = {"/frame": "frame", "/a/standby": "standby", "/": "home"}.get(more.get("page"))
+        return {"battery": part("battery").get("level"), "charging": part("battery").get("charging"), "warm": part("battery").get("temperature"), "light": part("screen").get("brightness"),
+                "on": part("screen").get("on"), "volume": part("audio").get("volume"), "follow": part("autoBrightness").get("enabled"), "storage": part("storage").get("usedPercent"),
+                "page": page, **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
+
+    def obey(self, orders):
+        from homehub.addon import HubError
+        ways = {"light": lambda v: self.ask("/api/brightness", {"value": v}), "volume": lambda v: self.ask("/api/volume", {"value": v}),
+                "follow": lambda v: self.ask("/api/autoBrightness/" + ("enable" if v else "disable")), "on": lambda v: self.ask("/api/screen/" + ("on" if v else "off")),
+                "page": self.show, "reload": lambda v: self.ask("/app/reload"), "find": lambda v: self.ask("/app/find")}
+        for k, v in orders.items():
+            try:
+                if k in ways:
+                    ways[k](v)
+            except HubError as e:           # the window may be closed. The others can still be done.
+                print("Not possible:", k, e)
+
+    def there(self):
+        h = self.screen.hub
+        return h["url"] + THERE.get(self.get("page"), "/").format(name=urllib.parse.quote(h["me"]), id=h["screen"])
+
+    def show(self, page=None):
+        """Open the main hub on this device."""
+        if page in THERE:
+            self.set("page", page)
+        self.ask("/api/url", {"hub": self.screen.hub["url"], "url": self.there()[len(self.screen.hub["url"]):]})
+
+    def turned(self):
+        """The main hub answers, or it does not any more. When it is back, the page that waits opens it."""
+        def missing():
+            from homehub.addon import HubError
+            if self.screen.hub and not self.screen.ok:
+                try:
+                    self.ask("/api/url", {"url": WAITING})
+                except HubError:
+                    pass                    # nobody looks at it
+        if not self.screen.ok:
+            threading.Timer(1 if self.screen.why == "unknown" else 45, missing).start()
+
 
 def serve():
     from homehub.server import make_server
     old, hub = run["server"], run["hub"]
     if old:
         old.leave()
-    shared = hub.device.get("shared")
+    shared = hub.device.get("shared") and not hub.device.screen.hub          # a screen of another hub answers nobody
     run["server"] = make_server(hub, "0.0.0.0" if shared else "127.0.0.1", PORT, locked=True)
     threading.Thread(target=run["server"].serve_forever, daemon=True).start()
 
@@ -77,14 +135,39 @@ def start(java, code, data):
     except Exception as e:
         print("HEIC photos are not possible:", e)
     hub = Hub(os.path.join(data, "hub"))
-    hub.device = Device(java, hub.store("thisphone_app"), Store(os.path.join(data, "wifi.json")))      # next to the hub's folder, so it is in no backup
+    hub.device = Device(java, hub.store("thisphone_app"), Store(os.path.join(data, "wifi.json")), Store(os.path.join(data, "screen.json")))      # these two are next to the hub's folder, so they are in no backup
     run["hub"] = hub
+    hub.only = {"thisphone"} if hub.device.screen.hub else None
     hub.load_addons()
     serve()
+    hub.device.screen.start()
     return PORT
 
 
+def offer(text):
+    """The camera of this device read the code of a main hub. Only a question comes up."""
+    from homehub.addon import HubError
+    from homehub.server import lan_address
+    s = run["hub"].device.screen
+    try:
+        if s.read(text)["url"] in (f"http://{lan_address()}:{PORT}", f"http://127.0.0.1:{PORT}"):
+            s.offer = None
+            raise HubError("This is the code of this device itself. Scan it with the device that should become a screen.")
+    except HubError as e:
+        s.wrong = str(e)
+    return "/a/thisphone"
+
+
+def network():
+    """The Wi-Fi came back, or it is another one."""
+    if run["hub"]:
+        run["hub"].device.screen.retry()
+
+
 def first_page():
+    d = run["hub"].device
+    if d.screen.hub:
+        return d.there() if d.screen.ok else WAITING
     return sys.modules["homehub.addons.thisphone"].PAGES.get(run["hub"].device.get("start"), "/a/thisphone")
 
 

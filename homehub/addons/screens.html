@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Screens</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
+<style>
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px;align-items:start}#list .card{margin:0;display:grid;gap:16px;min-width:0}
+.who{display:flex;gap:14px;align-items:center;min-width:0}.who div{min-width:0;flex:1}.who h2{margin:0;overflow-wrap:anywhere}.who p{margin:2px 0 0}.gone .who .round{opacity:.45}
+.shows{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.shows button{min-height:72px;flex-direction:column;gap:6px;padding:8px 4px;font-size:14.5px;border-radius:18px}.shows button[aria-pressed=true]{background:var(--lamp);color:var(--on-lamp)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0 14px}dt{color:var(--soft)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+#add{display:grid;gap:22px}@media(min-width:640px){#add.on{grid-template-columns:minmax(0,1fr) 260px}}#code svg{display:block;width:100%;max-width:260px;height:auto;aspect-ratio:1;border-radius:10px}#add ol{padding-left:22px;margin:10px 0;display:grid;gap:8px}[hidden]{display:none!important}
+.control .k-now{display:none}
+</style></head><body><main>
+<h1>Screens</h1>
+<p class="soft" id="none" hidden>Phones and tablets with the Home Hub app can show this hub. You see them all here and control them from here.</p>
+<section class="card" id="all" hidden><h2>All screens</h2><div class="shows" id="allshow"></div><div class="line"><button id="allon">Screens on</button><button id="alloff">Screens off</button></div></section>
+<div id="list"></div>
+<section class="card" id="add"><div><h2>Add a screen</h2>
+<div id="how"><p id="intro">Another phone or tablet becomes a screen of this hub.</p><button class="main" id="new">Add a screen</button></div>
+<div id="steps" hidden><ol><li>Install <b>Home Hub</b> on the other device and open it once.</li><li>Open its <b>camera</b> and point it at this code. Then tap the link that appears.</li><li>Say <b>Yes, join</b> there.</li></ol>
+<p class="soft">This code only adds a screen. It works once, until <b id="until"></b>.</p><button id="stop">Done</button></div></div>
+<div id="code" hidden></div></section>
+</main><script src="/web/controls.js"></script><script type="module">
+import {$, h, icon, get, post, act, bar, listen, toast, drawing, clock} from '/web/hub.js';
+bar();
+const api = '/api/addons/screens/', cards = new Map(), PAGES = [['frame', 'Photo frame', 'photo'], ['standby', 'StandBy', 'moon'], ['home', 'Home page', 'house']], kind = id => 'screen-' + id;
+const tell = act(async o => { const r = await post(api + 'set', o); if (r.gone?.length) toast(r.gone.join(', ') + (r.gone.length === 1 ? ' does' : ' do') + ' not answer'); });
+Controls.setup({problem: toast, page: () => '', refresh: () => load(), send: (k, what, v, s) => post(api + 'set', {id: k.slice(7), [what === 'mute' ? 'volume' : what]: what === 'mute' ? s.volume : v})});
+const shows = id => PAGES.map(([page, name, sign]) => h('button', {'data-page': page, onclick: () => tell({id, page})}, icon(sign), name));
+$('#allshow').append(...shows('all')); $('#allon').onclick = () => tell({id: 'all', on: true}); $('#alloff').onclick = () => tell({id: 'all', on: false});
+
+function card(s) {
+  Controls.KINDS[kind(s.id)] = {name: s.name, icon: 'phone', idle: '', light: 'Brightness of ' + s.name, volume: 'Volume of ' + s.name, switches: {follow: 'Follow the room', on: 'Screen on'}};
+  const c = {name: h('h2'), how: h('p', {class: 'soft', role: 'status'}), pages: h('div', {class: 'shows'}, shows(s.id)), about: h('dl'), box: h('div')};
+  c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.box, h('div', {class: 'line'}, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
+  c.root = h('section', {class: 'card', 'data-screen': s.id}, h('div', {class: 'who'}, h('span', {class: 'round'}, icon('phone')), h('div', {}, c.name, c.how)), c.here,
+    h('details', {}, h('summary', {}, 'About this device'), c.about, h('div', {class: 'line'},
+      h('button', {onclick: act(async () => { const name = prompt('Name of this screen', c.name.textContent); if (name?.trim()) { await post(api + 'name', {id: s.id, name}); await load(); } })}, 'Rename'),
+      h('button', {onclick: act(async () => { if (confirm(`Remove \u201c${c.name.textContent}\u201d? It cannot show or do anything for this hub any more. To join again it needs a new code.`)) { await post(api + 'remove', {id: s.id}); await load(); } })}, 'Remove'))));
+  Controls.mount(c.box, kind(s.id), {size: 'page'}); return c;
+}
+let asked = 0;
+async function load() {
+  const me = ++asked, d = await get(api + 'list'); if (me !== asked) return;
+  for (const [id, c] of cards) if (!d.screens.some(s => s.id === id)) { c.root.remove(); cards.delete(id); }
+  for (const s of d.screens) {
+    if (!cards.has(s.id)) { const c = card(s); cards.set(s.id, c); $('#list').append(c.root); }
+    const c = cards.get(s.id), i = s.state; c.name.textContent = s.name; c.root.classList.toggle('gone', !s.there); c.here.hidden = !s.there;
+    c.how.textContent = !s.there ? 'Not connected. Is it on, and is Home Hub open on it?' : [i.battery != null && `Battery ${i.battery}%`, i.charging && 'charging', i.on === false && 'screen off'].filter(Boolean).join(', ') || 'Connected';
+    for (const b of c.pages.children) b.setAttribute('aria-pressed', String(i.page === b.dataset.page));
+    Controls.push(kind(s.id), {name: s.name, light: i.light, volume: i.volume, follow: i.follow, on: i.on});
+    c.about.replaceChildren(...[['Device', i.model], ['Android', i.android], ['Home Hub', i.version], ['Wi-Fi', i.wifi != null && i.wifi + '%'], ['Storage used', i.storage != null && i.storage + '%'], ['Warmth', i.warm != null && i.warm + ' \u00b0C']].filter(x => x[1]).flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
+    c.about.hidden = !c.about.children.length;
+  }
+  $('#none').hidden = d.screens.length > 0; $('#all').hidden = d.screens.length < 2;
+  $('#new').hidden = !d.here; $('#intro').textContent = d.here ? 'Another phone or tablet becomes a screen of this hub.' : `To add one, open this page on the device the hub runs on. On a computer that is http://localhost:${d.port}/a/screens`;
+}
+let ends;
+function done() { clearTimeout(ends); $('#add').classList.remove('on'); $('#steps').hidden = $('#code').hidden = true; $('#how').hidden = false; $('#code').replaceChildren(); }
+$('#new').onclick = act(async () => {
+  const r = await post(api + 'code', {}); $('#code').replaceChildren(drawing(r.code, 'Code to add a screen')); $('#until').textContent = clock(new Date(Date.now() + r.seconds * 1000));
+  $('#add').classList.add('on'); $('#steps').hidden = $('#code').hidden = false; $('#how').hidden = true; clearTimeout(ends); ends = setTimeout(done, r.seconds * 1000);
+});
+$('#stop').onclick = act(async () => { done(); await post(api + 'no-code', {}); });
+listen({open: () => load().catch(e => toast(e.message)), devices: () => load().catch(() => {}), joined: d => { done(); toast(d.name + ' has joined'); }});
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 15000);
+</script></body></html>

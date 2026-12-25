@@ -54,7 +54,7 @@ let R = {};
 function remote(c) {
   if (!R.code) return c && part(c);
   const code = h('div', {class: 'code'}); code.append(drawing(R.code, 'Code with the address of this hub'));
-  return h('section', {class: 'part big join', id: 'remote'}, code, h('div', {}, h('h2', {}, c ? h('a', {href: c.page}, 'Open it on another device') : 'Open it on another device'), h('p', {}, 'Scan this with its camera. It must be on the same Wi-Fi.'), h('b', {}, R.url)));
+  return h('section', {class: 'part big join', id: 'remote'}, code, h('div', {}, h('h2', {}, c ? h('a', {href: c.page}, 'Open it on another device') : 'Open it on another device'), h('p', {}, 'Scan this with its camera. It must be on the same Wi-Fi.'), h('b', {}, R.url), R.add && h('p', {}, h('a', {href: R.add}, 'Phones and tablets with the app: control them as screens'))));
 }
 let C = [];
 const draw = () => { const w = C.find(c => c.id === 'weather' && /\d/.test(c.value)); outside(w); const own = C.find(c => c.id === 'thisphone'); $('#parts').replaceChildren(...[...C.filter(c => !TILED[c.id] && c !== w && c !== own).sort((a, b) => place(a) - place(b)).map(part), remote(own)].filter(Boolean)); tick(); };

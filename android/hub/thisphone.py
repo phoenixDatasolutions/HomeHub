@@ -16,13 +16,19 @@ def only_here(req):
     """For the phone itself, not for the devices it lets in."""
     if req.client not in ("127.0.0.1", "::1"):
         raise HubError("This can only be changed on the phone the hub runs on", 403)
+    if req.headers.get("Origin", "http://" + req.headers.get("Host", "")) != "http://" + req.headers.get("Host", ""):
+        raise HubError("Another page cannot change this", 403)
 
 
 class ThisPhone(Addon):
     id = "thisphone"
     name = "This phone is the hub"
     about = "Shows the address for your other devices, and keeps the hub running on this phone."
-    page = "thisphone.html"
+
+    @property
+    def page(self):
+        s = self.hub.device and self.hub.device.screen
+        return "joined.html" if s and (s.hub or s.offer or s.wrong) else "thisphone.html"
 
     def card(self):
         d = self.hub.device
@@ -84,8 +90,51 @@ class ThisPhone(Addon):
         if isinstance(b.get("shared"), bool) and b["shared"] != d.get("shared"):
             d.share(b["shared"])
 
+    # -- this device as a screen of another hub ----------------------------------
+    @route("GET", "role")
+    def role(self, req):
+        only_here(req)
+        d, s = self.hub.device, self.hub.device.screen
+        out = {"hub": s.hub and {"name": s.hub["name"], "url": s.hub["url"], "me": s.hub["me"]}, "ok": s.ok, "why": s.why, "wrong": s.wrong, "offer": s.offer and {"name": s.offer["name"], "url": s.offer["url"]}}
+        if s.offer:
+            try:
+                out["model"] = d.ask("/app/about").get("model", "")
+            except HubError:
+                out["model"] = ""
+            timers = next((a for a in self.hub.active() if a.id == "timers"), None)
+            out["stops"] = [f"{a['time']} {a['label']}".strip() for a in timers.alarms() if a["on"]] + [t["label"] or "Timer" for t in timers.timers] if timers else []
+        return out
+
+    @route("POST", "join")
+    def join(self, req):
+        only_here(req)
+        s = self.hub.device.screen
+        s.join(str(req.json().get("name") or "")[:40] or "Screen")
+        self.hub.device.role()
+
+    @route("POST", "no")
+    def no(self, req):
+        only_here(req)
+        s = self.hub.device.screen
+        s.offer, s.wrong = None, ""
+
+    @route("POST", "leave")
+    def leave(self, req):
+        """Its own hub again. This works without the main hub."""
+        only_here(req)
+        self.hub.device.screen.leave()
+        self.hub.device.role()
+
+    @route("POST", "again")
+    def again(self, req):
+        only_here(req)
+        self.hub.device.screen.retry()
+
     @route("POST", "go")
     def go(self, req):
+        if self.hub.device.screen.hub:
+            only_here(req)
+            return self.hub.device.show()
         page = req.json().get("page")
         if page not in PAGES:
             raise HubError("Unknown page")
