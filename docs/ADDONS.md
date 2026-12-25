@@ -76,7 +76,7 @@ In the page:
 
 ```html
 <link rel="stylesheet" href="/web/hub.css">
-<main><button id="open" class="main">Open</button></main>
+<main><h1>Front door</h1><section class="card"><button id="open" class="main">Open</button></section></main>
 <script type="module">
 import {$, post, act, bar, toast} from '/web/hub.js';
 bar();
@@ -85,6 +85,8 @@ $('#open').onclick = act(async () => { await post('/api/addons/door/open', {seco
 ```
 
 Always change things with `POST` through `post()`; that keeps other web sites out.
+
+`hub.css` brings the look of the hub, light and dark. Put what belongs together in a `.card`, and lists in `ul.rows`. A checkbox in `label.tick` is a switch; with the class `check` it is a round box for things that get done. For colors of your own, use the names at the top of [hub.css](../homehub/web/hub.css), such as `var(--lamp)` for what can be touched and `var(--soft)` for small texts.
 
 ## Tell the whole house
 

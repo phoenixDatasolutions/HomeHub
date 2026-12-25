@@ -18,5 +18,6 @@
         <item name="android:statusBarColor">@color/ground</item>
         <item name="android:navigationBarColor">@color/ground</item>
         <item name="android:colorAccent">#1C5DD0</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
