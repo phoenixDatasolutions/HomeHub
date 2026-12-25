@@ -14,8 +14,8 @@ COLORS = ["lamp", "coral", "rose", "violet", "sky", "leaf", "lime", "white"]
 WIDGETS = ["clock", "calendar", "weather", "hours", "world", "todo", "air", "music", "phone", "timer"]
 PAGES = ["clock", "widgets", "photos", "timers"]
 CHOICES = {"face": FACES, "color": COLORS, "page": PAGES, "left": WIDGETS, "right": WIDGETS, "hour24": [False, True],
-           "red": ["auto", "never", "always"], "sleep": [0, 1, 5, 15, 60], "sleep_when": ["dark", "always"]}
-START = {"face": "digital", "color": "lamp", "page": "clock", "left": "clock", "right": "weather", "hour24": False, "red": "auto", "sleep": 0, "sleep_when": "dark"}
+           "red": ["auto", "never", "always"], "sleep": [0, 1, 5, 15, 60], "sleep_when": ["dark", "always"], "sunrise": [0, 10, 20, 30]}
+START = {"face": "digital", "color": "lamp", "page": "clock", "left": "clock", "right": "weather", "hour24": False, "red": "auto", "sleep": 0, "sleep_when": "dark", "sunrise": 0}
 
 
 class Bedside:
@@ -28,6 +28,7 @@ class Bedside:
         except (OSError, ValueError):
             pass
         self.stirs, self.last, self.felt = 0, None, 0
+        self.seen, self.rises = {}, {}          # when each screen last asked, and the alarm its sunrise belongs to
 
     def save(self):
         with open(self.file + ".tmp", "w", encoding="utf-8") as f:
@@ -69,6 +70,21 @@ class Bedside:
             elif op == "reset":
                 w.update({"from": 0, "sum": 0, "laps": []})
             self.save()
+
+    def dawn(self, screen, alarm, now=None):
+        """How far the sunrise on this screen is: 0 in the dark, 1 when the alarm rings, None when there is none.
+        It is off until somebody chooses it, and only runs where StandBy is open. After the alarm it stays light for 10 minutes."""
+        now, screen = now or time.time(), self.screen(screen)
+        long = self.look(screen)["sunrise"] * 60
+        if not long or now - self.seen.get(screen, 0) > 60:
+            return None
+        if 0 <= now - self.rises.get(screen, 0) < 600:
+            return 1.0
+        if alarm and 0 < alarm - now <= long:
+            self.rises[screen] = alarm
+            return round(1 - (alarm - now) / long, 3)
+        self.rises.pop(screen, None)                # the alarm was switched off
+        return None
 
     def feel(self, light=None, near=None, push=None):
         """Sensors of the phone: a hand over it, a bump against the table or a lamp that goes on wakes the screen."""

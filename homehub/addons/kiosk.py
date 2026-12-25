@@ -105,10 +105,23 @@ class Kiosk(Addon):
     def night(self, seen):
         """Turn the phone's own light down for the night, and in the morning put it back as it was."""
         s, before = self.hub.lights.state(), self.data.get("before")
+        bed = next((a for a in self.hub.active() if a.id == "standby"), None)
+        rise = bed.dawn("phone") if bed else None
+        if rise is not None:                                    # the sunrise before an alarm
+            want = max(5, round(100 * rise))
+            if not before:
+                before = {"brightness": seen["brightness"], "follow": seen["follow"], "night": None}
+            if before["night"] is None or abs(want - before["night"]) >= 2:
+                self.data.set("before", dict(before, night=want))
+                self.light(want, seen["follow"])
+            return
         dark = self.setting("own_light") and s["night"] and (s["by_hand"] or not self.bright)
         if dark and not before:
             self.data.set("before", {"brightness": seen["brightness"], "follow": seen["follow"], "night": NIGHT[s["level"]]})
             self.light(NIGHT[s["level"]], seen["follow"])
+        elif dark and before["night"] not in NIGHT.values() and seen["brightness"] == before["night"]:     # after a sunrise in the middle of the night
+            self.data.set("before", dict(before, night=NIGHT[s["level"]]))
+            self.light(NIGHT[s["level"]], False)
         elif before and not dark:
             self.data.set("before", None)
             if seen["brightness"] == before["night"]:       # otherwise somebody chose another brightness, so leave it

@@ -20,6 +20,11 @@ class StandBy(Addon):
     def other(self, id):
         return next((a for a in self.hub.active() if a.id == id), None)
 
+    def dawn(self, screen):
+        timers = self.other("timers")
+        alarm = timers.coming() if timers else None
+        return self.bed.dawn(screen, alarm and alarm["at"])
+
     @route("GET", "state")
     def state(self, req):
         screen = self.bed.screen(req.query.get("screen"))
@@ -29,6 +34,7 @@ class StandBy(Addon):
         phone = battery if screen == "phone" else None
         if phone and req.query.get("asleep"):
             kiosk.stir(self.bed)
+        self.bed.seen[screen] = time.time()
         notice, call = self.hub.notice, None
         if notice:
             at = f"/api/addons/{notice['addon']}/"
@@ -44,7 +50,7 @@ class StandBy(Addon):
                 "look": self.bed.look(screen), "stirs": self.bed.stirs, "can_feel": bool(phone),
                 "night": lights["night"], "late": False, "lux": phone["lux"] if phone else None, "dimmed": bool(phone and kiosk.data.get("before")),
                 "phone": {"battery": battery["battery"], "charging": battery["charging"], "warm": battery["warm"]} if battery else None,
-                "today": self.hub.today(), "weather": weather.facts if weather else None, "alarm": timers.coming() if timers else None,
+                "today": self.hub.today(), "weather": weather.facts if weather else None, "alarm": timers.coming() if timers else None, "dawn": self.dawn(screen),
                 "events": calendar.agenda.next(4) if calendar else [], "cities": clocks.setting("cities") if clocks else [],
                 "todo": [{"id": i["id"], "text": i["text"]} for i in lists.items("todo") if not i["done"]] if lists else []}
 

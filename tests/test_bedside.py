@@ -68,3 +68,26 @@ def test_stopwatch(bed):
     assert bed.data["watch"]["sum"] == 35
     bed.watch("reset")
     assert bed.data["watch"] == {"from": 0, "sum": 0, "laps": []}
+
+
+def test_sunrise_before_an_alarm(bed):
+    now = 1_000_000.0
+    bed.seen["main"] = now
+    assert bed.dawn("main", now + 60, now) is None                  # off until somebody chooses it
+    bed.change("main", {"sunrise": 10})
+    assert bed.dawn("main", now + 601, now) is None and bed.dawn("main", None, now) is None
+    assert bed.dawn("main", now + 300, now) == .5 and bed.dawn("main", now + 6, now) == .99
+    assert bed.dawn("other", now + 300, now) is None                # each screen has its own choice
+    bed.seen["main"] = now + 310
+    assert bed.dawn("main", now + 90000, now + 310) == 1            # it stays light after the alarm
+    bed.seen["main"] = now + 1000
+    assert bed.dawn("main", now + 90000, now + 1000) is None
+
+
+def test_sunrise_ends_when_the_alarm_is_switched_off(bed):
+    now = 1_000_000.0
+    bed.change("main", {"sunrise": 20})
+    bed.seen["main"] = now
+    assert bed.dawn("main", now + 600, now) == .5
+    assert bed.dawn("main", None, now) is None and not bed.rises
+    assert bed.dawn("main", now + 600, now + 61) is None            # StandBy is not open any more

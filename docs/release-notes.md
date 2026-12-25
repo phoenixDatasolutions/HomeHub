@@ -4,12 +4,10 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
-New in 0.5.0:
-- **On this day:** photos from this day in earlier years come by more often, with "3 years ago today" on them. If there are none, you see those of the same week.
-- **No more screenshots** between your photos. They stay in your folder and are only left out of the frame. Photos you add on purpose are always shown.
-- **Large photo folders:** up to 30,000 pictures, with a different selection every day.
+New in 0.6.0:
+- **Sunrise alarm:** 10, 20 or 30 minutes before an alarm, StandBy slowly turns from black over deep red to a bright morning sky. The light of a kiosk phone goes up with it.
 
-The first two can be switched off in the settings.
+It is off until you choose it in the settings of StandBy, for each screen.
 
 **To update:** put your folder `data` next to the new version. Your settings and photos stay.
 

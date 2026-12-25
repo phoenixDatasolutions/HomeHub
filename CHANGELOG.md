@@ -2,6 +2,12 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## 0.6.0, 25 December 2026
+
+### Added
+
+- **Sunrise alarm**: 10, 20 or 30 minutes before an alarm, StandBy slowly turns from black over deep red to a bright morning sky. The light of a kiosk phone goes up with it, and afterwards goes back to how it was. Off until you choose it in the settings of StandBy, for each screen.
+
 ## 0.5.0, 25 December 2026
 
 ### Added

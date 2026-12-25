@@ -347,6 +347,26 @@ def test_standby_alarm_covers_the_screen(look, place, size):
     p.until("document.querySelector('#call').hidden && !S.timers.length")
 
 
+@pytest.mark.parametrize("size", ["hub phone", "small phone"])
+def test_standby_sunrise(look, place, size):
+    timers, bed = place.addons["timers"], place.addons["standby"].bed
+    p = look("/a/standby?screen=sun", size)
+    p.until("S && S.dawn === null && !rising()")                # off until somebody chooses it
+    bed.change("sun", {"sunrise": 10, "red": "always"})
+    real = timers.coming
+    try:
+        for left, name in ((420, "begins"), (15, "is nearly there")):
+            timers.coming = lambda: {"at": time.time() + left, "label": "Wake up"}
+            p.until(f"S.dawn > {1 - left / 600 - .02} && document.body.classList.contains('dawn') && !document.body.classList.contains('dark')")
+            p.js("new Promise(done => setTimeout(done, 3200))")         # the red of the night fades away
+            p.shot(f"the sunrise before an alarm {name} on the {size}")
+        assert p.js("document.body.classList.contains('day')")
+        timers.coming = lambda: None
+        p.until("!rising() && document.body.classList.contains('dark')")        # the alarm was switched off
+    finally:
+        timers.coming = real
+
+
 def test_standby_shows_messages(look, place):
     p = look("/a/standby?screen=message")
     p.until("S && !S.call")
