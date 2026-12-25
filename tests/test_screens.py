@@ -328,6 +328,75 @@ def test_playlists_and_favourites(look, place, monkeypatch):
         place.save_addon("youtube", on=False)
 
 
+def test_ticked_things_wait_below(look, place):
+    lists = place.addons["lists"]
+    before = lists.items("shopping")
+    lists.keep("shopping", [{"id": "a", "text": "Milk", "done": True}, {"id": "b", "text": "Bread", "done": False}])
+    try:
+        p, seen = look("/a/lists", "hub phone upright"), "[...document.querySelectorAll('#shopping li')].map(e => e.innerText.trim())"
+        p.until(seen + ".length === 1")
+        assert p.js(seen) == ["Bread"]
+        p.click("Show ticked (1)")
+        p.until(seen + ".length === 2")
+        assert p.js(seen) == ["Bread", "Milk"], "what is open comes first"
+        p.no_sideways()
+        p.js("document.querySelectorAll('#shopping input')[1].click()")
+        place_wait(lambda: not any(i["done"] for i in lists.items("shopping")))
+        p.until("document.querySelector('#shopping-more').hidden")
+    finally:
+        lists.keep("shopping", before)
+
+
+def test_a_known_timer_and_its_sound(look, place):
+    timers = place.addons["timers"]
+    p = look("/a/timers", "hub phone upright")
+    try:
+        timers.add({"label": "Cook eggs", "seconds": 240})
+        p.until("document.querySelector('#known')?.innerText.includes('4 min')")
+        timers.drop(timers.timers[-1]["id"])
+        p.js("window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { window.notes++; return start.apply(this, a); }")
+        p.click("Start Cook eggs")
+        place_wait(lambda: [t["label"] for t in timers.timers] == ["Cook eggs"])
+        p.no_sideways()
+        timers.ring("Cook eggs", time.time())
+        p.until("window.notes >= 3")
+        timers.ring(None)
+        time.sleep(.4)
+        notes = p.js("window.notes")
+        time.sleep(2.8)
+        assert p.js("window.notes") == notes, "quiet after Stop"
+        p.click("Forget Cook eggs")
+        p.until("document.querySelector('#again').hidden")
+    finally:
+        timers.ring(None)
+        for t in list(timers.timers):
+            timers.drop(t["id"])
+        timers.data.set("known", [])
+
+
+def test_photos_by_date(look, place):
+    """From the oldest to the newest, and after a restart it goes on where it was."""
+    order = [x["id"] for x in sorted(place.photos(), key=lambda x: (x["taken"] or 9e12))]
+    place.save_hub_settings({"order": "date", "look": "wall", "seconds": 3600})
+    seen = "[...document.querySelectorAll('.scene:last-child .tile')].map(e => e.dataset.id)"
+    try:
+        p = look("/frame", "hub phone")
+        p.until(seen + ".length > 0")
+        shown = p.js(seen)
+        for _ in range(3):
+            last = shown[-1]
+            p.js("document.querySelector('#on').click()")
+            p.until(seen + f".length > 0 && !{seen}.includes('{last}')")
+            shown += p.js(seen)
+        assert shown[0] == order[0] and shown == (order * 3)[:len(shown)], "one after the other, none left out"
+        p.js("location.reload()")
+        time.sleep(.5)
+        p.until(seen + ".length > 0")
+        assert p.js(seen)[0] == (order * 3)[len(shown)], "after a restart it goes on"
+    finally:
+        place.save_hub_settings({"order": "mix", "look": "mix", "seconds": 14})
+
+
 def test_the_code_for_another_device(look, place, monkeypatch):
     """On the home page, and on the photo frame after a tap. Not while only this device can open the hub."""
     import homehub.server as server

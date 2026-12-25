@@ -19,6 +19,7 @@
 .part h2{margin:0;font-size:17px;overflow-wrap:anywhere}.part h2 a{text-decoration:none}.part h2 a:after{content:"";position:absolute;inset:0;border-radius:24px}.part h2 a:focus-visible{outline:0}.part h2 a:focus-visible:after{outline:3px solid var(--lamp)}
 .part p{color:var(--soft);margin:2px 0 0;font-size:14.5px;line-height:1.35}.part .rows>li{min-height:48px;padding:4px 0}.part .rows,.part .line{position:relative;z-index:1}.part .rows{pointer-events:none}.part .rows a,.part .rows button{pointer-events:auto}
 .join{flex-direction:row;align-items:center;gap:18px}.join .code{flex:none;width:132px;height:132px;border-radius:10px;overflow:hidden}.join .code svg{display:block;width:100%;height:100%}.join b{display:block;margin-top:8px;overflow-wrap:anywhere;user-select:all;font-size:15.5px;position:relative;z-index:1}
+.part .rows .head{min-height:0;padding:14px 0 4px;color:var(--soft);font-size:14.5px;font-weight:600}.part .rows .head+li{border-top:0}
 .part .there{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.part .rows button{min-height:38px;padding:4px 16px}
 @media(min-width:1100px){.split{display:grid;grid-template-columns:1.15fr 1fr;gap:0 24px;max-width:1500px}.top{grid-column:1/-1}.window{position:sticky;top:20px;height:calc(100vh - 110px)}.tiles{padding-top:0}}
 </style></head><body>
@@ -34,7 +35,7 @@ const tick = () => { $('#time').textContent = clock(); $('#date').textContent = 
 function part(c) {
   const button = a => a.href ? /^(https?:\/\/|\/(?!\/))/i.test(a.href) && h('a', {class: 'button', href: a.href, target: a.href[0] === '/' ? null : '_blank', rel: 'noopener noreferrer'}, a.label) : h('button', {onclick: act(async () => { await post(`/api/addons/${c.id}/${a.post}`, a.body); cards(); })}, a.label), to = c.link || c.page;
   return h('section', {class: 'part' + (c.rows?.length || c.actions?.length ? ' big' : '')}, h('div', {class: 'is'}, h('span', {class: 'round'}, icon(c.icon)), h('div', {}, h('h2', {}, to ? h('a', {href: to}, c.value) : c.value), c.text && h('p', {}, c.text))),
-    !!c.rows?.length && h('ul', {class: 'rows'}, c.rows.map(r => h('li', {}, h('span', {class: 'grow'}, r.text, (r.note || r.zone) && h('small', {}, r.note)),
+    !!c.rows?.length && h('ul', {class: 'rows'}, c.rows.map(r => r.head ? h('li', {class: 'head'}, r.head) : h('li', {}, h('span', {class: 'grow'}, r.text, (r.note || r.zone) && h('small', {}, r.note)),
       r.zone ? h('span', {class: 'there', 'data-zone': r.zone, 'data-note': r.note || ''}) : r.until ? h('span', {'data-until': r.until}) : r.value && h('span', {}, r.value), r.action && button(r.action)))),
     !!c.actions?.length && h('div', {class: 'line'}, c.actions.map(button)));
 }

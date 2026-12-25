@@ -80,7 +80,7 @@ class MusicFolder(MusicSource):
                 if not dash:
                     artist, title = " / ".join(rel[:-1][-2:]), stem
                 id = hashlib.sha256((before + "/".join(rel)).encode()).hexdigest()[:20]
-                files[id] = {"path": path, "added": folder == self.added, "title": title, "artist": artist, "words": " ".join(rel).lower(),
+                files[id] = {"path": path, "added": folder == self.added, "title": title, "artist": artist, "folder": " / ".join(rel[:-1]), "by": artist if dash else (rel[:-1][-2:] or [""])[0], "words": " ".join(rel).lower(),
                              "art": "/api/addons/music_folder/art?id=" + cover_id if cover else ""}
 
     def track(self, id):
@@ -94,6 +94,29 @@ class MusicFolder(MusicSource):
             threading.Thread(target=self.scan, daemon=True).start()     # pick up new files
             return [self.track(i) for i in random.sample(list(self.files), min(50, len(self.files)))]
         return [self.track(i) for i, f in self.files.items() if all(w in f["words"] for w in words)][:100]
+
+    def group(self, by, name=None):
+        if by not in ("folder", "by"):
+            raise HubError("Choose folder or by")
+        return [(i, f) for i, f in self.files.items() if name is None or f[by] == name]
+
+    @route("GET", "groups")
+    def groups(self, req):
+        """The folders or the artists, with how many songs each has."""
+        by, out = req.query.get("by", ""), {}
+        for i, f in self.group(by):
+            g = out.setdefault(f[by], {"name": f[by], "songs": 0, "art": ""})
+            g["songs"], g["art"] = g["songs"] + 1, g["art"] or f["art"]
+        return sorted(out.values(), key=lambda g: (not g["name"], g["name"].casefold()))[:2000]
+
+    @route("GET", "songs")
+    def songs(self, req):
+        """The songs of one folder or artist, in order. With mix=1: all songs, mixed."""
+        if "mix" in req.query:
+            ids = random.sample(list(self.files), len(self.files))
+        else:
+            ids = [i for i, f in self.group(req.query.get("by", ""), req.query.get("name", ""))]
+        return [dict(self.track(i), source=self.id, source_name=self.name) for i in ids[:500]]
 
     @route("GET", "play")
     def play(self, req):

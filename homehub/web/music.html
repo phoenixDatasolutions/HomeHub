@@ -64,10 +64,18 @@ const songs = (list, more = () => null, alone = t => t.source === 'youtube') => 
 /* ---- playlists, favourites and what was played ---- */
 const inside = id => get('/api/addons/youtube/playlist?' + new URLSearchParams({id}));
 const playlists = (list, back) => list.map(p => h('li', {}, h('button', {class: 'pick grow', onclick: act(() => playlist(p, back))}, face({...p, artist: ['Playlist', p.artist].filter(Boolean).join(' \u00b7 ')})), heart(p)));
-async function playlist(p, back) {
-  const list = await inside(p.id);
-  $('#found').replaceChildren(h('h3', {}, p.title), h('div', {class: 'line'}, h('button', {class: 'main', onclick: act(() => cmd('play', {tracks: list}))}, 'Play all'), h('button', {onclick: act(async () => { await cmd('add', {tracks: list}); toast(list.length + ' songs added'); })}, 'Add all to the list'), heart(p),
-    back && h('button', {onclick: back}, 'Back to playlists')), h('ul', {class: 'rows'}, songs(list, undefined, () => false)));
+async function playlist(p, back, own) {
+  const list = own || await inside(p.id);
+  $('#found').replaceChildren(h('h3', {}, p.title), h('div', {class: 'line'}, h('button', {class: 'main', onclick: act(() => cmd('play', {tracks: list}))}, 'Play all'), h('button', {onclick: act(async () => { await cmd('add', {tracks: list}); toast(list.length + ' songs added'); })}, 'Add all to the list'), !own && heart(p),
+    back && h('button', {onclick: back}, own ? 'Back' : 'Back to playlists')), h('ul', {class: 'rows'}, songs(list, undefined, () => false)));
+  results(true); $('#find').scrollIntoView({block: 'nearest'});
+}
+/* Your own songs by folder, such as an album, or by artist. */
+const OWN = '/api/addons/music_folder/', nameless = {folder: 'Songs without a folder', by: 'Songs without an artist'};
+async function groups(by) {
+  const all = await get(OWN + 'groups?by=' + by);
+  $('#found').replaceChildren(h('h3', {}, by === 'by' ? 'Artists' : 'Folders'), h('ul', {class: 'rows'}, all.map(g => h('li', {}, h('button', {class: 'pick grow', onclick: act(async () => playlist({title: g.name || nameless[by]}, act(() => groups(by)), await get(OWN + 'songs?' + new URLSearchParams({by, name: g.name}))))},
+    face({title: g.name || nameless[by], art: g.art, artist: g.songs === 1 ? '1 song' : g.songs + ' songs'}))))));
   results(true); $('#find').scrollIntoView({block: 'nearest'});
 }
 let shownLists = '';
@@ -82,13 +90,13 @@ async function lists() {
 /* ---- where the music comes from ---- */
 const rooms = {
   music_folder(s, again) {
-    const list = h('ul', {class: 'rows'}), said = h('span', {role: 'status'}), all = h('button', {}, 'Shuffle all');
-    const load = act(async () => { const some = await search('', s.id); all.hidden = !some.length; list.replaceChildren(...songs(some.slice(0, 5))); });
-    all.onclick = act(async () => cmd('play', {tracks: await search('', s.id)}));
+    const list = h('ul', {class: 'rows'}), said = h('span', {role: 'status'}), all = h('button', {}, 'Shuffle all'), sorts = [['folder', 'Folders'], ['by', 'Artists']].map(([by, name]) => h('button', {onclick: act(() => groups(by))}, name));
+    const load = act(async () => { const some = await search('', s.id); for (const b of [all, ...sorts]) b.hidden = !some.length; list.replaceChildren(...songs(some.slice(0, 5))); });
+    all.onclick = act(async () => cmd('play', {tracks: await get(OWN + 'songs?mix=1')}));
     load();
     return [h('div', {class: 'line'}, h('label', {class: 'button main'}, 'Add songs', h('input', {type: 'file', accept: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav', multiple: true, hidden: true, onchange: act(async e => {
       const r = await sendFiles(e.target.files, f => '/api/addons/music_folder/add?name=' + encodeURIComponent(f.name), t => { said.textContent = t; });
-      e.target.value = ''; toast(r.bad || (r.done === 1 ? 'Song added' : r.done + ' songs added')); await load(); await again(); })})), all, h('a', {class: 'button', href: s.page}, 'Edit'), said), list];
+      e.target.value = ''; toast(r.bad || (r.done === 1 ? 'Song added' : r.done + ' songs added')); await load(); await again(); })})), all, ...sorts, h('a', {class: 'button', href: s.page}, 'Edit'), said), list];
   },
   radio(s, again) {
     const list = h('ul', {class: 'rows'}), api = '/api/addons/radio/';

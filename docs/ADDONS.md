@@ -27,7 +27,7 @@ class Hello(Addon):
 | `value` | The large text |
 | `text` | A line below it |
 | `icon` | `photo` `music` `weather` `list` `clock` `print` `phone` `house` `chat` `link` `globe` `sun` `moon` `sound` |
-| `rows` | A list of `{"text", "note", "value", "until", "zone", "action"}`. `until` is a unix time and becomes a countdown. `zone`, such as `Europe/London`, becomes the time there |
+| `rows` | A list of `{"text", "note", "value", "until", "zone", "action"}`. A row with only `head` is a small heading between the others. `until` is a unix time and becomes a countdown. `zone`, such as `Europe/London`, becomes the time there |
 | `actions` | Buttons: `{"label": "Lamp on", "post": "switch", "body": {"on": true}}` calls your route `switch`. `{"label": "Camera", "href": "http://…"}` opens a page |
 | `urgent` | `True` moves the card to the top |
 | `link` | Where the title leads, when you have no `page` |
