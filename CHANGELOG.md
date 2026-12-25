@@ -2,14 +2,12 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
-## Not released yet
+## 0.4.0, 25 December 2026
 
 ### Added
 
 - **iPhone photos, videos and Live Photos** from the photo folder. HEIC photos are shown like any other, videos play now and then without sound, and Live Photos move for a moment. Each can be switched off in the settings. The Windows download has everything in it.
 - Photo add-ons can give videos with `video()`.
-
-### Fixed
 
 ## 0.3.0, 25 December 2026
 
