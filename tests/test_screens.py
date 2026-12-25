@@ -1,4 +1,5 @@
 """The pages in a real browser, on screens of every size, with a pretend phone. Skipped when this computer has no Chrome, Edge or Chromium."""
+import calendar
 import io
 import json
 import os
@@ -337,8 +338,22 @@ FORECAST = {"current": {"temperature_2m": 27.4, "apparent_temperature": 28.1, "w
             "hourly": {"time": HOURS, "temperature_2m": [14 + 13 * max(0, 1 - abs(i % 24 - 14) / 9) for i in range(48)], "weather_code": [2] * 19 + [61] * 29, "precipitation_probability": [5] * 19 + [70] * 29}}
 
 
+class Then:
+    """StandBy goes by the clock of the hub, not by that of the page. So this one says 7:28 in London on 25 December 2026 too."""
+    late = calendar.timegm((2026, 12, 25, 7, 28, 0)) - time.time()
+
+    def time(self):
+        return time.time() + self.late
+
+
 @pytest.fixture
-def bedside_place(place, monkeypatch):
+def then(monkeypatch):
+    from homehub.addons import standby
+    monkeypatch.setattr(standby, "time", Then())
+
+
+@pytest.fixture
+def bedside_place(place, then, monkeypatch):
     """Made-up weather and two things to do."""
     from homehub.addons import weather
     monkeypatch.setattr(weather, "fetch_json", lambda url: {"current": {"us_aqi": 142}} if "air-quality" in url else FORECAST)
@@ -530,7 +545,7 @@ FACES = ["digital", "float", "flip", "analog", "solar", "words"]
 
 
 @pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "photo frame", "TV"])
-def test_standby_faces_fit(look, place, size):
+def test_standby_faces_fit(look, place, then, size):
     p = look("/a/standby?screen=test", size, zone="Asia/Kolkata", start=at(7, 28))
     p.until("first === false")
     for face, color in zip(FACES, ("lamp", "rose", "white", "sky", "coral", "leaf")):
