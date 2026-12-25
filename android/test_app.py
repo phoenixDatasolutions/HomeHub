@@ -1,4 +1,6 @@
-"""Tries the app on a connected phone or emulator. usage: test_app.py <app.apk> [folder for pictures]. It removes the test version of the app first, never the real one."""
+"""Tries the app on a connected phone or emulator. usage: test_app.py <app.apk> [folder for pictures] [--real]
+It removes the test version of the app first, never the real one.
+--real is for a phone somebody uses: no restart, the volume goes back, and the app is stopped at the end and does not start by itself."""
 import json
 import os
 import subprocess
@@ -7,7 +9,9 @@ import time
 import urllib.error
 import urllib.request
 
-APK, SHOTS = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "shots"
+REAL = "--real" in sys.argv
+ARGS = [a for a in sys.argv[1:] if a != "--real"]
+APK, SHOTS = ARGS[0], ARGS[1] if len(ARGS) > 1 else "shots"
 APP, MAIN = "io.github.phoenixdatasolutions.homehub.test", "io.github.phoenixdatasolutions.homehub.MainActivity"
 os.makedirs(SHOTS, exist_ok=True)
 
@@ -53,13 +57,29 @@ def listens():
     return [line.split()[1].split(":")[0] for line in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if line.split()[1].endswith(":1F9A") and line.split()[3] == "0A"]
 
 
+def tidy():
+    """Leave a real phone as it was."""
+    for path, body in (("/api/addons/kiosk/set", {"volume": loud}), ("/api/addons/thisphone/set", {"shared": False, "boot": False})):
+        try:
+            if loud is not None:
+                call(path, body)
+        except (OSError, urllib.error.URLError) as e:
+            print("Not put back:", path, e)
+    time.sleep(1)
+    adb("shell", "am", "force-stop", APP, check=False)
+    adb("forward", "--remove", "tcp:18090", check=False)
+
+
+loud = None
 T, sdk = time.time(), int(adb("shell", "getprop ro.build.version.sdk"))
 try:
     step(f"Android API {sdk}, {adb('shell', 'getprop ro.product.cpu.abi')}")
     adb("uninstall", APP, check=False)
     adb("install", "-r", APK)
     adb("logcat", "-c", check=False)
-    adb("shell", "settings put secure immersive_mode_confirmations confirmed")        # the tip of Android about the whole screen catches the first tap
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
+    if not REAL:
+        adb("shell", "settings put secure immersive_mode_confirmations confirmed")        # the tip of Android about the whole screen catches the first tap
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     adb("forward", "tcp:18090", "tcp:8090")
     started = time.time()
@@ -74,6 +94,7 @@ try:
 
     status = call("/api/addons/kiosk/status")
     step(f"this phone: {status}")
+    loud = status["volume"]
     assert status["name"] == "This phone" and status["brightness"] is not None
     call("/api/addons/kiosk/set", {"brightness": 40, "volume": 60})
     status = call("/api/addons/kiosk/status")
@@ -122,6 +143,12 @@ try:
     assert [t["label"] for t in call("/api/addons/timers/state")["timers"]] == ["Tea"]
     step("it keeps running behind other apps")
 
+    if REAL:
+        adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
+        time.sleep(8)
+        shot("6 opened again")
+        print("Everything works, without the restart", flush=True)
+        sys.exit()
     adb("reboot")
     adb("wait-for-device")
     wait(lambda: adb("shell", "getprop sys.boot_completed") == "1", 150, "the phone has started again")
@@ -136,10 +163,13 @@ try:
     log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "HomeHub:E")
     assert "FATAL" not in log, log[-3000:]
     print("Everything works", flush=True)
-except BaseException:
+except Exception:
     try:
         shot("problem")
         print(adb("logcat", "-d", "-t", "400", "python.stdout:V", "python.stderr:V", "AndroidRuntime:E", "HomeHub:V", "chromium:W", "*:S")[-9000:])
     except Exception as e:
         print("No log:", e)
     raise
+finally:
+    if REAL:
+        tidy()
