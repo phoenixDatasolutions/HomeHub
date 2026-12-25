@@ -2,7 +2,7 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
-## Not released yet
+## 0.7.0, 25 December 2026
 
 ### Added
 
@@ -14,6 +14,10 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 ### Changed
 
 - The kiosk phone shows a new brightness or volume on every screen at once.
+
+### Fixed
+
+- The hub could stop looking at the kiosk phone when it asked before StandBy had started.
 
 ## 0.6.0, 25 December 2026
 
