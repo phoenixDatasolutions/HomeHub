@@ -1,43 +1,29 @@
-// Plays one track with the official YouTube player. See "Your own player" in docs/ADDONS.md.
-let api;
-const load = () => api ??= new Promise((ok, no) => {
-  window.onYouTubeIframeAPIReady = () => ok(window.YT);
-  const s = document.createElement('script');
-  s.src = 'https://www.youtube.com/iframe_api';
-  s.onerror = () => { api = null; no(new Error('YouTube cannot be reached')); };
-  document.head.append(s);
-});
+// Plays one track with the official YouTube player, which is in youtube-frame.html. See "Your own player" in docs/ADDONS.md.
+const FILE = '/addon-files/youtube/youtube-frame.html', SITE = 'https://phoenixdatasolutions.github.io/HomeHub/player.html';
+
+/** Where the page with the player can be. YouTube refuses most well-known songs on a page whose address is only a number, so it gets an address with a name. */
+export function places({protocol, hostname, port, origin} = location) {
+  if (!/^[\d.]+$|^\[/.test(hostname)) return [origin + FILE];
+  if (/^127\.|^\[::1\]$/.test(hostname)) return [`${protocol}//localhost${port && ':' + port}${FILE}`, origin + FILE];
+  return [SITE, origin + FILE];             // another screen at home: without the website, at least some songs play
+}
 
 export const size = {width: 320, height: 200};      // YouTube asks for at least 200 by 200
 
 export async function create(box, play, tell) {
-  const YT = await load();
-  const spot = document.createElement('div');
-  box.append(spot);
-  let timer;
-  const player = await new Promise(ok => {
-    const p = new YT.Player(spot, {
-      width: size.width, height: size.height, videoId: play.video,
-      playerVars: {autoplay: 1, playsinline: 1, origin: location.origin, ...(play.list ? {listType: 'playlist', list: play.list} : {})},
-      events: {
-        onReady: () => ok(p),
-        onError: e => tell({error: [101, 150].includes(e.data) ? 'The owner does not allow this video outside YouTube' : 'YouTube cannot play this video', skip: true}),
-        onStateChange: e => {
-          const S = YT.PlayerState;
-          if (e.data === S.PLAYING) tell({playing: true});
-          if (e.data === S.PAUSED) tell({playing: false});
-          const list = p.getPlaylist?.();
-          if (e.data === S.ENDED && (!list || p.getPlaylistIndex() >= list.length - 1)) tell({ended: true});
-        },
-      },
-    });
-  });
-  timer = setInterval(() => tell({position: player.getCurrentTime?.() || 0, duration: player.getDuration?.() || 0}), 1000);
-  return {
-    play: () => player.playVideo(),
-    pause: () => player.pauseVideo(),
-    seek: s => player.seekTo(s, true),
-    volume: v => player.setVolume(v),
-    destroy: () => { clearInterval(timer); player.destroy(); },
-  };
+  const frame = document.createElement('iframe'), send = m => frame.contentWindow?.postMessage({homehub: m}, new URL(frame.src).origin);
+  Object.assign(frame, {title: 'YouTube', allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowFullscreen: true});
+  frame.style.cssText = `display:block;border:0;width:${size.width}px;height:${size.height}px`;
+  let heard = () => {};
+  const listen = e => { if (e.source === frame.contentWindow && e.origin === new URL(frame.src).origin && e.data?.homehub) heard(e.data.homehub); };
+  const stop = () => { removeEventListener('message', listen); frame.remove(); };
+  addEventListener('message', listen);
+  const open = src => new Promise(ok => { const late = setTimeout(ok, 6000, false); heard = m => { if (m.up) { clearTimeout(late); ok(true); } }; frame.src = src; if (!frame.isConnected) box.append(frame); });
+  try {
+    let up = false;
+    for (const src of places()) if (!up) up = await open(src);
+    if (!up) throw new Error('The page with the YouTube player does not open');
+    await new Promise((ok, no) => { heard = m => { if (m.ready) ok(); if (m.failed) no(new Error(m.failed)); if (m.tell) tell(m.tell); }; send({load: play}); });
+  } catch (e) { stop(); throw e; }
+  return {play: () => send({do: 'play'}), pause: () => send({do: 'pause'}), seek: to => send({do: 'seek', to}), volume: to => send({do: 'volume', to}), destroy: stop};
 }

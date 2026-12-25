@@ -6,7 +6,9 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
-New in 1.0.1:
+New in 1.1.0:
+- **Search YouTube Music:** type a song or an artist on the music page and tap it to play.
+- **Fixed:** well-known songs that YouTube refused before now play.
 - **Fixed:** in StandBy on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off a little in some minutes.
 - **Fixed:** in the Android app, the codes for other devices come when the hub is ready for them.
 

@@ -7,6 +7,7 @@ import pathlib
 import shutil
 import threading
 import time
+import urllib.request
 
 import pytest
 from PIL import Image
@@ -252,6 +253,56 @@ def test_a_link_can_switch_its_source_on(look, place, monkeypatch):
         p.until("!document.querySelector('#here').hidden")                       # no photo frame is open, so this device is offered
     finally:
         place.music.command("clear", {})
+        place.save_addon("youtube", on=False)
+
+
+def test_search_finds_songs_on_youtube_music(look, place, monkeypatch):
+    """The search offers to switch YouTube Music on, shows what is found under its name, and a tap plays it."""
+    youtube = place.addons["youtube"]
+    found = [{"id": i * 11, "title": f"Song {i}", "artist": "Somebody", "art": "", "play": {"type": "script", "src": "/addon-files/youtube/youtube-player.js", "video": i * 11}} for i in "ab"]
+    monkeypatch.setattr(youtube, "search", lambda text: found if text == "good song" else [])
+    p = look("/music", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 4")
+    try:
+        p.fill("#q", "good song")
+        p.click("Search")
+        p.until("document.querySelector('#found').innerText.includes('YouTube Music is switched off')")
+        assert not place.is_on(youtube), "never without a tap"
+        p.click("Switch on and search")
+        p.until("document.querySelectorAll('#found .pick').length === 2")
+        assert p.js("[...document.querySelectorAll('#found h3')].map(e => e.textContent)") == ["YouTube Music"] and "switched off" not in p.js("document.querySelector('#found').innerText")
+        p.no_sideways()
+        p.click("Add Song b to the list")
+        place_wait(lambda: [t["title"] for t in place.music.queue] == ["Song b"])
+        p.js("document.querySelector('#found .pick').click()")
+        place_wait(lambda: [t["title"] for t in place.music.queue] == ["Song a", "Song b"] and place.music.index == 0)
+        p.click("Back to your music")
+        p.click("#youtube .name")                                                # the same search, in the line of YouTube Music
+        p.fill("#youtube input[type=search]", "nothing like it")
+        p.click("#youtube form button")
+        p.until("document.querySelector('#found').innerText.includes('Nothing found')")
+    finally:
+        place.music.command("clear", {})
+        place.save_addon("youtube", on=False)
+
+
+def test_the_youtube_player_has_an_address_with_a_name(look, place):
+    """YouTube refuses most well-known songs on a page whose address is only a number."""
+    place.save_addon("youtube", on=True)
+    p = look("/music", "hub phone upright")
+    try:
+        assert p.js("""import('/addon-files/youtube/youtube-player.js').then(m => ['http://127.0.0.1:8090', 'http://192.168.1.10:8090', 'http://homehub.local:8090', 'http://localhost'].map(a => m.places(new URL(a))[0]))""") == [
+            "http://localhost:8090/addon-files/youtube/youtube-frame.html", "https://phoenixdatasolutions.github.io/HomeHub/player.html",
+            "http://homehub.local:8090/addon-files/youtube/youtube-frame.html", "http://localhost/addon-files/youtube/youtube-frame.html"]
+        # The tests have no internet, so YouTube does not answer. That this comes back shows that the page with the player opened and talks to this one.
+        said = p.js("""import('/addon-files/youtube/youtube-player.js').then(m => { const box = document.createElement('div'); document.body.append(box);
+            return m.create(box, {video: 'abcdefghijk'}, () => {}).then(() => 'started', e => e.message + ', frames left: ' + box.querySelectorAll('iframe').length) })""")
+        assert said == "YouTube cannot be reached, frames left: 0"
+        with urllib.request.urlopen(place.url + "/addon-files/youtube/youtube-frame.html") as r:
+            assert "frame-ancestors 'self' http://127.0.0.1:*" in r.headers["Content-Security-Policy"]
+        with urllib.request.urlopen(place.url + "/music") as r:
+            assert r.headers["X-Frame-Options"] == "SAMEORIGIN" and not r.headers["Content-Security-Policy"], "no other page can be put into a frame"
+    finally:
         place.save_addon("youtube", on=False)
 
 

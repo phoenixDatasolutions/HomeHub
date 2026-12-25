@@ -391,6 +391,36 @@ def test_only_real_tracks(hub, songs):
             hub.music.command("play", {"tracks": [dict(songs[0], play=play)]})
 
 
+def test_search_in_youtube_music(hub, monkeypatch):
+    """The answer has much more in it. What counts: the song, the people, the picture, and that odd lines do no harm."""
+    from homehub.addons import youtube
+    def runs(*parts):
+        return {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": t, **({"navigationEndpoint": {"browseEndpoint": {"config": {"pageType": "MUSIC_PAGE_TYPE_" + kind}}}} if kind else {})} for t, kind in parts]}}}
+    def line(video, *columns):
+        return {"musicResponsiveListItemRenderer": {"flexColumns": list(columns), "overlay": {"watchEndpoint": {"videoId": video}},
+                "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [{"url": "https://pictures.example/a=w60-h60-l90"}, {"url": "https://pictures.example/a=w120-h120-l90"}]}}}}}
+    asked, lines = [], [line("abcdefghijk", runs(("Song one", "")), runs(("Anna", "ARTIST"), (" & ", ""), ("Ben", "ARTIST"), (" - ", ""), ("The album", "ALBUM"), (" - ", ""), ("4:29", ""))),
+                        line("not a video", runs(("Broken", ""))), line("bcdefghijkl"), {"musicResponsiveListItemRenderer": {}}, line("cdefghijklm", runs(("Song two", "")), runs(("Carla", "")))]
+    monkeypatch.setattr(youtube, "fetch_json", lambda url, body: asked.append((url, body)) or {"contents": [{"deep": {"down": lines}}]})
+    assert hub.search_music("song") == [] and not asked, "never while it is switched off"
+    hub.save_addon("youtube", on=True)
+    one, two = [t for t in hub.search_music("song") if t["source"] == "youtube"]
+    assert (one["title"], one["artist"], one["art"]) == ("Song one", "Anna, Ben", "https://pictures.example/a=w320-h320-l90") and (two["title"], two["artist"]) == ("Song two", "Carla")
+    assert one["play"] == {"type": "script", "src": "/addon-files/youtube/youtube-player.js", "video": "abcdefghijk"} and hub.check_track(one)
+    assert len(asked) == 1 and asked[0][0].startswith("https://music.youtube.com/") and asked[0][1]["query"] == "song"
+    assert hub.search_music("", "youtube") == [] and len(asked) == 1, "nothing to search for, nothing sent"
+    for odd in ({}, [], {"contents": None}, {"error": {"code": 400}}):          # Google changed something
+        monkeypatch.setattr(youtube, "fetch_json", lambda url, body, odd=odd: odd)
+        assert hub.search_music("song", "youtube") == []
+
+
+def test_the_page_with_the_youtube_player():
+    """The website has the same page as the hub, for screens that open the hub by its number."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    here, there = (open(os.path.join(root, *p), encoding="utf-8").read() for p in (("homehub", "addons", "youtube-frame.html"), ("docs", "player.html")))
+    assert here == there and "/api/" not in here
+
+
 def test_music_links():
     from homehub.addons.spotify import read_link as spotify
     from homehub.addons.youtube import read_link as youtube

@@ -19,4 +19,4 @@ Before you send a pull request:
 - Use official players and APIs for music services. Add-ons that download, strip adverts or get around a service's rules will not be accepted.
 - Leave out keys, addresses and photos of your own home.
 
-Ideas that are waiting for someone: Home Assistant, Jellyfin or Navidrome music, search in YouTube and Spotify, a calendar, translations.
+Ideas that are waiting for someone: Home Assistant, Jellyfin or Navidrome music, search in Spotify, a calendar, translations.

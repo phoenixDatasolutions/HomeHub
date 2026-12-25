@@ -246,7 +246,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.web_file(addon.folder, addon.page)
         m = re.fullmatch(r"/addon-files/(\w+)/([\w.\-]+)", p)
         if m and req.method != "POST":
-            return self.web_file(hub.addon(m[1]).folder, m[2])
+            r = self.web_file(hub.addon(m[1]).folder, m[2])
+            if p == "/addon-files/youtube/youtube-frame.html":      # the same device shows it by another name for itself, and it can only play a video
+                r.headers["Content-Security-Policy"] = "frame-ancestors 'self' http://127.0.0.1:* http://[::1]:* http://localhost:*"
+            return r
         m = re.fullmatch(r"/api/addons/(\w+)/([\w/.\-]+)", p)
         if m:
             method = "GET" if req.method == "HEAD" else req.method

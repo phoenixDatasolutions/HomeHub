@@ -2,10 +2,16 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on a branch of its own and comes to `main` with each version. A short description of each version is in the [README](README.md#versions).
 
-## 1.0.1, 26 December 2026
+## 1.1.0, 26 December 2026
+
+### Added
+
+- **Search YouTube Music**: type a song or an artist on the music page and tap a result to play it, or the plus to put it at the end of the list. It needs no key and no account. What you search for goes to YouTube Music. Google does not document this search and may change it; pasted links play without it.
+- Search results stand under the name of the source they come from. When YouTube Music is switched off, the search offers to switch it on.
 
 ### Fixed
 
+- **Well-known songs play from YouTube Music.** YouTube refused most of them, because the page around its player had only a number for an address. The player now has a page of its own at an address with a name: on the device that runs the hub it is that device, and for other screens it is a page on the website of Home Hub.
 - StandBy: on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off by up to 5 pixels in some minutes. The page moves a little every minute to protect the screen, and now there is room for it.
 - Android app: after you let the other devices use the hub, the codes and the Wi-Fi form come when the hub has started again for them, and not a moment before.
 - The words of the menu stay inside it on phones with a wide font.

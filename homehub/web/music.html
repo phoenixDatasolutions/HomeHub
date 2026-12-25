@@ -16,7 +16,7 @@
 <div id="box" hidden></div><button id="tap" class="main" hidden style="margin-top:14px">Tap to allow sound</button></section>
 <section class="card" id="from"><h2>Find music</h2>
 <form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, station or link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
-<div id="results" hidden><ul id="found" class="rows"></ul><button id="back" style="margin-top:14px">Back to your music</button></div>
+<div id="results" hidden><div id="found"></div><button id="back" style="margin-top:14px">Back to your music</button></div>
 <ul id="sources"></ul></section>
 <section id="up" class="card" hidden><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></section>
 </main><script src="/web/controls.js"></script><script type="module">
@@ -70,6 +70,8 @@ const rooms = {
       h('p', {class: 'soft'}, 'You need the address of the stream itself. It often ends in .mp3 or .aac.')];
   },
 };
+rooms.youtube = () => { const q = h('input', {type: 'search', placeholder: 'Song or artist', 'aria-label': 'Search YouTube Music', autocomplete: 'off', required: true});
+  return [h('form', {class: 'line', onsubmit: act(async e => { e.preventDefault(); $('#q').value = q.value.trim(); await find(q.value.trim(), 'youtube'); $('#find').scrollIntoView({block: 'center'}); })}, q, h('button', {class: 'main'}, 'Search'))]; };
 const from = sources($('#sources'), 'music', {order: ['music_folder', 'radio', 'spotify', 'youtube'], rooms, paste});
 
 /* ---- a link: play it, and offer to switch on where it comes from ---- */
@@ -80,14 +82,16 @@ async function paste(link) {
   await cmd('play', {tracks: found});
 }
 const results = on => { $('#results').hidden = !on; $('#sources').hidden = on; };
-async function find(q) {
+async function find(q, only = '') {
   if (!q) return results(false);
   const s = q.includes('://') ? owner(q) : null;
-  if (s && !s.on) $('#found').replaceChildren(h('li', {}, h('span', {class: 'grow'}, `This link is from ${s.name}, and that is switched off.`), h('button', {class: 'main', onclick: act(async () => { await from.turn(s, true, false); await paste(q); $('#q').value = ''; results(false); })}, 'Switch on and play')));
+  if (s && !s.on) $('#found').replaceChildren(h('p', {class: 'line'}, h('span', {class: 'grow'}, `This link is from ${s.name}, and that is switched off.`), h('button', {class: 'main', onclick: act(async () => { await from.turn(s, true, false); await paste(q); $('#q').value = ''; results(false); })}, 'Switch on and play')));
   else {
-    const found = await search(q);
-    $('#found').replaceChildren(...songs(found));
-    if (!found.length) $('#found').append(h('li', {}, h('span', {class: 'soft'}, q.includes('://') ? 'This link cannot be played. Links from Spotify, YouTube Music and YouTube work.' : 'Nothing found in your songs and stations. For Spotify and YouTube Music, paste a link.')));
+    const found = await search(q, only), yt = from.all.find(s => s.id === 'youtube'), link = q.includes('://');
+    const groups = [...new Set(found.map(t => t.source))].map(id => found.filter(t => t.source === id));      // each source under its own name
+    $('#found').replaceChildren(...groups.flatMap(g => [h('h3', {}, g[0].source_name), h('ul', {class: 'rows'}, songs(g))]));
+    if (!found.length) $('#found').append(h('p', {class: 'soft'}, link ? 'This link cannot be played. Links from Spotify, YouTube Music and YouTube work.' : yt && !yt.on ? 'Not found in your own music.' : 'Nothing found.'));
+    if (!link && yt && !yt.on) $('#found').append(h('p', {class: 'line'}, h('span', {class: 'grow'}, 'YouTube Music is switched off.'), h('button', {class: 'main', onclick: act(async () => { await from.turn(yt, true, false); await find(q); })}, 'Switch on and search')));
   }
   results(true);
 }
