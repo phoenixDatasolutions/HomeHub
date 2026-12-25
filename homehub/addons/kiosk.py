@@ -44,7 +44,7 @@ class Kiosk(Addon):
         d = self.ask("/api/status")
         battery, screen = d.get("battery") or {}, d.get("screen") or {}
         return {"battery": battery.get("level"), "charging": bool(battery.get("charging")), "warm": battery.get("temperature"),
-                "brightness": screen.get("brightness"), "on": screen.get("on") is not False, "volume": (d.get("audio") or {}).get("volume"),
+                "brightness": screen.get("brightness"), "on": screen.get("on") is not False and not self.data.get("off"), "volume": (d.get("audio") or {}).get("volume"),
                 "follow": bool((d.get("autoBrightness") or {}).get("enabled")), "lux": (d.get("sensors") or {}).get("light"),
                 "storage": (d.get("storage") or {}).get("usedPercent")}
 
@@ -107,6 +107,11 @@ class Kiosk(Addon):
         s, before = self.hub.lights.state(), self.data.get("before")
         bed = next((a for a in self.hub.active() if a.id == "standby" and hasattr(a, "bed")), None)      # it may still be starting
         rise = bed.dawn("phone") if bed else None
+        if self.data.get("off"):
+            if rise is None:
+                return                                          # somebody switched the screen off, so leave it dark
+            self.screen(True)
+            seen = self.status()
         if rise is not None:                                    # the sunrise before an alarm
             want = max(5, round(100 * rise))
             if not before:
@@ -134,6 +139,20 @@ class Kiosk(Addon):
         """The phone keeps its last brightness until the light changes, so never start from a dark one."""
         self.ask("/api/brightness", {"value": start if start and start > 10 else 45})
         self.ask("/api/autoBrightness/enable", {"min": 10, "max": 100})
+
+    def screen(self, on):
+        """FreeKiosk without extra rights only turns its own light to 0. It still says that the screen is on, and does not bring the light back by itself."""
+        was = self.data.get("off")
+        if not on:
+            if not was:
+                s = self.status()
+                self.data.set("off", {"brightness": s["brightness"] or 45, "follow": s["follow"]})
+            self.ask("/api/screen/off", {})
+            return
+        self.ask("/api/screen/on", {})
+        if was:
+            self.follow(was["brightness"]) if was["follow"] else self.ask("/api/brightness", {"value": was["brightness"]})
+            self.data.set("off", None)
 
     def light(self, value, follow):
         if follow:                      # or the phone would change it right back
@@ -177,12 +196,14 @@ class Kiosk(Addon):
             b["volume"] = 0 if loud else self.data.get("loud") or 40
         if "volume" in b:
             self.ask("/api/volume", {"value": b["volume"]})
+        if self.data.get("off") and ("brightness" in b or b.get("follow")):
+            self.screen(True)
         if "brightness" in b:
             self.light(b["brightness"], self.status()["follow"])
         if "follow" in b:
             self.follow() if b["follow"] else self.ask("/api/autoBrightness/disable", {})
         if "on" in b:
-            self.ask("/api/screen/" + ("on" if b["on"] else "off"), {})
+            self.screen(bool(b["on"]))
         self.hub.emit("kiosk", {})                      # the other pages show it at once
 
     @route("POST", "say")
@@ -194,5 +215,7 @@ class Kiosk(Addon):
 
     @route("POST", "frame")
     def frame(self, req):
+        if self.data.get("off"):
+            self.screen(True)
         page = "/a/standby?screen=phone" if req.json().get("page") == "standby" else "/frame?name=Kiosk%20phone&light=phone"
         self.ask("/api/url", {"url": Handler.hub_address(req) + page})
