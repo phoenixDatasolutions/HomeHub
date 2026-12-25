@@ -504,6 +504,22 @@ def test_standby_faces_fit(look, place, size):
             p.shot(f"StandBy {face} on the {size}")
 
 
+@pytest.mark.parametrize("face", ["digital", "float"])
+def test_standby_digits_stay_in_the_middle_upright(look, place, face):
+    for hour, minute in ((7, 19), (10, 21), (21, 41), (11, 11), (16, 9)):
+        p = look("/a/standby?screen=test", "hub phone upright", zone="Asia/Kolkata", start=at(hour, minute))
+        p.until("first === false")
+        p.js(f"look({{page: 'clock', face: '{face}', color: 'lamp'}}); show()")
+        p.js("new Promise(r => setTimeout(r, 700))")
+        off = p.js(f"""(() => {{ const rows = {{}};
+            for (const n of document.querySelectorAll('.{face} .n')) {{ const b = n.getBoundingClientRect(), k = Math.round(b.top / 40); (rows[k] ||= []).push(b); }}
+            return Object.values(rows).map(r => Math.round((Math.min(...r.map(b => b.left)) + Math.max(...r.map(b => b.right))) / 2 - innerWidth / 2)); }})()""")
+        assert len(off) == 2 and all(abs(x) <= 6 for x in off), (hour, minute, off)
+        if (hour, minute) == (7, 19):
+            p.shot(f"StandBy {face} upright with a 1 and a 9")
+        p.call("Page.navigate", url="about:blank")
+
+
 def test_standby_swipe_keeps_the_face(look, place):
     bed = place.addons["standby"].bed
     bed.change("swipe", {"face": "digital", "color": "sky"})

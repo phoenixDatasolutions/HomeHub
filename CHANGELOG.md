@@ -2,6 +2,13 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## Not released yet
+
+### Changed
+
+- StandBy held upright: the digits stay in the middle when there is a 1 between them, and the 6 and 9 have a smooth curve.
+- The large photo on the home page has the same corners as the tiles next to it.
+
 ## 0.7.1, 25 December 2026
 
 ### Added

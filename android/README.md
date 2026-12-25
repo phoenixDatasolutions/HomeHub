@@ -27,7 +27,7 @@ GitHub builds a test version for every pull request and tries it on virtual phon
 ```
 cd android
 gradle assembleDebug
-python test_app.py app/build/outputs/apk/debug/app-debug.apk
+python test_app.py app/build/outputs/apk/debug/app-debug.apk          # add --real for a phone you use
 ```
 
 `tests/test_android_hub.py` tests the Python side without Android.
