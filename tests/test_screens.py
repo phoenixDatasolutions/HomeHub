@@ -233,6 +233,75 @@ def test_standby_photos(look, place, size):
     p.shot(f"StandBy photos on the {size}")
 
 
+def test_standby_timer_stopwatch_and_alarms(look, place):
+    p = look("/a/standby?screen=tools", zone="Asia/Kolkata")
+    p.until("first === false")
+    p.js("look({page: 'timers'}); show()")
+    p.click("[data-tool=timer] [aria-label='10 min']")
+    p.until("document.querySelector('[data-tool=timer] .num')")
+    p.click("1 more minute")
+    p.until("S.timers[0].len === 660")
+    p.fits("[data-tool=timer] .num", "[data-tool=timer] .line", "[data-tool=timer] .tabs")
+    p.shot("StandBy timer on the hub phone")
+    p.js("goTo(document.querySelector('#pages'), 0, true)")
+    p.until("document.querySelector('.digital .info [data-until]').innerText.startsWith('10:')")       # also on the clock
+    p.js("goTo(document.querySelector('#pages'), 3, true)")
+    p.click("Cancel")
+    p.until("S.timers.length === 0")
+    p.js("goTo(document.querySelector('#tools'), 1, false)")
+    p.click("Start")
+    p.until("S.watch.from && watched() > 1")
+    p.click("Lap")
+    p.until("S.watch.laps.length === 1")
+    p.click("Pause")
+    p.until("!S.watch.from && S.watch.sum > 1")
+    p.fits("[data-tool=watch] .num", "[data-tool=watch] .line")
+    p.shot("StandBy stopwatch on the hub phone")
+    p.click("Reset")
+    p.until("S.watch.sum === 0")
+    p.js("goTo(document.querySelector('#tools'), 2, false)")
+    p.click("Mon")
+    p.click("Tue")
+    p.click("Add alarm")
+    p.until("S.alarms.length === 1 && document.querySelector('.alarm').innerText.includes('Mon, Tue')")
+    p.fits("[data-tool=alarms] .mid", "[data-tool=alarms] .line")
+    p.shot("StandBy alarms on the hub phone")
+    p.until("document.querySelector('.digital .info').innerText.includes('7:00')")
+    p.click("Alarm at 07:00")
+    p.until("S.alarms[0].on === false && S.alarm === null")
+    p.click("Remove the alarm at 07:00")
+    p.until("S.alarms.length === 0")
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "TV"])
+def test_standby_alarm_covers_the_screen(look, place, size):
+    timers = place.addons["timers"]
+    p = look("/a/standby?screen=ring", size)
+    p.until("S && !S.call")
+    p.js("document.body.classList.add('asleep')")
+    timers.ring("Good morning", 1e12)
+    p.until("!document.querySelector('#call').hidden && !asleep()")
+    p.fits("#call .num", "#call h1", "#call .line")
+    p.shot(f"an alarm in StandBy on the {size}")
+    p.click("10 more minutes")
+    p.until("document.querySelector('#call').hidden && S.timers.length === 1 && S.timers[0].label === 'Good morning'")
+    timers.drop(timers.timers[0]["id"])
+    timers.ring("Good morning", 1e12)
+    p.until("!document.querySelector('#call').hidden")
+    p.click("Stop")
+    p.until("document.querySelector('#call').hidden && !S.timers.length")
+
+
+def test_standby_shows_messages(look, place):
+    p = look("/a/standby?screen=message")
+    p.until("S && !S.call")
+    send(place, "/api/addons/messages/send", {"text": "Dinner is ready"})
+    p.until("document.querySelector('#call').innerText.includes('Dinner is ready')")
+    p.click("OK")
+    p.until("document.querySelector('#call').hidden")
+    assert place.addons["messages"].shown is None
+
+
 FACES = ["digital", "float", "flip", "analog", "solar", "words"]
 
 
@@ -241,7 +310,7 @@ def test_standby_faces_fit(look, place, size):
     p = look("/a/standby?screen=test", size, zone="Asia/Kolkata", start=at(7, 28))
     p.until("first === false")
     for face, color in zip(FACES, ("lamp", "rose", "white", "sky", "coral", "leaf")):
-        p.js(f"look({{face: '{face}', color: '{color}'}}); show()")
+        p.js(f"look({{page: 'clock', face: '{face}', color: '{color}'}}); show()")
         p.until(f"at(document.querySelector('#faces')) === {FACES.index(face)}")
         p.js("new Promise(r => setTimeout(r, 300))")
         p.no_sideways()

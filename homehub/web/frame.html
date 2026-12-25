@@ -31,7 +31,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #night{background:#000;opacity:0;transition:opacity 1.2s;pointer-events:none}
 #menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
 #notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e2a2cf5;color:#edf4f0}
-#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
+#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#nm{min-height:60px;padding:0 34px;border-radius:30px;font-size:20px}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
 #empty{position:absolute;inset:0;background:linear-gradient(160deg,#17494a,#7c5b45 65%,#f0a868);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
 </style></head><body>
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
@@ -40,7 +40,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 <div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div></div>
 <div id="night"></div>
 <div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
-<div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button></div>
+<div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
 <script type="module">
 import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
@@ -218,6 +218,7 @@ function notice(n) {
   if (!n) return;
   $('#nt').textContent = n.title; $('#nx').textContent = n.text; $('#nb').textContent = n.button;
   $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); else notice(null); });
+  $('#nm').hidden = !n.more; if (n.more) { $('#nm').textContent = n.more.label; $('#nm').onclick = act(() => post(`/api/addons/${n.addon}/${n.more.post}`)); }
   if (n.sound) { ding(); chime = setInterval(ding, 2500); }
 }
 

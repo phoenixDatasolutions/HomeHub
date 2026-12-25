@@ -270,6 +270,18 @@ def test_timer_rings_and_stops(web, hub):
     assert web("POST", "/api/addons/timers/timer", {"seconds": 0}).status == 400
 
 
+def test_snooze_rings_again_after_ten_minutes(web, hub):
+    t = hub.addons["timers"]
+    t.stop()
+    t.ring("Up", time.time())
+    assert hub.notice["more"]["label"] == "10 more minutes"
+    assert web("POST", "/api/addons/timers/snooze", {}).status == 200
+    assert hub.notice is None and 590 < t.timers[0]["end"] - time.time() <= 600
+    t.check(time.time() + 601)
+    assert t.ringing["label"] == "Up" and t.timers == []
+    t.ring(None)
+
+
 def test_alarm_days(hub):
     t = hub.addons["timers"]
     t.stop()

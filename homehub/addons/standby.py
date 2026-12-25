@@ -28,7 +28,15 @@ class StandBy(Addon):
         phone = kiosk.seen if kiosk and screen == "phone" and isinstance(kiosk.seen, dict) else None
         if phone and req.query.get("asleep"):
             kiosk.stir(self.bed)
-        return {"now": time.time(), "look": self.bed.look(screen), "stirs": self.bed.stirs, "can_feel": bool(phone),
+        notice, call = self.hub.notice, None
+        if notice:
+            at = f"/api/addons/{notice['addon']}/"
+            call = {"title": notice["title"], "text": notice["text"], "sound": notice["sound"], "actions": [{"label": notice["button"], "url": at + notice["post"], "body": notice["body"]}]}
+            if notice["more"]:
+                call["actions"].append({"label": notice["more"]["label"], "url": at + notice["more"]["post"]})
+        return {"now": time.time(), "call": call, "watch": self.bed.data["watch"], "alarms": timers.alarms() if timers else [],
+                "timers": sorted(({"id": t["id"], "label": t["label"], "end": t["end"], "len": t["of"]} for t in timers.timers), key=lambda t: t["end"]) if timers else [],
+                "look": self.bed.look(screen), "stirs": self.bed.stirs, "can_feel": bool(phone),
                 "night": lights["night"], "late": False, "lux": phone["lux"] if phone else None, "dimmed": bool(phone and kiosk.data.get("before")),
                 "phone": {"battery": phone["battery"], "charging": phone["charging"], "warm": phone["warm"]} if phone else None,
                 "today": self.hub.today(), "weather": weather.facts if weather else None, "alarm": timers.coming() if timers else None,
@@ -48,6 +56,12 @@ class StandBy(Addon):
                 self.bed.change(b.get("screen"), value)
             elif op == "night":
                 self.hub.lights.command({"night": bool(value)})
+            elif op == "watch":
+                self.bed.watch(value)
+            elif op in ("timer", "timer_more", "timer_del", "alarm_add", "alarm_on", "alarm_del"):
+                timers = self.hub.addon("timers")
+                {"timer": lambda: timers.add({"seconds": value}), "timer_more": lambda: timers.more(value), "timer_del": lambda: timers.drop(value), "alarm_del": lambda: timers.drop(value),
+                 "alarm_add": lambda: timers.plan(value if isinstance(value, dict) else {}), "alarm_on": lambda: timers.flip(value.get("id") if isinstance(value, dict) else None)}[op]()
             elif op == "done" and self.other("lists"):
                 lists = self.other("lists")
                 lists.keep("todo", [dict(i, done=True) if i["id"] == value else i for i in lists.items("todo")])

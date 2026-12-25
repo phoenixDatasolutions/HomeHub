@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Timers and alarms</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
 <h1>Timers and alarms</h1>
-<p class="soft">They ring on every screen that shows the photo frame.</p><ul id="timers" class="rows"></ul>
+<p class="soft">They ring on every screen that shows the photo frame or StandBy.</p><ul id="timers" class="rows"></ul>
 <h2>New timer</h2><div id="quick" class="line"></div><form id="timer" class="line" style="margin-top:12px"><input name="minutes" type="number" min="0.1" max="1440" step="any" placeholder="Minutes" aria-label="Minutes" required><input name="label" placeholder="What for? (optional)" aria-label="What for" maxlength="60"><button class="main">Start</button></form>
 <h2>Alarms</h2><ul id="alarms" class="rows"></ul><form id="alarm" style="display:grid;gap:12px;margin-top:12px"><div class="line"><input name="time" type="time" aria-label="Time" required><input name="label" placeholder="Name (optional)" aria-label="Name" maxlength="60"><button class="main">Add alarm</button></div><div class="line" id="days" role="group" aria-label="Repeat on"></div></form>
 </main><script type="module">

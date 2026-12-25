@@ -7,6 +7,7 @@ import uuid
 from homehub.addon import Addon, HubError, route
 
 RING_FOR = 300
+SNOOZE = 600
 
 
 class Timers(Addon):
@@ -54,7 +55,7 @@ class Timers(Addon):
     def ring(self, label, now=0):
         self.ringing = {"label": label, "since": now} if label else None
         if label:
-            self.hub.show_notice(self, label, sound=True, button="Stop", post="quiet")
+            self.hub.show_notice(self, label, sound=True, button="Stop", post="quiet", more={"label": "10 more minutes", "post": "snooze"})
         else:
             self.hub.hide_notice(self)
         self.changed()
@@ -92,7 +93,9 @@ class Timers(Addon):
 
     @route("POST", "timer")
     def add_timer(self, req):
-        b = req.json()
+        self.add(req.json())
+
+    def add(self, b):
         try:
             seconds = int(b.get("seconds", 0))
         except (TypeError, ValueError):
@@ -106,7 +109,9 @@ class Timers(Addon):
 
     @route("POST", "alarm")
     def add_alarm(self, req):
-        b = req.json()
+        self.plan(req.json())
+
+    def plan(self, b):
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(b.get("time", ""))):
             raise HubError("Pick a time")
         days = sorted({d for d in b.get("days") or [] if d in range(7)})
@@ -117,19 +122,39 @@ class Timers(Addon):
 
     @route("POST", "switch")
     def switch(self, req):
-        id = req.json().get("id")
+        self.flip(req.json().get("id"))
+
+    def flip(self, id):
         with self.lock:
             self.data.set("alarms", [dict(a, on=not a["on"]) if a["id"] == id else a for a in self.alarms()])
         self.changed()
 
     @route("POST", "remove")
     def remove(self, req):
-        id = req.json().get("id")
+        self.drop(req.json().get("id"))
+
+    def drop(self, id):
         with self.lock:
             self.timers = [t for t in self.timers if t["id"] != id]
             self.data.set("timers", self.timers)
             self.data.set("alarms", [a for a in self.alarms() if a["id"] != id])
         self.changed()
+
+    def more(self, id):
+        """One minute more."""
+        with self.lock:
+            self.timers = [dict(t, end=t["end"] + 60, of=t["of"] + 60) if t["id"] == id else t for t in self.timers]
+            self.data.set("timers", self.timers)
+        self.changed()
+
+    @route("POST", "snooze")
+    def snooze(self, req):
+        """Ring again in ten minutes, with the same words."""
+        with self.lock:
+            if self.ringing:
+                self.timers = self.timers + [{"id": uuid.uuid4().hex[:8], "label": self.ringing["label"], "end": time.time() + SNOOZE, "of": SNOOZE}]
+                self.data.set("timers", self.timers)
+                self.ring(None)
 
     @route("POST", "quiet")
     def quiet(self, req):
