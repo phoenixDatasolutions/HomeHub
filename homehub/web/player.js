@@ -18,21 +18,33 @@ async function audioPlayer(play, tell, start, blocked) {
 }
 
 export class Speaker {
-  /** box: where a player with a picture may appear. blocked(fn): the browser wants a tap first; call fn from that tap. */
-  constructor({id, box, blocked}) { Object.assign(this, {id, box, blocked, turn: -1, player: null, job: 0, seek: null, told: 0, changed: 0}); }
+  /** box: where a player with a picture may appear. blocked(fn): the browser wants a tap first; call fn from that tap.
+      late(fn): a player with a picture has not started after ten seconds, so people should see it; late(null) when it has. */
+  static patience = 10000;
+
+  constructor({id, box, blocked, late = blocked}) { Object.assign(this, {id, box, blocked, late, turn: -1, player: null, job: 0, seek: null, told: 0, changed: 0}); }
 
   tell(turn, report) {
     if (turn !== this.turn) return;
+    if (report.position > 0 || report.error) { this.began = true; this.started(); }
     // Right after a button press the player may still report how it was before.
     if ('playing' in report && Date.now() - this.changed < 2000) { report = {...report}; delete report.playing; }
-    const urgent = report.ended || report.error || 'playing' in report;
+    const urgent = report.ended || report.error || report.late || 'playing' in report;
     if (!urgent && (!('position' in report) || Date.now() - this.told < 1500)) return;
     this.told = Date.now();
     post('/api/music/report', {...report, turn, speaker: this.id}).catch(() => {});
   }
 
+  started() { clearTimeout(this.slow); if (this.shown) { this.shown = false; this.late(null); } }
+
+  wait() {
+    clearTimeout(this.slow);
+    this.slow = setTimeout(() => { if (!this.player || !this.state?.playing) return; this.shown = true; this.late(() => this.player?.play()); this.tell(this.turn, {late: true}); }, Speaker.patience);
+  }
+
   stop() {
-    this.job++;
+    this.started(); this.began = false;
+    this.job++; this.loading = false;               // a player that is still being made is not waited for: it may never answer
     this.player?.destroy(); this.player = null; this.playing = null;
     this.box.replaceChildren(); this.box.hidden = true;
   }
@@ -43,7 +55,7 @@ export class Speaker {
     if (s.turn !== this.turn) { this.stop(); this.turn = s.turn; this.seek = s.seek?.n; }
     this.state = s;
     if (!this.player) { if (s.playing && !this.loading) await this.load(track, s.position); return; }
-    if (this.playing !== s.playing) { this.playing = s.playing; this.changed = Date.now(); s.playing ? this.player.play() : this.player.pause(); }
+    if (this.playing !== s.playing) { this.playing = s.playing; this.changed = Date.now(); s.playing ? this.player.play() : this.player.pause(); if (s.playing && !this.began && track.play.type === 'script') this.wait(); }
     if (s.seek && s.seek.n !== this.seek) { this.seek = s.seek.n; this.player.seek(s.seek.to); }
     if (s.volume !== this.loud) { this.loud = s.volume; this.player.volume(s.volume); }
   }
@@ -64,7 +76,7 @@ export class Speaker {
     } catch (e) {
       if (job === this.job) tell({error: e.message || 'This player could not be started', skip: true});
       return;
-    } finally { this.loading = false; if (job !== this.job && this.state) queueMicrotask(() => this.update(this.state)); }
+    } finally { if (job === this.job) this.loading = false; }
     if (job !== this.job) return player.destroy();
     this.player = player; this.loud = null; this.playing = null;
     if (track.play.type === 'script' && start > 3) player.seek(start);         // it played on another page before

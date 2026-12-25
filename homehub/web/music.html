@@ -27,7 +27,8 @@ import {Speaker} from '/web/player.js';
 import {sources} from '/web/sources.js';
 bar();
 const cmd = (c, b) => post('/api/music/' + c, b);
-const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
+const tap = (fn, text) => { $('#tap').hidden = !fn; $('#tap').onclick = fn; $('#tap').textContent = text; };
+const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => tap(fn, 'Tap to allow sound'), late: fn => tap(fn, 'Tap to start this song')});
 const hub = controls(); Controls.mount($('#deck'), 'music', {size: 'page'});
 let M = {liked: []};
 function draw(s) {

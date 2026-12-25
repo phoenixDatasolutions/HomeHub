@@ -10,7 +10,7 @@ New in 1.1.0:
 - **Search YouTube Music:** type a song or an artist on the music page and tap it to play.
 - **Playlists, favourites, played lately** and similar songs that keep the music going.
 - **Photo frame:** the name of the song and its buttons in a corner. Tap the name for the large player.
-- **The code for your other devices** is on the home page, and on the photo frame after a tap.
+- **The code for your other devices** is on the home page, and on the photo frame and StandBy after a tap.
 - **Fixed:** well-known songs that YouTube refused before now play.
 - **Fixed:** in StandBy on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off a little in some minutes.
 - **Fixed:** in the Android app, the codes for other devices come when the hub is ready for them.

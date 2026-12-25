@@ -306,6 +306,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         url = self.hub_address(req)
         return {"url": url, "code": qr_code(url)}
 
+    def get_api_remote(self, req):
+        return self.remote(req)
+
     def get_api_home(self, req):
         return {"remote": self.remote(req), "settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 

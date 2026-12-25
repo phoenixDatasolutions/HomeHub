@@ -30,7 +30,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #song.control{display:grid;gap:4px;justify-items:end;padding:0;max-width:min(100%,460px);color:var(--glow,#fff);text-shadow:0 1px 14px #0009;--k:#0a111e8c;--on:#fff}.other #song.control{justify-items:start}#song[hidden]{display:none!important}
 #song .k-art,#song .k-text span{display:none}#song .k-now{max-width:100%;cursor:pointer}#song .k-text b{font-weight:500;font-size:clamp(18px,3.8vmin,40px);line-height:1.25;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-align:right}.other #song .k-text b{text-align:left}
 #song .k-keys{gap:10px}#song .k-keys button{width:clamp(48px,7.5vmin,72px);height:clamp(48px,7.5vmin,72px);background:#0a111e59}#song .k-keys button.k-play{width:clamp(54px,8.8vmin,84px);height:clamp(54px,8.8vmin,84px)}#song .k-keys svg{width:55%;height:55%;filter:none}
-#box{position:absolute;left:0;bottom:0;overflow:hidden;background:#000}.video #box{z-index:3;left:auto;right:var(--edge);bottom:auto;top:var(--edge);border-radius:12px;box-shadow:0 8px 40px #000a}.big #box{z-index:3;right:auto;bottom:auto;border-radius:12px}
+#box{position:absolute;left:0;bottom:0;overflow:hidden;background:#000}:is(.video,.late) #box{z-index:3;left:auto;right:var(--edge);bottom:auto;top:var(--edge);border-radius:12px;box-shadow:0 8px 40px #000a}.big #box{z-index:3;right:auto;bottom:auto;border-radius:12px}
 #big{position:absolute;inset:0;z-index:2;display:none;place-content:center;gap:clamp(12px,3vmin,28px) clamp(20px,5vmin,56px);padding:20px;background:#0a111ee6;color:#e9eff9;--raised:#1f2f4b;--ink:#fff;overflow:auto}.big #big{display:grid;grid-template-columns:minmax(0,520px)}#big #spot{justify-self:center}#big #spot:empty:not([style]){display:none}
 #big.moving .k-art{display:none}#then{margin:0;opacity:.72;overflow-wrap:anywhere}#small{justify-self:start}
 @media(orientation:landscape){.big #big.moving{grid-template-columns:auto minmax(0,440px);align-items:center}#big.moving #spot{grid-row:1/4}}
@@ -270,7 +270,8 @@ function lights(l) {
 }
 
 /* ---- music ---- */
-const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
+const tap = (fn, text) => { $('#tap').hidden = !fn; $('#tap').onclick = fn; $('#tap').textContent = text; };
+const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => tap(fn, 'Tap to allow sound'), late: fn => { document.body.classList.toggle('late', !!fn); tap(fn, 'Tap to start this song'); }});
 let M;
 const mini = controls(); Controls.mount($('#song'), 'music', {size: 'mini'}); Controls.mount($('#deck'), 'music', {size: 'page'});
 function music(m) {

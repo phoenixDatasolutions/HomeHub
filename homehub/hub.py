@@ -341,6 +341,9 @@ class Music:
                     self.error = message
                 else:
                     self.playing = False
+            elif body.get("late"):
+                where = next((s["name"] for s in self.hub.screens() if s["id"] == self.speaker), "The screen")
+                self.error = f"{where} has not started this song yet"
             elif body.get("ended"):
                 self.failed = 0
                 self.step(1)
@@ -352,6 +355,9 @@ class Music:
                 if self.position > 5 and self.queue:
                     self.failed, self.error = 0, ""
                     self.played()
+                elif self.position and self.error.endswith(" has not started this song yet"):
+                    self.error = ""
+                    return self.tell()
                 if isinstance(body.get("playing"), bool) and body["playing"] != self.playing:
                     self.playing = body["playing"]      # paused with the buttons of an embedded player
                 else:

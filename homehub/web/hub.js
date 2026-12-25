@@ -163,11 +163,12 @@ export function controls() {
   const events = {music, screens: photos, timers: clocks, kiosk, position: p => C.push('music', {...C.get('music'), pos: p.position, dur: p.duration})};
   setInterval(kiosk, 8000);
   return {events, async start({kiosk: k, timers: t} = {}) {
-    const me = ++asked, same = noNews(); phone = k; const d = await get('/api/home');
+    const me = ++asked, same = noNews(); phone = k; const [d, m] = await Promise.all([get('/api/home'), M || get('/api/music')]);
     if (me !== asked) return d;                 // asked again in the meantime
+    if (!M) music(m);                           // the tiles come in their order, so that none pushes another one away under a finger
     const has = id => d.cards.some(c => c.id === id); if (k == null) phone = has('kiosk'); if (has('photos')) names.photos = '/a/photos';
     if (same('screens')) photos(d.screens);
-    await kiosk(true);                          // the tiles come in their order, so that none pushes another one away under a finger
+    await kiosk(true);
     if (t ?? has('timers')) { const still = noNews(), s = await get('/api/addons/timers/state'); if (still('timers')) clocks(s); }
     kiosk(); return d; }};
 }

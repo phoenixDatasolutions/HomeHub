@@ -8,13 +8,14 @@ export function places({protocol, hostname, port, origin} = location) {
   return [SITE, origin + FILE];             // another screen at home: without the website, at least some songs play
 }
 
+export const patience = {answer: 20000};              // how long YouTube may take, in thousandths of a second
 export const size = {width: 320, height: 200};      // YouTube asks for at least 200 by 200
 
 export async function create(box, play, tell) {
   const frame = document.createElement('iframe'), send = m => frame.contentWindow?.postMessage({homehub: m}, new URL(frame.src).origin);
   Object.assign(frame, {title: 'YouTube', allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowFullscreen: true});
   frame.style.cssText = `display:block;border:0;width:${size.width}px;height:${size.height}px`;
-  let heard = () => {};
+  let heard = () => {}, late;
   const listen = e => { if (e.source === frame.contentWindow && e.origin === new URL(frame.src).origin && e.data?.homehub) heard(e.data.homehub); };
   const stop = () => { removeEventListener('message', listen); frame.remove(); };
   addEventListener('message', listen);
@@ -23,7 +24,10 @@ export async function create(box, play, tell) {
     let up = false;
     for (const src of places()) if (!up) up = await open(src);
     if (!up) throw new Error('The page with the YouTube player does not open');
-    await new Promise((ok, no) => { heard = m => { if (m.ready) ok(); if (m.failed) no(new Error(m.failed)); if (m.tell) tell(m.tell); }; send({load: play}); });
-  } catch (e) { stop(); throw e; }
+    await new Promise((ok, no) => {
+      late = setTimeout(no, patience.answer, new Error('YouTube does not answer'));
+      heard = m => { if (m.ready) ok(); if (m.failed) no(new Error(m.failed)); if (m.tell) tell(m.tell); }; send({load: play});
+    });
+  } catch (e) { stop(); throw e; } finally { clearTimeout(late); }
   return {play: () => send({do: 'play'}), pause: () => send({do: 'pause'}), seek: to => send({do: 'seek', to}), volume: to => send({do: 'volume', to}), destroy: stop};
 }

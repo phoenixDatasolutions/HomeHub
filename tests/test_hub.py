@@ -605,6 +605,7 @@ def test_a_song_that_does_not_move_is_skipped(hub, monkeypatch):
 def test_the_last_look_at_the_phone_needs_no_phone(hub, web, monkeypatch):
     hub.save_addon("kiosk", on=True, settings={"address": "http://127.0.0.1:9"})
     k, last = hub.addons["kiosk"], "/api/addons/kiosk/status?last=1"
+    k.stop()                                # or its own look at the phone ends in the middle of this test
     monkeypatch.setattr(k, "ask", lambda *a: pytest.fail("the phone was asked"))
     k.seen = None
     assert web("GET", last).data == {}

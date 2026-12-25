@@ -356,6 +356,26 @@ def test_the_code_for_another_device(look, place, monkeypatch):
             wide, high = p.js("[innerWidth, innerHeight]")
             assert a[0] >= 0 and a[1] >= 0 and a[2] <= wide and a[3] <= high and a[3] <= b[1], "all of it on the screen, above the buttons"
             assert p.js("document.querySelector('#remote').innerText").endswith(address)
+        for device in ("hub phone", "hub phone upright", "small phone"):
+            p = look("/a/standby?screen=code", device)
+            p.until("typeof first !== 'undefined' && !first")
+            p.js("load()")
+            assert not p.js("document.querySelector('#remote').hasChildNodes()"), "it never comes by itself"
+            p.js("document.querySelector('#pages .page').click()")
+            p.until("document.querySelector('#remote svg path') && getComputedStyle(document.querySelector('#remote')).opacity === '1'")
+            p.until("Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('#menu')).transform).f) < 1")
+            a, b = p.js("['#remote', '#menu'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
+            wide, high = p.js("[innerWidth, innerHeight]")
+            assert a[0] >= 0 and a[1] >= 0 and a[2] <= wide and a[3] <= high and a[3] <= b[1], "all of it on the screen, above the buttons"
+            assert p.js("[...document.querySelectorAll('#menu button, #menu a')].filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.width < 40; }).length") == 0, "every button of the menu"
+            assert p.js("document.querySelector('#remote').innerText").endswith(address)
+            p.js("document.querySelector('#pages .page').click()")
+            p.until("getComputedStyle(document.querySelector('#remote')).visibility === 'hidden'")
+            p.js("document.body.classList.add('asleep'); document.querySelector('#black').click()")
+            assert p.js("getComputedStyle(document.querySelector('#remote')).visibility") == "hidden", "the tap that wakes the screen only wakes it"
+        place.listens = "127.0.0.1"
+        p.js("document.querySelector('#pages .page').click()")
+        p.until("document.body.classList.contains('awake') && !document.querySelector('#remote').hasChildNodes()")
     finally:
         place.listens = was
 
@@ -578,6 +598,101 @@ def test_a_song_goes_on_where_it_was_on_the_frame_opened_instead(look, place):
         m.command("clear", {})
 
 
+# Like the player of YouTube: it takes a while, and says nothing any more once its place on the page is gone.
+SLOW_PLAYER = """data:text/javascript,export const size = {width: 320, height: 200}; window.did = []; export function create(box, play) { return new Promise(ok => setTimeout(() => { if (!box.isConnected) return;
+    const say = n => v => { if (n !== 'volume') did.push(play.name + ' ' + n); }; ok({play: say('play'), pause: say('pause'), seek: say('seek'), volume: say('volume'), destroy: say('gone')}); }, 700)); }"""
+
+
+def slow_songs(m):
+    m.queue = [{"id": n, "title": n, "artist": "Somebody", "art": "", "play": {"type": "script", "src": SLOW_PLAYER, "name": n}} for n in ("One", "Two", "Three")]
+
+
+@pytest.mark.parametrize("path", ["/frame", "/music"])
+def test_next_while_a_song_still_loads(look, place, path):
+    """After that no song started any more on this page, whatever anybody pressed."""
+    m, p = place.music, look(path)
+    p.until("document.readyState === 'complete'")
+    slow_songs(m)
+    m.go(0)
+    try:
+        m.command("speaker", {"id": place.screens()[-1]["id"]})
+        p.until("!!window.did")
+        time.sleep(.2)
+        m.command("next", {})
+        p.until("did.includes('Two play')", 4)
+        assert "One play" not in p.js("did")
+        m.command("next", {})
+        time.sleep(.2)
+        m.command("pause", {})
+        p.until("did.at(-1) === 'Three pause'", 4)
+        assert not p.js("did.includes('Three play')"), "a pause while it loads"
+        m.command("resume", {})
+        p.until("did.at(-1) === 'Three play'", 4)
+    finally:
+        m.command("clear", {})
+
+
+def test_a_song_that_does_not_start_is_not_hidden(look, place):
+    """The video is behind the photos, so nobody could see that YouTube waits for a tap or shows an advert."""
+    m, p, front = place.music, look("/frame"), "getComputedStyle(document.querySelector('#box')).zIndex === '3' && !document.querySelector('#tap').hidden"
+    p.until("document.readyState === 'complete'")
+    p.js("import('/web/player.js').then(x => { x.Speaker.patience = 400; })")
+    slow_songs(m)
+    m.go(0)
+    try:
+        m.command("speaker", {"id": place.screens()[-1]["id"]})
+        p.until(front)
+        assert p.js("document.querySelector('#tap').textContent") == "Tap to start this song"
+        assert m.error == "Photo frame has not started this song yet" and m.playing and m.index == 0
+        p.js("did.length = 0")
+        p.click("#tap")
+        p.until("did.includes('One play')")
+        p.js("import('/web/player.js').then(x => { x.Speaker.patience = 60000; })")
+        m.command("next", {})                   # the next song gets its own time
+        p.until(f"!({front})")
+        assert m.error == ""
+    finally:
+        m.command("clear", {})
+
+
+def test_a_pause_holds_when_youtube_begins_late(look, place):
+    """The page with the player, with a pretend YouTube in it. The video only begins after the pause."""
+    place.save_addon("youtube", on=True)
+    p = look("/music", "hub phone upright")
+    try:
+        got = p.js("""new Promise(done => {
+            const f = document.createElement('iframe'), said = [], did = [], send = m => f.contentWindow.postMessage({homehub: m}, '*'); let on;
+            addEventListener('message', e => { if (e.source !== f.contentWindow) return; const m = e.data.homehub; if (m.tell && 'playing' in m.tell) said.push(m.tell.playing); if (m.up) begin(); });
+            const wait = ms => new Promise(r => setTimeout(r, ms));
+            async function begin() {
+              const w = f.contentWindow; w.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: class { constructor(spot, o) { on = o.events; } playVideo() { did.push('play'); } pauseVideo() { did.push('pause'); } }};
+              send({load: {video: 'abcdefghijk'}}); await wait(100); w.onYouTubeIframeAPIReady();
+              send({do: 'pause'}); await wait(50); on.onStateChange({data: 1}); on.onStateChange({data: 2}); await wait(50);
+              const first = [[...did], [...said]]; did.length = said.length = 0;
+              on.onStateChange({data: 1}); await wait(50); send({do: 'play'}); await wait(50); on.onStateChange({data: 1}); await wait(50); done([first, [did, said]]); }
+            f.src = '/addon-files/youtube/youtube-frame.html'; document.body.append(f); })""")
+        assert got[0] == [["pause", "pause"], [False]], "it began after the pause: paused again, and nobody is told that it plays"
+        assert got[1] == [["play"], [True, True]], "somebody starts it in the video itself, or with Play"
+    finally:
+        place.save_addon("youtube", on=False)
+
+
+def test_youtube_says_nothing(look, place):
+    """Without a limit the page would wait for this one song for ever."""
+    place.save_addon("youtube", on=True)
+    p = look("/music", "hub phone upright")
+    try:
+        # A pretend page with the player: it opens, and then no word comes from YouTube.
+        said = p.js("""import('/addon-files/youtube/youtube-player.js').then(m => {
+            m.patience.answer = 300; const box = document.createElement('div'), real = document.createElement.bind(document); document.body.append(box);
+            document.createElement = t => { const e = real(t); if (t === 'iframe') Object.defineProperty(e, 'src', {get: () => location.origin,
+              set: () => setTimeout(() => dispatchEvent(new MessageEvent('message', {source: e.contentWindow, origin: location.origin, data: {homehub: {up: true}}})), 50)}); return e; };
+            return m.create(box, {video: 'abcdefghijk'}, () => {}).then(() => 'started', e => e.message + ', frames left: ' + box.querySelectorAll('iframe').length).finally(() => { document.createElement = real; }) })""")
+        assert said == "YouTube does not answer, frames left: 0"
+    finally:
+        place.save_addon("youtube", on=False)
+
+
 def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):
     """The answer with the photos was made before the alarm began, and says that nothing rings."""
     timers = place.addons["timers"]
@@ -595,10 +710,19 @@ def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):
 
 
 @pytest.mark.parametrize("size", ["computer", "small phone"])
-@pytest.mark.parametrize("path, late", [("/", "kiosk/status"), ("/", "timers/state"), ("/a/photos", "photos/mine"), ("/a/timers", "music/lists")])
-def test_no_button_moves_away_while_the_page_loads(look, place, path, late, size):
+@pytest.mark.parametrize("path, late", [("/", "the news"), ("/", "api/music"), ("/", "kiosk/status"), ("/", "timers/state"), ("/a/photos", "photos/mine"), ("/a/timers", "music/lists")])
+def test_no_button_moves_away_while_the_page_loads(look, place, monkeypatch, path, late, size):
     """A finger would miss it, or hit something else."""
     place.addons["kiosk"].look()
+    if late == "the news":                  # the line is open, and its first event, the music, takes a while
+        real = place.connect
+
+        def connect(*a):
+            q = real(*a)
+            get, wait = q.get, [.5]
+            q.get = lambda **k: time.sleep(wait.pop() if wait else 0) or get(**k)
+            return q
+        monkeypatch.setattr(place, "connect", connect)
     p = look(path, size, start=held(late, 400))
     seen = """Object.fromEntries([...document.querySelectorAll('[data-do]')].filter(e => e.getClientRects().length)
         .map(e => [e.closest('[data-control]').dataset.control + ' ' + e.dataset.do + ' ' + e.textContent, Math.round(e.getBoundingClientRect().top + scrollY)]))"""

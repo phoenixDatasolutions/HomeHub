@@ -5,7 +5,7 @@
    most well-known songs when the page around the player has only a number for an address, such as 192.168.1.10. It only plays what it is told
    and says how that goes. The same file is on the website of Home Hub, for screens that open the hub by its number. */
 const say = m => parent.postMessage({homehub: m}, '*');
-let player, timer;
+let player, timer, quiet = 0;       // quiet: until when a pause also holds against a video that only now begins
 function load(play) {
   const video = /^[\w-]{11}$/.test(play.video) ? play.video : undefined, list = /^[\w-]{12,60}$/.test(play.list) ? play.list : undefined;
   if (player || !video && !list) return;
@@ -17,8 +17,9 @@ function load(play) {
         onError: e => say({tell: {error: [101, 150].includes(e.data) ? 'The owner does not allow this video outside YouTube' : 'YouTube cannot play this video', skip: true}}),
         onStateChange: e => {
           const S = YT.PlayerState, all = player.getPlaylist?.();
+          if (e.data === S.PLAYING && Date.now() < quiet) return player.pauseVideo();
           if (e.data === S.PLAYING) say({tell: {playing: true}});
-          if (e.data === S.PAUSED) say({tell: {playing: false}});
+          if (e.data === S.PAUSED) { quiet = 0; say({tell: {playing: false}}); }
           if (e.data === S.ENDED && (!all || player.getPlaylistIndex() >= all.length - 1)) say({tell: {ended: true}});
         },
       },
@@ -34,8 +35,8 @@ addEventListener('message', e => {
   if (!m) return;
   if (m.load) load(m.load);
   if (!player?.playVideo) return;
-  if (m.do === 'play') player.playVideo();
-  if (m.do === 'pause') player.pauseVideo();
+  if (m.do === 'play') { quiet = 0; player.playVideo(); }
+  if (m.do === 'pause') { quiet = Date.now() + 15000; player.pauseVideo(); }
   if (m.do === 'seek') player.seekTo(+m.to || 0, true);
   if (m.do === 'volume') player.setVolume(+m.to || 0);
 });
