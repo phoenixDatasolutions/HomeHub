@@ -18,6 +18,14 @@ from homehub.hub import Hub
 from homehub.server import known_host, make_server
 
 
+def until(ready, seconds=10):
+    """Wait until something is true. Much quicker and surer than sleeping."""
+    end = time.time() + seconds
+    while not ready():
+        assert time.time() < end, "it did not happen in time"
+        time.sleep(.02)
+
+
 def picture(w, h, taken=None):
     im, exif, out = Image.new("RGB", (w, h), (90, 140, 120)), Image.Exif(), io.BytesIO()
     if taken:
@@ -170,7 +178,8 @@ def test_add_show_and_remove_a_photo(web, hub):
     assert r.status == 200 and Image.open(io.BytesIO(r.data)).size == (400, 533)
     id = p["id"].split("/")[1]
     assert web("POST", "/api/addons/photos/remove", {"id": id}).status == 200
-    assert web("GET", "/api/frame").data["photos"] == []
+    left = web("GET", "/api/frame").data["photos"]
+    assert left and all(p["id"].startswith("included/") for p in left), "the included photos come back"
 
 
 def test_uploaded_photos_lose_their_place(web, hub):

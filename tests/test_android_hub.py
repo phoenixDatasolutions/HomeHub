@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import time
 import urllib.error
@@ -17,6 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from browser import Browser, find_browser  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with socket.socket() as s:          # a free port, so that several test runs can go at the same time
+    s.bind(("127.0.0.1", 0))
+    PORT = s.getsockname()[1]
 
 
 class Android:
@@ -56,7 +60,7 @@ def phone(tmp_path_factory):
     path = list(sys.path)
     sys.path.insert(0, os.path.join(ROOT, "android", "app", "src", "main", "python"))
     import phonehub
-    phonehub.PORT = phonehub.Device.port = 18093
+    phonehub.PORT = phonehub.Device.port = PORT
     java = Android()
     try:
         phonehub.start(java, str(code), str(where))
@@ -72,7 +76,7 @@ def phone(tmp_path_factory):
 
 
 def call(path, body=None, host="127.0.0.1"):
-    r = urllib.request.Request(f"http://{host}:18093{path}", None if body is None else json.dumps(body).encode(), {"X-Hub": "1", "Content-Type": "application/json"})
+    r = urllib.request.Request(f"http://{host}:{PORT}{path}", None if body is None else json.dumps(body).encode(), {"X-Hub": "1", "Content-Type": "application/json"})
     with urllib.request.urlopen(r, timeout=5) as a:
         d = a.read()
         return json.loads(d) if "json" in a.headers.get("Content-Type", "") else d.decode()
@@ -113,7 +117,7 @@ def test_other_devices_only_when_allowed(phone):
         time.sleep(.05)
     time.sleep(.2)
     s = call("/api/addons/thisphone/state")
-    assert s["shared"] and s["url"].endswith(":18093") and call("/api/settings")["address"] == s["url"]
+    assert s["shared"] and s["url"].endswith(f":{PORT}") and call("/api/settings")["address"] == s["url"]
     from homehub.server import lan_address
     me = lan_address()
     if me != "127.0.0.1":           # somebody else at home may look, but not change what only the phone may
@@ -205,7 +209,7 @@ def test_the_wifi_code_on_the_screen(phone, browser, size):
     hub, java, where = phone
     pytest.importorskip("segno")
     call("/api/addons/thisphone/wifi", {"name": "", "password": ""})
-    p = browser.page(size).go("http://127.0.0.1:18093/a/thisphone")
+    p = browser.page(size).go(f"http://127.0.0.1:{PORT}/a/thisphone")
     try:
         p.until("document.querySelector('#join').hidden && !document.querySelector('#shared').checked")
         p.click("#shared")
