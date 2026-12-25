@@ -80,7 +80,7 @@ class ThisPhone(Addon):
     def set(self, req):
         only_here(req)
         b, d = req.json(), self.hub.device
-        if b.get("start") in PAGES:
+        if b.get("start") == "welcome" or b.get("start") in PAGES:
             d.set("start", b["start"])
         if isinstance(b.get("boot"), bool):
             d.set("boot", b["boot"])

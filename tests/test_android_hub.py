@@ -91,6 +91,7 @@ def test_the_app_starts_on_its_welcome_page(phone):
     call("/api/addons/thisphone/set", {"start": "standby", "boot": False})
     assert hub.first_page().startswith("/a/standby") and hub.wants_boot(str(where)) is False
     call("/api/addons/thisphone/set", {"start": "welcome", "boot": True})
+    assert hub.first_page() == "/a/thisphone" and hub.wants_boot(str(where)) is True, "back to the welcome page"
 
 
 def test_the_controls_work_on_the_phone_itself(phone):
