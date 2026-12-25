@@ -29,7 +29,7 @@ const CSS = `
 .control .k-keys{display:flex;justify-content:center;align-items:center;gap:16px}.control .k-keys button{width:52px;height:52px;border-radius:50%}.control .k-keys button.k-play{width:64px;height:64px;background:var(--k);color:var(--on)}.control .k-play svg{width:32px;height:32px}
 .control .k-slide{display:grid;grid-template-columns:44px minmax(0,1fr) 46px;gap:8px;align-items:center;min-height:44px}.control .k-slide>:first-child{margin-left:-9px;width:44px;height:44px;display:grid;place-items:center;background:none}.control .k-slide output{text-align:right;font-size:15px;opacity:.75}
 .control .k-seek{grid-template-columns:46px minmax(0,1fr) 46px}.control .k-seek>:first-child{margin:0;width:auto;height:auto;display:block;font-size:15px;opacity:.75}
-.control input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;padding:0;border:0;background:none;cursor:pointer;accent-color:auto;touch-action:pan-y}
+.control input[type=range]{color:inherit;appearance:none;-webkit-appearance:none;width:100%;height:36px;margin:0;padding:0;border:0;background:none;cursor:pointer;accent-color:auto;touch-action:pan-y}
 .control input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(currentColor,currentColor) 0/var(--v,0%) 100% no-repeat,var(--box)}
 .control input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:currentColor;border:0}
 .control input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--box)}.control input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:currentColor}.control input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:currentColor;border:0}
@@ -147,6 +147,8 @@ setInterval(() => { for (const p of places) if (!p.root.hidden) tick(p); }, 500)
 
 window.Controls = {
   KINDS, icon, push, get: kind => state[kind],
+  /** What this page shows, such as ['music', 'photos']. Only a mini player gives ['mini']: it needs no volume. */
+  wanted: () => { const all = [...places].filter(p => p.root.isConnected); return all.length && all.every(p => p.size === 'mini') ? ['mini'] : [...new Set(all.map(p => p.kind))]; },
   /** send(kind, what, value) brings a change to the hub and gives a promise. problem(text) shows what went wrong. page(kind) is where a tile leads. */
   setup(options) { here = {...here, ...options}; },
   mount(root, kind, {size = 'tile'} = {}) {

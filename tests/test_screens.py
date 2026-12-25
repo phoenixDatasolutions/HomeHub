@@ -187,6 +187,7 @@ def test_controls_are_the_same_on_the_tile_and_inside(look, place, size):
     done(timers, "timers")
     home.js("document.querySelector('[data-control=music] .k-now').click()")
     home.until("location.pathname === '/music'")                    # a tile opens its page
+    music.queue, music.index, music.playing, music.position, music.duration = [], 0, False, 0, 0
 
 
 def test_home_controls_reach_the_phone_and_the_frames(look, place):
@@ -557,7 +558,7 @@ def test_standby_goes_black_and_wakes(look, place):
 
 def test_kiosk_opens_standby(look, place):
     p = look("/a/kiosk")
-    p.click("Show StandBy on it")
+    p.click("#standby")
     p.until("document.body.innerText.includes('StandBy is opening')")
     assert place.phone.state["webview"]["currentUrl"].endswith("/a/standby?screen=phone")
 
