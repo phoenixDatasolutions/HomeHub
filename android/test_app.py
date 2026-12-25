@@ -27,7 +27,15 @@ def adb(*a, binary=False, check=True):
     return r.stdout if binary else r.stdout.decode(errors="replace").strip()
 
 
+def ours():
+    """Is it the app under test that answers? The real app of somebody may be on the same phone, and as its home screen it starts by itself. It must never get test data."""
+    line = next((x.split() for x in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if x.split()[1].endswith(":1F9A") and x.split()[3] == "0A"), None)
+    return bool(line) and int(line[7]) == uid
+
+
 def call(path, body=None):
+    if body is not None and not ours():
+        raise SystemExit("Another app answers on port 8090, so the test stops here. That app was not changed.")
     r = urllib.request.Request("http://127.0.0.1:18090" + path, None if body is None else json.dumps(body).encode(), {"X-Hub": "1", "Content-Type": "application/json"})
     with urllib.request.urlopen(r, timeout=10) as a:
         d = a.read()
@@ -109,19 +117,20 @@ def tidy():
         try:
             if loud is not None:
                 call(path, body)
-        except (OSError, urllib.error.URLError) as e:
+        except (OSError, SystemExit) as e:
             print("Not put back:", path, e)
     time.sleep(1)
     adb("shell", "am", "force-stop", APP, check=False)
     adb("forward", "--remove", "tcp:18090", check=False)
 
 
-loud = None
+loud = uid = None
 T, sdk = time.time(), int(adb("shell", "getprop ro.build.version.sdk"))
 try:
     step(f"Android API {sdk}, {adb('shell', 'getprop ro.product.cpu.abi')}")
     adb("uninstall", APP, check=False)
     adb("install", "-r", APK)
+    uid = int(re.search(r"(?:userId|appId)=(\d+)", adb("shell", f"dumpsys package {APP}"))[1])
     adb("logcat", "-c", check=False)
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
     if not REAL:
@@ -130,7 +139,7 @@ try:
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     adb("forward", "tcp:18090", "tcp:8090")
     started = time.time()
-    home = wait(lambda: call("/api/home"), 90, "the hub answers")
+    home = wait(lambda: ours() and call("/api/home"), 90, "the hub of this app answers, and not another one on port 8090")
     step(f"the hub answers {time.time() - started:.1f} s after the start")
     wait(lambda: call("/api/addons/thisphone/state")["photos"] >= 20, 20, "the included photos show")
     ids = {c["id"] for c in home["cards"]}
@@ -154,7 +163,8 @@ try:
     for i, colour in enumerate(((190, 90, 50), (50, 110, 150), (70, 130, 80))):
         im, out = Image.linear_gradient("L").resize((1600, 1000)), io.BytesIO()
         Image.merge("RGB", [im.point(lambda v, c=c: int(c * (.4 + .6 * v / 255))) for c in colour]).save(out, "JPEG")
-        r = urllib.request.Request(f"http://127.0.0.1:18090/api/addons/photos/add", out.getvalue(), {"X-Hub": "1", "Content-Type": "image/jpeg"})
+        assert ours(), "another app answers"
+        r = urllib.request.Request("http://127.0.0.1:18090/api/addons/photos/add", out.getvalue(), {"X-Hub": "1", "Content-Type": "image/jpeg"})
         urllib.request.urlopen(r, timeout=30).read()
     wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 30, "three photos on the frame")
     call("/api/addons/thisphone/go", {"page": "frame"})
@@ -189,7 +199,7 @@ try:
     step(f"sharing works: {s['url']}")
 
     call("/api/addons/timers/timer", {"seconds": 600, "label": "Tea"})
-    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    adb("shell", *(["am", "start", "-a", "android.settings.SETTINGS"] if REAL else ["input", "keyevent", "KEYCODE_HOME"]))     # on a real phone the home screen may be the real hub
     time.sleep(25)
     assert [t["label"] for t in call("/api/addons/timers/state")["timers"]] == ["Tea"]
     step("it keeps running behind other apps")

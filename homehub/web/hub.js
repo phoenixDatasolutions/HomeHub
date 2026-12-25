@@ -123,7 +123,7 @@ export function controls() {
   let M, L, own = 'Kiosk phone', phone = false, timers = false, names = {};
   const music = m => {
     M = m; const t = m.queue[m.index];
-    C.push('music', {title: t?.title, text: t ? t.artist : location.pathname === '/music' ? 'Pick something below' : 'Pick something on the music page', art: t?.art, playing: m.playing, pos: m.position, dur: m.duration, volume: m.volume, nothing: !t, still: !t,
+    C.push('music', {title: t?.title, text: t ? t.artist : location.pathname === '/music' ? 'Pick something to play' : 'Pick something on the music page', art: t?.art, playing: m.playing, pos: m.position, dur: m.duration, volume: m.volume, nothing: !t, still: !t,
       problem: m.error || (t && m.playing && !m.speaker ? 'No photo frame is open. Open it on a screen, or choose where to play.' : '')});
     photos();
   };

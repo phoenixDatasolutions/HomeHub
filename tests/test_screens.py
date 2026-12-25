@@ -186,6 +186,16 @@ def test_every_source_of_music_is_on_the_music_page(look, place):
         place.save_addon("spotify", on=False)
 
 
+@pytest.mark.parametrize("size", [(915, 411, True), (780, 360, True), "computer"], ids=["phone on its side", "small phone on its side", "computer"])
+def test_music_and_its_sources_fit_on_one_screen(look, size):
+    """A hub phone often lies on its side. The player alone filled that screen, and every source was out of sight."""
+    p = look("/music", size)
+    p.until("document.querySelectorAll('.source').length === 4")
+    low = p.js("[...document.querySelectorAll('.source, #deck, #where, #sleep')].map(e => Math.round(e.getBoundingClientRect().bottom - innerHeight))")
+    assert max(low) <= 0, low
+    p.no_sideways()
+
+
 def test_radio_stations_live_on_the_music_page(look, place):
     p = look("/music", "hub phone upright")
     p.until("document.querySelectorAll('.source').length === 4")

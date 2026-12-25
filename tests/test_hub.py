@@ -530,7 +530,8 @@ def test_sources(hub, web):
     r = web("GET", "/api/sources?kind=photos")
     assert {s["id"] for s in r.data} == {"photos", "immich", "included"} and "very-secret" not in json.dumps(r.data)
     music = {s["id"]: s for s in web("GET", "/api/sources?kind=music").data}
-    assert set(music) == {"music_folder", "radio", "spotify", "youtube"} and not music["youtube"]["on"] and "music.youtube.com" in music["youtube"]["hosts"]
+    assert set(music) == {"music_folder", "radio", "spotify", "youtube"} and not music["youtube"]["on"]
+    assert set(music["youtube"]["hosts"]) == {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"} and set(music["spotify"]["hosts"]) == {"open.spotify.com"}
     web("POST", "/api/addons/radio/add", {"name": "Jazz", "url": "http://127.0.0.1:9/a"})
     assert next(s["text"] for s in web("GET", "/api/sources?kind=music").data if s["id"] == "radio") == "1 station"
     assert [t["source"] for t in web("GET", "/api/music/search?q=&source=radio").data] == ["radio"] and web("GET", "/api/music/search?q=&source=music_folder").data == []
