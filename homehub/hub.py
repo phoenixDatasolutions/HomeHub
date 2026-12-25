@@ -466,6 +466,9 @@ class Hub:
                 out.append(dict(p, id=a.id + "/" + p["id"]))
         return out
 
+    def clocks(self):
+        return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]
+
     def search_music(self, text):
         out = []
         for a in self.active(MusicSource):

@@ -3,6 +3,7 @@ import io
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from PIL import Image, ImageOps
@@ -77,3 +78,10 @@ def fetch_json(url, body=None, headers=None, timeout=10):
         return json.loads(fetch(url, body, headers, timeout))
     except ValueError:
         raise HubError("The answer could not be read. Is the address right?", 502)
+
+
+def find_cities(text):
+    """Cities by name, the largest first: [{"name", "region", "zone", "where"}]."""
+    found = fetch_json("https://geocoding-api.open-meteo.com/v1/search?count=6&name=" + urllib.parse.quote(text)).get("results") or []
+    return [{"name": c["name"], "region": c.get("country", ""), "zone": c["timezone"],
+             "where": ", ".join(x for x in (c.get("admin1"), c.get("country")) if x)} for c in found if c.get("timezone")]

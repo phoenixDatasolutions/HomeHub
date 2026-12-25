@@ -627,3 +627,34 @@ def test_backups_are_daily_and_limited(tmp_path, monkeypatch):
     with pytest.raises(HubError):
         b.restore(b.names()[0])
     assert hub.config.get("n") == 19 and b.make()
+
+
+def test_world_clock(web, hub):
+    names = lambda: [c["name"] for c in web("GET", "/api/frame").data["clocks"]]
+    save = lambda **s: web("POST", "/api/addon", {"id": "clocks", "settings": s})
+    assert names() == ["Ahmedabad", "New York", "Los Angeles", "London"]
+    cities = web("GET", "/api/frame").data["clocks"]
+    assert save(cities=[cities[3], cities[0], {"name": " Tokyo ", "zone": "Asia/Tokyo", "extra": 1}]).status == 200
+    assert names() == ["London", "Ahmedabad", "Tokyo"]
+    assert [r["zone"] for r in hub.addons["clocks"].card()["rows"]] == ["Europe/London", "Asia/Kolkata", "Asia/Tokyo"]
+    for bad in ("x", [1], [{"name": "A"}], [{"name": "", "zone": "Asia/Tokyo"}], [{"name": "A", "zone": "../x"}], [cities[0]] * 9):
+        assert save(cities=bad).status == 400, bad
+    assert names() == ["London", "Ahmedabad", "Tokyo"]
+    save(frame=False)
+    assert names() == [] and len(hub.addons["clocks"].card()["rows"]) == 3
+    save(frame=True, cities=[])
+    assert names() == [] and hub.addons["clocks"].card()["text"]
+    save(cities=None)
+    assert names()[0] == "Ahmedabad"
+    web("POST", "/api/addon", {"id": "clocks", "on": False})
+    assert names() == []
+
+
+def test_find_a_city(web, monkeypatch):
+    import homehub.tools
+    asked = []
+    monkeypatch.setattr(homehub.tools, "fetch_json", lambda url: asked.append(url) or {"results": [
+        {"name": "Surat", "timezone": "Asia/Kolkata", "country": "India", "admin1": "Gujarat"}, {"name": "Nowhere"}]})
+    assert web("GET", "/api/cities?q=S%C3%BBrat%26count%3D99").data == [{"name": "Surat", "region": "India", "zone": "Asia/Kolkata", "where": "Gujarat, India"}]
+    assert asked[0].endswith("name=S%C3%BBrat%26count%3D99")
+    assert web("GET", "/api/cities?q=").status == 400

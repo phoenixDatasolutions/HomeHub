@@ -15,10 +15,15 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 .cinema .tile img{will-change:transform}
 .film .track{display:flex;gap:3px;height:100%;will-change:transform}.film .tile{flex:none;height:100%}
 #shade{background:linear-gradient(transparent 58%,#000a),linear-gradient(#0006,transparent 16%)}
-#clock{position:absolute;left:var(--edge);bottom:calc(var(--edge) - 4px);color:var(--glow,#fff);text-shadow:0 1px 14px #0009;transition:color 2s}
-#clock b{display:block;font-weight:200;font-size:clamp(58px,17vmin,190px);line-height:.95;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#clock span{font-size:clamp(16px,3.2vmin,34px)}
-.other #clock{left:auto;right:var(--edge);text-align:right}
-#corner{position:absolute;right:var(--edge);bottom:var(--edge);display:grid;gap:10px;justify-items:end;max-width:min(46vw,420px)}.other #corner{right:auto;left:var(--edge);justify-items:start}
+/* The clock and the song share the lower edge. When both do not fit next to each other, the song goes above the clock. */
+#foot{position:absolute;inset:auto var(--edge) var(--edge);display:flex;flex-wrap:wrap-reverse;justify-content:space-between;align-items:flex-start;gap:14px 24px;pointer-events:none}.other #foot{flex-direction:row-reverse}#corner>*{pointer-events:auto}
+#clock{max-width:100%;margin-bottom:-4px;color:var(--glow,#fff);text-shadow:0 1px 14px #0009;transition:color 2s}
+#here b{display:block;font-weight:200;font-size:clamp(58px,17vmin,190px);line-height:.95;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#here span{font-size:clamp(16px,3.2vmin,34px)}
+.other #clock{text-align:right}
+#world{display:grid;grid-template-columns:repeat(var(--n),auto);justify-content:start;gap:clamp(6px,1.6vmin,18px) clamp(20px,4.4vmin,56px);margin-top:clamp(8px,1.8vmin,20px)}.other #world{justify-content:end}
+#world b{display:block;font-weight:400;font-size:clamp(22px,5.4vmin,58px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#world span{display:block;font-size:clamp(14px,2.7vmin,28px);line-height:1.25}
+@media(orientation:portrait){#world{grid-template-columns:repeat(2,auto)}}
+#corner{display:grid;gap:10px;justify-items:end;max-width:min(100%,420px)}.other #corner{justify-items:start}
 #song{display:flex;align-items:center;gap:4px;max-width:100%;background:#0e2a2ce6;border-radius:4px 4px 18px 4px;overflow:hidden}
 #song img{width:64px;height:64px;object-fit:cover}#song div{padding:0 6px 0 12px;min-width:0}#song b,#song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#song b{font-weight:600}#song small{color:#a5c2bb}
 #song button{color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
@@ -29,14 +34,14 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #empty{position:absolute;inset:0;background:linear-gradient(160deg,#17494a,#7c5b45 65%,#f0a868);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
 </style></head><body>
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
-<div id="stage"></div><div id="shade"></div><div id="clock"><b id="time"></b><span id="date"></span></div>
+<div id="stage"></div><div id="shade"></div><div id="foot"><div id="clock"><div id="here"><b id="time"></b><span id="date"></span></div><div id="world" hidden></div></div>
 <div id="corner"><div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
-<div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div>
+<div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div></div>
 <div id="night"></div>
 <div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
 <div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button></div>
 <script type="module">
-import {$, h, get, post, icon, act, listen, clock, screenId, toast} from '/web/hub.js';
+import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let S = {}, L = {}, photos = new Map(), deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
@@ -166,11 +171,17 @@ function step(by) {
 function tick() {
   const d = new Date();
   $('#time').textContent = clock(d); $('#date').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
+  document.querySelectorAll('#world div').forEach(e => { const t = there(e.dataset.zone); e.firstChild.textContent = t ? t.time : '?'; e.lastChild.textContent = [e.dataset.name, t && dayName(t)].filter(Boolean).join(', '); });
   document.body.classList.toggle('other', Math.floor(Date.now() / 1200000) % 2 === 1);
   const film = scene?.classList.contains('film');
   if (photos.size && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
 }
-function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#clock').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
+function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#here').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
+
+function world(list) {
+  $('#world').hidden = !list.length; $('#world').style.setProperty('--n', list.length > 5 ? Math.ceil(list.length / 2) : list.length || 1);
+  $('#world').replaceChildren(...list.map(c => h('div', {'data-zone': c.zone, 'data-name': c.name}, h('b'), h('span')))); tick();
+}
 
 /* The hub decides when it is night. A phone with a light sensor (opened with ?light=phone) stays bright while the lamps are on. */
 const DARK = {soft: .35, dim: .62, dark: .85, black: 1};
@@ -219,7 +230,7 @@ async function load() {
   const d = await get('/api/frame'), before = photos.size;
   photos = new Map(d.photos.map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   $('#empty').hidden = photos.size > 0; $('#addr').textContent = location.host + '/a/photos';
-  lights(d.screens); settings(d.settings); notice(d.notice);
+  world(d.clocks); lights(d.screens); settings(d.settings); notice(d.notice);
   if (!photos.size) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
 }
 listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, screens: lights, music, notice, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});

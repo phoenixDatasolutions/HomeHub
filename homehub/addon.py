@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import inspect
 import os
+import re
 from dataclasses import asdict, dataclass, field
 
 
 @dataclass
 class Setting:
-    """One field on the settings page. kind: text, address, folder, secret, number, toggle or choice.
+    """One field on the settings page. kind: text, address, folder, secret, number, toggle, choice or cities.
 
     The value of a secret is never sent back to a browser, only whether it is filled in. When an address
     changes, the add-on's secrets are forgotten, so that a saved key cannot be sent to somebody else's server.
@@ -47,6 +48,15 @@ class Setting:
                 raise ValueError(f"{self.label}: " + (f"use {self.low} to {self.high}" if None not in (self.low, self.high)
                                                       else f"use {self.low} or more" if self.high is None else f"use {self.high} or less"))
             return int(number) if number.is_integer() else number
+        if self.kind == "cities":
+            if not isinstance(value, list) or not all(isinstance(c, dict) for c in value):
+                raise ValueError(f"{self.label}: could not read the list")
+            if len(value) > 8:
+                raise ValueError(f"{self.label}: 8 is the most that fits on a screen")
+            out = [{k: " ".join(str(c.get(k) or "").split())[:60] for k in ("name", "region", "zone")} for c in value]
+            if not all(c["name"] and re.fullmatch(r"[A-Za-z][\w+-]*(/[\w+-]+){0,2}", c["zone"], re.A) for c in out):
+                raise ValueError(f"{self.label}: a city needs a name and a time zone")
+            return out
         value = str(value).strip()
         if len(value) > 2000:
             raise ValueError(f"{self.label}: too long")
@@ -111,6 +121,10 @@ class Addon:
     def trouble(self):
         """One sentence when something needs attention, else an empty text. Shown by the Status add-on. Must be quick."""
         return ""
+
+    def clocks(self):
+        """Clocks for the photo frames: a list of {"name": "London", "zone": "Europe/London"}."""
+        return []
 
     # -- use these ---------------------------------------------------------
     def setting(self, key):

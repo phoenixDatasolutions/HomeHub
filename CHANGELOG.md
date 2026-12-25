@@ -18,6 +18,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Links:** your own buttons on the home page for the camera, the router or any other page.
 - **Sleep timer:** music fades out and stops after 15 to 90 minutes. The volume is back to normal next time.
 - **Backups:** settings, lists and keys are saved every day in `data/backups`, the last 14 are kept, and the settings page puts one back. Photos and music are not included.
+- **World clock** on the home page and the photo frames, starting with Ahmedabad, New York, Los Angeles and London. Search, add, remove and reorder up to eight cities in the settings. Summer time is always right, and it says when it is yesterday or tomorrow there.
+- Add-ons can put clocks on the photo frames with `clocks()`, and use a list of cities as a setting.
 
 ### Fixed
 
@@ -26,3 +28,4 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Number settings have limits, so the night can no longer start at hour 99, and an empty field gives a clear message.
 - Text in place of a number no longer gives "Something went wrong".
 - The kiosk phone no longer shows "None%" when it does not know its battery.
+- The song bar on the photo frame no longer covers the clock on narrow screens.

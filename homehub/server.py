@@ -15,6 +15,7 @@ import traceback
 import urllib.parse
 
 from .addon import HubError, PhotoSource
+from .tools import find_cities
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 PAGES = {"/": "home.html", "/frame": "frame.html", "/music": "music.html", "/settings": "settings.html"}
@@ -290,8 +291,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         b = req.json()
         self.hub.save_addon(str(b.get("id")), b.get("on"), b.get("settings"))
 
+    def get_api_cities(self, req):
+        text = req.query.get("q", "").strip()[:80]
+        if len(text) < 2:
+            raise HubError("Type the name of a city")
+        return find_cities(text)
+
     def get_api_frame(self, req):
-        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "clocks": self.hub.clocks(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
 
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())
