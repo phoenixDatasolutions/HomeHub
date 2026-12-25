@@ -1,0 +1,76 @@
+name: android
+on:
+  pull_request:
+    paths: ["android/**", "homehub/**", ".github/workflows/android.yml"]
+  push:
+    branches: [android]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"        # the same version as inside the app
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.4.1"
+      - run: gradle --no-daemon --stacktrace assembleDebug lintDebug
+        working-directory: android
+      - run: ls -l android/app/build/outputs/apk/debug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HomeHub-android-test
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 26, target: google_apis, profile: Nexus 5}
+          - {api: 30, target: google_apis, profile: pixel_3}
+          - {api: 36, target: google_apis, profile: pixel_7}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: HomeHub-android-test
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install Pillow
+      - name: Let the virtual phone use the fast mode of the machine
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python android/test_app.py app-debug.apk shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-api-${{ matrix.api }}
+          path: shots
+          retention-days: 14

@@ -84,13 +84,13 @@ try:
     for i, colour in enumerate(((190, 90, 50), (50, 110, 150), (70, 130, 80))):
         im, out = Image.linear_gradient("L").resize((1600, 1000)), io.BytesIO()
         Image.merge("RGB", [im.point(lambda v, c=c: int(c * (.4 + .6 * v / 255))) for c in colour]).save(out, "JPEG")
-        r = urllib.request.Request(f"http://127.0.0.1:18090/api/addons/photos/upload?name=test{i}.jpg", out.getvalue(), {"X-Hub": "1", "Content-Type": "image/jpeg"})
+        r = urllib.request.Request(f"http://127.0.0.1:18090/api/addons/photos/add", out.getvalue(), {"X-Hub": "1", "Content-Type": "image/jpeg"})
         urllib.request.urlopen(r, timeout=30).read()
     wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 30, "three photos on the frame")
     call("/api/addons/thisphone/go", {"page": "frame"})
     modern = sdk >= 30                      # the browser inside an old emulator cannot be updated, on a real phone it can
     if modern:
-        wait(lambda: any(s["kind"] == "frame" for s in call("/api/home")["screens"]["screens"]) if "screens" in call("/api/home")["screens"] else True, 40, "the photo frame is open")
+        wait(lambda: any(s["kind"] == "frame" for s in call("/api/music")["screens"]), 40, "the photo frame is open")
     time.sleep(8)
     shot("2 photo frame")
     call("/api/addons/thisphone/go", {"page": "standby"})
