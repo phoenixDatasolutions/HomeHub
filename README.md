@@ -12,7 +12,7 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 
 - **Photo frame** that shows every photo whole, or fills the screen if you like that better. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
 - **On this day:** photos from this day in earlier years come by more often, with how long ago it was. Screenshots are left out. Nothing is ever deleted.
-- **Music** from a folder, internet radio, or a pasted YouTube, YouTube Music or Spotify link. Pick a song on your phone, hear it on the hub.
+- **Music** from your own songs, internet radio, or a pasted Spotify, YouTube Music or YouTube link. Every source is on the music page, with its switch and all it needs. Pick a song on your phone, hear it on the hub.
 - **The same controls everywhere:** a tile for the music, the photos, the kiosk phone and the timers on the home page, with play, pause, volume and brightness right on it. Tap it for more. A change on one screen shows on the others. The photos dim at night by themselves.
 - **Photos** from a folder, also iPhone photos, videos and Live Photos, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
@@ -55,7 +55,7 @@ docker compose up -d
 ## First steps
 
 1. The hub opens in the browser of that computer. In Docker, open port 8090 of the server.
-2. **Settings:** pick your photo and music folders, your city, and the add-ons you want. The top of the page shows the address for your other devices, such as `http://192.168.1.10:8090`.
+2. **Settings:** give your home a name, pick your city, and switch on the add-ons you want. The sources of photos and music are also on the pages Photos and Music. The top of the page shows the address for your other devices, such as `http://192.168.1.10:8090`.
 3. **Photo frame:** open that address on the spare screen, go to Photo frame and tap it for full screen. Set the screen of the device to stay on.
 4. **Music:** open the address on your own phone, search or paste a link, and choose which screen plays.
 

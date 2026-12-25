@@ -1,6 +1,6 @@
 # Write an add-on
 
-An add-on is one Python file with one class. Put it in `data/addons/` and restart the hub. The built-in features are add-ons too, so [homehub/addons](../homehub/addons) is full of examples.
+An add-on is one Python file with one class. Put it in `data/addons/` and restart the hub. With the Windows download that is `%LOCALAPPDATA%\HomeHub\addons`: the settings page has a button that opens the folder. The built-in features are add-ons too, so [homehub/addons](../homehub/addons) is full of examples.
 
 ## The smallest one
 

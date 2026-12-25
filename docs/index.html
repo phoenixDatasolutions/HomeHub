@@ -107,7 +107,7 @@ footer .by{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;c
   <dl>
     <div><dt>Your own photos</dt><dd>From a folder, from <a href="immich-photo-frame.html">Immich</a>, or sent from any phone at home. iPhone photos in HEIC, videos and Live Photos work too.</dd></div>
     <div><dt>On this day</dt><dd>Photos of today in earlier years come by more often. Screenshots are left out.</dd></div>
-    <div><dt>Music from your phone to the room</dt><dd>Your own files, internet radio, and pasted YouTube, YouTube Music or Spotify links.</dd></div>
+    <div><dt>Music from your phone to the room</dt><dd>Your own songs, internet radio, Spotify and YouTube Music, all on one page. Switch on what you use, and paste a link to play it.</dd></div>
     <div><dt>One set of controls</dt><dd>Play, pause, volume and brightness look and work the same on every page and every screen. Change one, and the others follow.</dd></div>
     <div><dt>The small things on the fridge door</dt><dd>Timers, alarms, shopping list, to-do list and weather, on every screen in the house.</dd></div>
     <div><dt>Your printer</dt><dd>Send a PDF or a picture to it from any device at home.</dd></div>
@@ -142,7 +142,7 @@ footer .by{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;c
         <li>If Windows asks about the network, allow <b>private networks</b>, so that your phone can reach the hub.</li>
       </ol>
       <p class="note"><b>Updates keep your photos, music and settings.</b> Close Home Hub, extract the new version and start it. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds your data and copies it.</p>
-      <p class="note">21 MB, for 64-bit Windows 10 and 11. Nothing else to install. Windows may warn that it does not know the file, because it is not signed: choose More info, then Run anyway. You can compare the file with the <a href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest">checksum on the release page</a>.</p>
+      <p class="note">30 MB, for 64-bit Windows 10 and 11. Nothing else to install. Windows may warn that it does not know the file, because it is not signed: choose More info, then Run anyway. You can compare the file with the <a href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest">checksum on the release page</a>.</p>
     </div>
     <div role="tabpanel" id="p-unix" aria-labelledby="t-unix" hidden>
       <p>You need Python 3.10 or newer and git. Then run this in a terminal:</p>
@@ -192,7 +192,7 @@ docker compose up -d</pre>
 <section class="build">
   <div>
     <h2>Make it do something else</h2>
-    <p>Photo and music sources, timers, lists and more are add-ons. A new one can be a single Python file. Put yours in the <b>data/addons</b> folder and it appears on the home page.</p>
+    <p>Photo and music sources, timers, lists and more are add-ons. A new one can be a single Python file. Put yours in the folder <b>addons</b> where the hub keeps your data, and it appears on the home page.</p>
     <p><a href="https://github.com/phoenixDatasolutions/HomeHub/blob/main/docs/ADDONS.md">Read how to write an add-on</a></p>
   </div>
   <pre tabindex="0">from homehub.addon import Addon
