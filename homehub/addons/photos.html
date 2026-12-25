@@ -16,7 +16,6 @@ import {sources} from '/web/sources.js';
 import {group} from '/web/forms.js';
 bar();
 const api = '/api/addons/photos/', hub = controls();
-Controls.mount($('#show'), 'photos', {size: 'page'});
 const from = sources($('#sources'), 'photos', {order: ['photos', 'immich', 'included'], fixed: ['photos'], rooms: {included: s => [h('p', {class: 'soft'}, s.about), h('div', {}, h('a', {class: 'button', href: s.page}, 'See them all'))]}});
 const again = () => from.again().catch(e => toast(e.message));
 $('#how summary').append(icon('fold')); get('/api/settings').then(d => $('#how').append(group('Photo frame', d.hub, v => post('/api/settings', v)))).catch(() => {});
@@ -29,7 +28,7 @@ async function load() {
   $('#mine').replaceChildren(...(await get(api + 'mine')).map(p => { const b = h('button', {'aria-label': 'Remove this photo'}, icon('cross')); b.onclick = act(async () => {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.replaceChildren('Remove?'); return setTimeout(() => { delete b.dataset.sure; b.replaceChildren(icon('cross')); }, 3000); }
     await post(api + 'remove', {id: p.id}); await load(); });
-    return h('li', {}, h('img', {src: `/photo/photos/${p.id}?w=400`, alt: '', loading: 'lazy'}), b); }));
+    return h('li', {style: `aspect-ratio:${p.ar || 1}`}, h('img', {src: `/photo/photos/${p.id}?w=400`, alt: '', loading: 'lazy'}), b); }));
 }
-load().catch(e => toast(e.message));
+load().catch(e => toast(e.message)).then(() => Controls.mount($('#show'), 'photos', {size: 'page'}));      // after the photos above it, or they would push it away under a finger
 </script></body></html>

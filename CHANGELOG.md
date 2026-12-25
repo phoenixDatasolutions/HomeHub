@@ -22,6 +22,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - The list, the place in it, the favourites and what was played stay after a restart.
 - Music waits while a timer, an alarm or a message rings, and goes on afterwards.
 - A song that does not start is skipped after a while, and after a few of them the music stops and says so.
+- On a slow device, the buttons on the home page and on the Photos page could jump away while the page was still loading. They stay in their place now.
+- A timer that was started while the Timers page was loading could be missing on it.
 - StandBy: on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off by up to 5 pixels in some minutes. The page moves a little every minute to protect the screen, and now there is room for it.
 - Android app: after you let the other devices use the hub, the codes and the Wi-Fi form come when the hub has started again for them, and not a moment before.
 - The words of the menu stay inside it on phones with a wide font.

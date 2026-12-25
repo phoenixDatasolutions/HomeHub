@@ -175,14 +175,23 @@ class Page:
 
     def click(self, what):
         """Click the visible element with this selector, or with this text or label, in the middle, as a finger would."""
-        box = self.until("""(async w => { let e; try { e = [...document.querySelectorAll(w)] } catch { e = [] }
+        find = """(async w => { let e; try { e = [...document.querySelectorAll(w)] } catch { e = [] }
             if (!e.length) e = [...document.querySelectorAll('button,a,label,[role=button],[role=tab]')].filter(x => x.textContent.trim() === w || x.getAttribute('aria-label') === w);
             e = e.find(x => x.getClientRects().length && !x.disabled); if (!e) return null; e.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
             const was = e.getBoundingClientRect(); await new Promise(n => setTimeout(n, 60)); const r = e.getBoundingClientRect();
             if (!e.isConnected || Math.abs(was.x - r.x) > 1 || Math.abs(was.y - r.y) > 1) return null;      // it still moves, so look again
-            return [r.x + r.width / 2, r.y + r.height / 2] })(%s)""" % json.dumps(what))
-        for kind in ("mousePressed", "mouseReleased"):
-            self.call("Input.dispatchMouseEvent", type=kind, x=box[0], y=box[1], button="left", clickCount=1)
+            const x = r.x + r.width / 2, y = r.y + r.height / 2, top = document.elementFromPoint(x, y); if (!e.contains(top)) return null;      // something lies over it
+            const stop = c => { c.stopImmediatePropagation(); c.preventDefault(); }; removeEventListener('click', window.stopped, true); window.pressed = null;
+            addEventListener('pointerdown', d => { window.pressed = d.composedPath().includes(e); if (!window.pressed) addEventListener('click', window.stopped = stop, true); }, {capture: true, once: true});
+            return [x, y] })(%s)""" % json.dumps(what)
+        for _ in range(20):
+            x, y = self.until(find)
+            self.call("Input.dispatchMouseEvent", type="mousePressed", x=x, y=y, button="left", clickCount=1)
+            missed = self.js("window.pressed") is False         # it moved away in the last moment: that click is stopped, and the next one tries again
+            self.call("Input.dispatchMouseEvent", type="mouseReleased", x=x, y=y, button="left", clickCount=1)
+            if not missed:
+                return
+        raise AssertionError(f"{what} always moves away")
 
     def swipe(self, dx, dy=0):
         x, y = self.width / 2, self.height / 2

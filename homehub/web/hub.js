@@ -127,7 +127,7 @@ export function listen(on, {kind = 'page', name = 'Screen', id = ''} = {}) {
     `cards` are those of /api/home, so that only add-ons that are switched on get asked. */
 export function controls() {
   const C = window.Controls, off = 'Night until ';
-  let M, L, own = 'Kiosk phone', phone = false, timers = false, names = {};
+  let M, L, own = 'Kiosk phone', phone = false, timers = false, names = {}, news = 0, asked = 0, latest = 0;
   const music = m => {
     M = m; const t = m.queue[m.index];
     C.push('music', {title: t?.title, text: t ? t.artist : location.pathname === '/music' ? 'Pick something to play' : 'Pick something on the music page', art: t?.art, playing: m.playing, pos: m.position, dur: m.duration, volume: m.volume, nothing: !t, still: !t,
@@ -140,11 +140,12 @@ export function controls() {
     C.push('photos', {title: n ? n + (n === 1 ? ' photo frame is open' : ' photo frames are open') : 'No photo frame is open', text: at ? (L.night ? off + at : 'No night dimming until ' + at) : L.paused ? 'The photos are paused' : '',
       playing: !L.paused, light: L.brightness, light_min: 10, night: L.night});
   };
-  const clocks = s => { const a = s.next && new Date(s.next.at * 1000); timers = true;
+  /* Gives false for an answer that was on its way while newer news came. The hub's clock may be set back, so only up to half a minute counts. */
+  const clocks = s => { if (s.now < latest && latest - s.now < 30) return false; latest = s.now; const a = s.next && new Date(s.next.at * 1000); timers = true;
     C.push('timers', {timers: s.timers, ringing: s.ringing?.label, later: s.now - Date.now() / 1000, text: a ? 'Next alarm ' + (a.toDateString() === new Date().toDateString() ? '' : a.toLocaleDateString([], {weekday: 'long'}) + ', ') + clock(a) : ''}); };
-  const kiosk = async () => {
+  const kiosk = async last => {
     if (!phone || document.hidden) return;
-    try { const s = await get('/api/addons/kiosk/status');
+    try { const s = await get('/api/addons/kiosk/status' + (last === true ? '?last=1' : '')); if (!s.name) return;
       own = s.name; C.push('phone', {name: own, title: s.battery == null ? 'Connected' : `Battery ${s.battery}%`, text: [s.battery != null && (s.charging ? 'charging' : 'not charging'), s.warm && `${Math.round(s.warm)} °C`].filter(Boolean).join(', '), light: s.brightness, volume: s.volume, follow: s.follow, on: s.on});
     } catch (e) { C.push('phone', {name: own, title: 'Not connected', off: true, problem: e.message}); }
   };
@@ -155,11 +156,13 @@ export function controls() {
     timers: (w, v) => post('/api/addons/timers/' + {start: 'timer', cancel: 'remove', quiet: 'quiet'}[w], {start: {seconds: v * 60}, cancel: {id: v}, quiet: {}}[w]),
   };
   C.setup({send: (kind, what, value) => ways[kind](what, value), problem: toast, page: kind => names[kind] || {music: '/music', photos: '/frame', phone: '/a/kiosk', timers: '/a/timers'}[kind]});
-  const events = {music, screens: photos, timers: clocks, kiosk, position: p => C.push('music', {...C.get('music'), pos: p.position, dur: p.duration})};
+  const events = {music, screens: l => { news++; photos(l); }, timers: clocks, kiosk, position: p => C.push('music', {...C.get('music'), pos: p.position, dur: p.duration})};
   setInterval(kiosk, 8000);
   return {events, async start({kiosk: k, timers: t} = {}) {
-    phone = k; const d = await get('/api/home');
+    const me = ++asked, before = news; phone = k; const d = await get('/api/home');
+    if (me !== asked) return d;                 // asked again in the meantime
     const has = id => d.cards.some(c => c.id === id); if (k == null) phone = has('kiosk'); if (has('photos')) names.photos = '/a/photos';
-    photos(d.screens);
+    if (before === news) photos(d.screens);
+    await kiosk(true);                          // the tiles come in their order, so that none pushes another one away under a finger
     if (t ?? has('timers')) clocks(await get('/api/addons/timers/state')); kiosk(); return d; }};
 }

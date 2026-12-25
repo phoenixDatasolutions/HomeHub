@@ -192,6 +192,11 @@ class Kiosk(Addon):
 
     @route("GET", "status")
     def get_status(self, req):
+        """With last=1: what the hub saw a few seconds ago, without asking the phone. So a page has its tile at once."""
+        if "last" in req.query:
+            if isinstance(self.seen, str):
+                raise HubError(self.seen)
+            return self.seen or {}
         return self.status()
 
     @route("POST", "set")

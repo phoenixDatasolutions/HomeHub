@@ -538,6 +538,48 @@ def test_controls_are_the_same_on_the_tile_and_inside(look, place, size):
     music.queue, music.index, music.playing, music.position, music.duration = [], 0, False, 0, 0
 
 
+def held(path, ms):
+    """For `start`: answers from this address arrive later, as on a slow device."""
+    return """{ const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!String(u).includes(%s)) return r;
+        const t = await r.text(); await new Promise(n => setTimeout(n, %d)); return new Response(t, {status: r.status, headers: r.headers}); }; }""" % (json.dumps(path), ms)
+
+
+def test_an_old_answer_does_not_undo_newer_news(look, place):
+    """The page asks for the timers. While the answer is on its way, somebody starts one."""
+    p = look("/a/timers", "computer", start=held("timers/state", 700))
+    p.until("performance.getEntriesByType('resource').some(e => e.name.includes('timers/state'))")
+    place.addons["timers"].add({"seconds": 300})
+    time.sleep(1)
+    assert p.js("document.querySelector('[data-control=timers] li b')?.innerText.startsWith('4:5')")
+
+
+@pytest.mark.parametrize("size", ["computer", "small phone"])
+@pytest.mark.parametrize("path, late", [("/", "kiosk/status"), ("/", "timers/state"), ("/a/photos", "photos/mine"), ("/a/timers", "music/lists")])
+def test_no_button_moves_away_while_the_page_loads(look, place, path, late, size):
+    """A finger would miss it, or hit something else."""
+    place.addons["kiosk"].look()
+    p = look(path, size, start=held(late, 400))
+    seen = """Object.fromEntries([...document.querySelectorAll('[data-do]')].filter(e => e.getClientRects().length)
+        .map(e => [e.closest('[data-control]').dataset.control + ' ' + e.dataset.do + ' ' + e.textContent, Math.round(e.getBoundingClientRect().top + scrollY)]))"""
+    first, end = {}, time.time() + 1.4
+    while time.time() < end:
+        for name, y in p.js(seen).items():
+            first.setdefault(name, y)
+        time.sleep(.02)
+    last = p.js(seen)
+    assert last and {name: last[name] - y for name, y in first.items() if name in last and abs(last[name] - y) > 1} == {}
+
+
+def test_a_click_of_the_tests_hits_what_it_means(look):
+    """Something lies over the button at first. The click waits for the button and never lands on the other thing."""
+    p = look("/a/links", "computer")
+    p.js("""window.hits = []; const cover = document.createElement('div'); cover.style.cssText = 'position:fixed;inset:0;z-index:99'; cover.onclick = () => hits.push('cover'); document.body.append(cover);
+        const b = document.createElement('button'); b.textContent = 'Below'; b.onclick = () => hits.push('button'); document.querySelector('main').append(b); setTimeout(() => cover.remove(), 500)""")
+    p.click("Below")
+    p.until("hits.length")
+    assert p.js("hits") == ["button"]
+
+
 def test_home_controls_reach_the_phone_and_the_frames(look, place):
     home, frame = look("/", "small phone"), look("/frame")
     home.click("[data-control=photos] [aria-label='Pause photos']")

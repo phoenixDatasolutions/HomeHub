@@ -21,7 +21,7 @@ async function favourites() {
   $('#tune').hidden = !tunes.size; $('#tune select').replaceChildren(h('option', {value: ''}, 'Nothing'), ...[...tunes].map(([k, n]) => h('option', {value: k}, n))); $('#tune select').value = tunes.has(old) ? old : '';
 }
 function draw(s) {
-  hub.events.timers(s);
+  if (hub.events.timers(s) === false) return;
   $('#alarms').replaceChildren(...s.alarms.map(a => h('li', {}, h('label', {class: 'tick grow'}, h('input', {type: 'checkbox', checked: a.on, onchange: act(() => post(api + 'switch', {id: a.id}))}),
     h('span', {}, h('b', {class: 'when'}, a.time), h('small', {}, [a.label, a.days.length === 7 ? 'every day' : a.days.map(d => names[d]).join(', ') || 'once', a.play && 'then ' + (tunes.get(a.play) || 'music')].filter(Boolean).join(', ')))), cross(a.id, 'alarm'))));
 }

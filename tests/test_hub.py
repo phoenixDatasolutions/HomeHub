@@ -560,6 +560,18 @@ def test_a_song_that_does_not_move_is_skipped(hub, monkeypatch):
     assert music.index == 3 and not music.playing and music.error == "This song does not start", "not through the whole list"
 
 
+def test_the_last_look_at_the_phone_needs_no_phone(hub, web, monkeypatch):
+    hub.save_addon("kiosk", on=True, settings={"address": "http://127.0.0.1:9"})
+    k, last = hub.addons["kiosk"], "/api/addons/kiosk/status?last=1"
+    monkeypatch.setattr(k, "ask", lambda *a: pytest.fail("the phone was asked"))
+    k.seen = None
+    assert web("GET", last).data == {}
+    k.seen = {"battery": 80, "name": "Phone"}
+    assert web("GET", last).data["battery"] == 80
+    k.seen = "No answer"
+    assert web("GET", last).status == 400
+
+
 def test_the_page_with_the_youtube_player():
     """The website has the same page as the hub, for screens that open the hub by its number."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
