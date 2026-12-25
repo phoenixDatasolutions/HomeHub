@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Settings</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
 <style>form{display:grid;gap:18px;max-width:560px;margin:14px 0 6px}.addon{padding:20px 0;border-top:1px solid var(--line);scroll-margin-top:20px}.addon h2{margin:0}.addon .head{display:flex;gap:16px;align-items:center;justify-content:space-between}.addon p{margin:2px 0 0}.cities{max-width:560px;margin-top:10px}.cities .rows .bare{padding:8px 4px;min-width:40px}</style></head><body><main>
-<h1>Settings</h1><p class="soft">Other devices at home can open the hub at <a id="address"></a></p>
+<h1>Settings</h1><p class="soft"><span id="reach">Other devices at home can open the hub at</span> <a id="address"></a></p>
 <h2>Photos and home</h2><div id="hub"></div><h2>Add-ons</h2><p class="soft">Switch on what you use. You can also write your own: see docs/ADDONS.md.</p><div id="addons"></div>
 <h2>Backups</h2><p class="soft">Settings, lists and keys are saved every day in data/backups on this computer. Your photos and music are not part of it.</p><ul id="backups" class="rows"></ul><button id="now" style="margin-top:14px">Back up now</button>
 </main><script type="module">
@@ -44,7 +44,9 @@ const form = (list, save) => h('form', {onsubmit: act(async e => {
 const when = b => new Date(b.at * 1000).toLocaleString([], {weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
 async function load() {
   const d = await get('/api/settings');
-  $('#address').textContent = $('#address').href = d.address;
+  const own = d.addons.some(a => a.id === 'thisphone');
+  $('#reach').textContent = d.address ? 'Other devices at home can open the hub at' : 'Only this device can open the hub.';
+  $('#address').textContent = d.address || (own ? 'Let other devices use it' : ''); $('#address').href = d.address || (own ? '/a/thisphone' : '');
   $('#backups').replaceChildren(...d.backups.map(b => h('li', {}, h('span', {class: 'grow'}, when(b)), h('button', {'aria-label': 'Restore the backup of ' + when(b), onclick: act(async () => {
     if (!confirm(`Put the settings back as they were on ${when(b)}? The settings of now are saved first.`)) return;
     await post('/api/backup', {restore: b.name}); toast('Restored'); await load();

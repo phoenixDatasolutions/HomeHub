@@ -787,6 +787,24 @@ def test_backup_and_restore(web, hub):
         assert web("POST", "/api/backup", {"restore": bad}).status == 404
 
 
+def test_backup_has_the_calendar_and_standby(web, hub):
+    agenda = hub.addons["calendar"].agenda
+    agenda.do("add", {"title": "Dentist", "date": "2030-05-01"})
+    bed = hub.addons["standby"].bed
+    bed.change("main", {"color": "rose"})
+    now = time.time()
+    hub.addons["timers"].data.set("timers", [{"id": "old", "label": "Tea", "end": now - 60, "of": 60}, {"id": "new", "label": "Cake", "end": now + 900, "of": 900}])
+    web("POST", "/api/backup", {})
+    old = web("GET", "/api/settings").data["backups"][0]["name"]
+    agenda.do("remove", {"id": agenda.data["own"][0]["id"]})
+    bed.change("main", {"color": "leaf"})
+    assert web("POST", "/api/backup", {"restore": old}).status == 200
+    assert [e["title"] for e in hub.addons["calendar"].agenda.data["own"]] == ["Dentist"]
+    assert hub.addons["standby"].bed.look("main")["color"] == "rose"
+    assert [t["id"] for t in hub.addons["timers"].timers] == ["new"], "a timer that ended before does not ring again"
+    assert not hub.addons["timers"].ringing
+
+
 def test_backups_are_daily_and_limited(tmp_path, monkeypatch):
     hub = Hub(tmp_path / "data")                # without its background thread, so the clock here is the only one
     clock, b = [at(12)], hub.backups

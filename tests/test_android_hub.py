@@ -105,7 +105,7 @@ def test_the_controls_work_on_the_phone_itself(phone):
 
 def test_other_devices_only_when_allowed(phone):
     hub, java, where = phone
-    assert hub.run["server"].server_address[0] == "127.0.0.1"
+    assert hub.run["server"].server_address[0] == "127.0.0.1" and call("/api/settings")["address"] == "", "no address that does not work"
     call("/api/addons/thisphone/set", {"shared": True})
     end = time.time() + 5
     while hub.run["server"].server_address[0] != "0.0.0.0":
@@ -113,7 +113,7 @@ def test_other_devices_only_when_allowed(phone):
         time.sleep(.05)
     time.sleep(.2)
     s = call("/api/addons/thisphone/state")
-    assert s["shared"] and s["url"].endswith(":18093")
+    assert s["shared"] and s["url"].endswith(":18093") and call("/api/settings")["address"] == s["url"]
     from homehub.server import lan_address
     me = lan_address()
     if me != "127.0.0.1":           # somebody else at home may look, but not change what only the phone may
