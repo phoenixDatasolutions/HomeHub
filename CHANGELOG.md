@@ -14,6 +14,11 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 - Android app: after the hub had been the home screen of the phone, buttons such as "Photo frame" could do nothing.
 - Android app: a folder that Android keeps closed no longer looks like an empty one. The hub says so.
+- Android app: "Choose photos" and "Choose music" could do nothing until the app was started again, when the page had changed while Android's list of files was open.
+- Android app: the return to the photo frame after five minutes waits while you choose files, and while they are sent.
+- Android app: "Choose music" starts in the Music folder of the phone, and no longer with an empty list.
+- Android app: "This page" can be chosen as the start page again.
+- Quick taps on the controls keep their order. A Play right after a Pause could arrive first, and then the music was off.
 
 ### Changed
 

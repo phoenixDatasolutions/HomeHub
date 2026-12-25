@@ -204,6 +204,46 @@ def test_home_controls_reach_the_phone_and_the_frames(look, place):
     frame.until("document.querySelector('#time').innerText")
 
 
+SLOW = """(() => { const real = window.real ||= window.fetch; let first = true; window.sent = [];
+  window.fetch = async (path, o) => {
+    if (!o || o.method !== 'POST') return real(path, o);
+    if (first) { first = false; await new Promise(r => setTimeout(r, WAIT)); }
+    sent.push(path.split('?')[0].split('/').pop() + (typeof o.body === 'string' ? o.body : '')); return real(path, o); }; })()"""
+
+
+def test_quick_taps_keep_their_order(look, place):
+    """The first command is slow here. The second one must not overtake it, or the music is off while the button says that it plays."""
+    music = place.music
+    music.queue, music.index, music.playing, music.position, music.duration, music.volume = [{"title": "Song one", "artist": "Somebody", "art": ""}], 0, True, 30, 180, 20
+    page = look("/music")
+    page.until("document.querySelector('[data-control=music] [data-do=toggle]').ariaLabel === 'Pause'")
+    page.js(SLOW.replace("WAIT", "600"))
+    page.js("(() => { const b = document.querySelector('[data-control=music] [data-do=toggle]'); b.click(); b.click(); })()")
+    page.until("sent.length === 2")
+    assert page.js("sent") == ["pause{}", "resume{}"]
+    place_wait(lambda: music.playing)
+    page.until("document.querySelector('[data-control=music] [data-do=toggle]').ariaLabel === 'Pause'")
+    page.js(SLOW.replace("WAIT", "600"))        # of a slider the first and the last place go out, not all between them
+    page.js("(() => { const i = document.querySelector('[data-control=music] [data-do=volume]'); for (const v of [30, 40, 50, 60]) { i.value = v; i.dispatchEvent(new Event('change')); } })()")
+    page.until("sent.length === 2")
+    assert page.js("sent") == ['volume{"volume":30}', 'volume{"volume":60}']
+    place_wait(lambda: music.volume == 60)
+    page.js(SLOW.replace("WAIT", "60000"))      # no answer at all: the next command still goes out
+    page.js("(() => { const b = document.querySelector('[data-control=music] [data-do=toggle]'); b.click(); b.click(); })()")
+    page.until("sent.length === 1", 8)
+    assert page.js("sent") == ["resume{}"]
+
+
+@pytest.mark.parametrize("path, name, kind", [("/a/photos", "a.jpg", "image/jpeg"), ("/a/music_folder", "a.mp3", "audio/mpeg")])
+def test_a_page_says_that_it_still_sends_files(look, path, name, kind):
+    """The Android app goes back to the photo frame after five minutes, but not while files are on their way."""
+    page = look(path)
+    page.js(SLOW.replace("WAIT", "500").replace("return real(path, o); };", "return new Response('{}', {headers: {'Content-Type': 'application/json'}}); };"))
+    page.js(f"(() => {{ const d = new DataTransfer(), i = document.querySelector('#files'); d.items.add(new File(['x'], '{name}', {{type: '{kind}'}})); i.files = d.files; i.dispatchEvent(new Event('change')); }})()")
+    assert page.js("window.busy") is True
+    page.until("window.busy === false")
+
+
 def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
     here = os.path.dirname(os.path.abspath(__file__))
     for name, source in (("a.mp4", "clip.mp4"), ("b.jpg", None), ("b.mov", "live.mov")):

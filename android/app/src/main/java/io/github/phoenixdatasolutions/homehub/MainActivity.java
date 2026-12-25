@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.DocumentsContract;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -134,7 +135,18 @@ public class MainActivity extends Activity {
         hello.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    void open(String path) { if (web != null) web.loadUrl(HUB + path); }
+    void open(String path) {
+        if (web == null) return;
+        if (picked != null) { answer(null); finishActivity(PICK); }
+        web.loadUrl(HUB + path);
+    }
+
+    /** Give the page the files it asked for. It has to get an answer before another page opens, or no page can ask for files again. */
+    private void answer(Uri[] files) {
+        ValueCallback<Uri[]> p = picked;
+        picked = null;
+        if (p != null) p.onReceiveValue(files);
+    }
 
     /** The light of the screen, and black when it is switched off. A touch brings it back. */
     void light() {
@@ -149,14 +161,17 @@ public class MainActivity extends Activity {
     private void rest() {
         if (isDestroyed()) return;
         ui.postDelayed(this::rest, 30000);
-        if (web == null || first == null || SystemClock.elapsedRealtime() - touched < REST) return;
+        if (web == null || first == null || picked != null || SystemClock.elapsedRealtime() - touched < REST) return;
         new Thread(() -> {
             String page = Python.getInstance().getModule("phonehub").callAttr("first_page").toString();
             ui.post(() -> {
                 first = page;
-                String path = web == null || web.getUrl() == null ? "" : String.valueOf(Uri.parse(web.getUrl()).getPath());
+                if (web == null) return;
+                String path = web.getUrl() == null ? "" : String.valueOf(Uri.parse(web.getUrl()).getPath());
                 boolean calm = path.equals("/frame") || path.equals("/a/standby");
-                if (!calm && (page.startsWith("/frame") || page.startsWith("/a/standby"))) open(page);
+                if (calm || !page.startsWith("/frame") && !page.startsWith("/a/standby")) return;
+                // Not while somebody chooses files, or while the page still sends them.
+                web.evaluateJavascript("window.busy === true", busy -> { if (picked == null && !"true".equals(busy)) open(page); });
             });
         }).start();
     }
@@ -188,6 +203,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code != PICK || picked == null) return;
+        touched = SystemClock.elapsedRealtime();            // choosing files is not a rest
         Uri[] files = null;
         if (result == RESULT_OK && data != null) {
             if (data.getClipData() != null) {
@@ -195,8 +211,7 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < files.length; i++) files[i] = data.getClipData().getItemAt(i).getUri();
             } else if (data.getData() != null) files = new Uri[]{data.getData()};
         }
-        picked.onReceiveValue(files);
-        picked = null;
+        answer(files);
     }
 
     @Override protected void onResume() { super.onResume(); if (now != this) { now = this; if (web != null) light(); } }
@@ -231,12 +246,14 @@ public class MainActivity extends Activity {
 
     private class Extras extends WebChromeClient {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
-            if (picked != null) picked.onReceiveValue(null);
+            answer(null);
             picked = done;
             Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
             String[] kinds = p.getAcceptTypes();
             boolean photos = kinds != null && kinds.length > 0 && kinds[0].contains("image"), music = kinds != null && kinds.length > 0 && kinds[0].contains("audio");
             i.setType(photos ? "image/*" : music ? "audio/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+            // Android starts with "Recent files", which is often empty although there is music on the phone.
+            if (music && Build.VERSION.SDK_INT >= 26) i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music"));
             try {
                 startActivityForResult(i, PICK);
             } catch (Exception e) {

@@ -15,9 +15,9 @@ const api = '/api/addons/photos/', hub = controls();
 Controls.mount($('#show'), 'photos', {size: 'page'});
 listen({open: () => hub.start({kiosk: false, timers: false}).catch(e => toast(e.message)), ...hub.events});
 $('#files').onchange = act(async e => {
-  const files = [...e.target.files]; let done = 0, bad = '';
+  const files = [...e.target.files]; let done = 0, bad = ''; window.busy = true;      // the Android app stays on this page until then
   for (const f of files) { $('#busy').textContent = `Sending ${done + 1} of ${files.length}`; try { await post(api + 'add', f); } catch (x) { bad = f.name + ': ' + x.message; } done++; }
-  e.target.value = ''; $('#busy').textContent = ''; toast(bad || (done === 1 ? 'Photo added' : done + ' photos added')); await load();
+  window.busy = false; e.target.value = ''; $('#busy').textContent = ''; toast(bad || (done === 1 ? 'Photo added' : done + ' photos added')); await load();
 });
 async function load() {
   $('#mine').replaceChildren(...(await get(api + 'mine')).map(p => { const b = h('button', {'aria-label': 'Remove this photo'}, icon('cross')); b.onclick = act(async () => {

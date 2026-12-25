@@ -59,12 +59,29 @@ const text = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const time = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), hr = Math.floor(m / 60); return (hr ? hr + ':' + String(m % 60).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const place = s => Math.min(s.dur || 0, (s.pos || 0) + (s.playing && !s.wait ? (Date.now() - s.at) / 1000 : 0));
 
+/* For each kind one command after the other, so that the hub ends with the last touch: sent together, a Pause could arrive after its Play.
+   Of a slider only the newest place waits. A command that gets no answer holds up the next one for five seconds at most. */
+const line = {};
+function send(kind, what, value, s) {
+  const l = line[kind] ||= [], last = l[l.length - 1];
+  if (l.length > 1 && last.what === what && ['light', 'volume', 'seek'].includes(what)) { last.value = value; last.s = s; return last.done; }
+  const job = {what, value, s}; job.done = new Promise((yes, no) => { job.yes = yes; job.no = no; });
+  if (l.push(job) === 1) go(kind);
+  return job.done;
+}
+function go(kind) {
+  const l = line[kind], job = l[0]; if (!job) return;
+  for (const x of Object.values(held[kind] || {})) x.until = Math.max(x.until, Date.now() + 4000);
+  const sent = new Promise(yes => yes(here.send(kind, job.what, job.value, job.s))), on = () => { if (l[0] === job) { clearTimeout(late); l.shift(); go(kind); } }, late = setTimeout(on, 5000);
+  sent.then(job.yes, job.no); sent.then(on, on);
+}
+
 /* A change shows at once, everywhere on this page. Until the hub has it too, older news from the hub does not undo it. */
 function change(kind, what, value, patch) {
   const s = state[kind] = {...state[kind], ...patch};
   for (const [k, v] of Object.entries(patch)) if (!['pos', 'at', 'was'].includes(k)) (held[kind] ||= {})[k] = {v, until: Date.now() + 4000};
   draw(kind);
-  return Promise.resolve(here.send(kind, what, value, s)).catch(e => { held[kind] = {}; if (here.refresh) here.refresh(kind); here.problem(e.message); });
+  return send(kind, what, value, s).catch(e => { held[kind] = {}; if (here.refresh) here.refresh(kind); here.problem(e.message); });
 }
 /* A slider follows the finger, but not every step goes to the hub. */
 function drag(kind, what, value, last) {

@@ -12,9 +12,9 @@ import {$, h, get, post, icon, act, bar, toast} from '/web/hub.js';
 bar();
 const api = '/api/addons/music_folder/';
 $('#files').onchange = act(async e => {
-  const files = [...e.target.files]; let done = 0, bad = '';
+  const files = [...e.target.files]; let done = 0, bad = ''; window.busy = true;      // the Android app stays on this page until then
   for (const [i, f] of files.entries()) { $('#busy').textContent = `Sending ${i + 1} of ${files.length}`; try { await post(api + 'add?name=' + encodeURIComponent(f.name), f); done++; } catch (x) { bad = f.name + ': ' + x.message; } }
-  e.target.value = ''; $('#busy').textContent = ''; toast(bad || (done === 1 ? 'Song added' : done + ' songs added')); await load();
+  window.busy = false; e.target.value = ''; $('#busy').textContent = ''; toast(bad || (done === 1 ? 'Song added' : done + ' songs added')); await load();
 });
 $('#play').onclick = act(async () => { await post('/api/music/play', {tracks: (await get(api + 'mine')).tracks.map(t => ({...t, source: 'music_folder'}))}); location.href = '/music'; });
 async function load() {
