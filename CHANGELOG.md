@@ -6,14 +6,17 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Added
 
-- **iPhone photos, videos and Live Photos** from the photo folder. HEIC photos are shown like any other, videos play now and then without sound, and Live Photos move for a moment. Each can be switched off in the settings. The Windows download has everything in it.
-- Photo add-ons can give videos with `video()`.
 - **On this day**: photos of this day in earlier years come by more often, with "3 years ago today" on them. When there are none, those of the same week. Immich looks through the last 15 years for them.
 - **Screenshots are left out** of the photo folder and Immich. They are recognised by their name, by the note phones put in them, or by the shape of a phone without a camera behind it. Photos you add on purpose are always shown. Can be switched off.
 - The photo folder may now hold 30,000 pictures. The frame gets 3,000 of them, others every day.
 - **Sunrise alarm**: 10, 20 or 30 minutes before an alarm, StandBy slowly turns from black over deep red to a bright morning sky. The light of a kiosk phone goes up with it, and afterwards goes back to how it was. Off until you choose it in the settings of StandBy, for each screen.
 
-### Fixed
+## 0.4.0, 25 December 2026
+
+### Added
+
+- **iPhone photos, videos and Live Photos** from the photo folder. HEIC photos are shown like any other, videos play now and then without sound, and Live Photos move for a moment. Each can be switched off in the settings. The Windows download has everything in it.
+- Photo add-ons can give videos with `video()`.
 
 ## 0.3.0, 25 December 2026
 
