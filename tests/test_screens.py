@@ -268,7 +268,7 @@ def test_standby_timer_stopwatch_and_alarms(look, place):
     p.until("S.alarms.length === 1 && document.querySelector('.alarm').innerText.includes('Mon, Tue')")
     p.fits("[data-tool=alarms] .mid", "[data-tool=alarms] .line")
     p.shot("StandBy alarms on the hub phone")
-    p.until("document.querySelector('.digital .info').innerText.includes('7:00')")
+    p.until("S.alarm && document.querySelector('.digital .info').innerText.includes(clock(new Date(S.alarm.at * 1000)))")
     p.click("Alarm at 07:00")
     p.until("S.alarms[0].on === false && S.alarm === null")
     p.click("Remove the alarm at 07:00")
