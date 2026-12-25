@@ -2,6 +2,18 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on a branch of its own and comes to `main` with each version. A short description of each version is in the [README](README.md#versions).
 
+## 1.0.1, 26 December 2026
+
+### Fixed
+
+- StandBy: on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off by up to 5 pixels in some minutes. The page moves a little every minute to protect the screen, and now there is room for it.
+- Android app: after you let the other devices use the hub, the codes and the Wi-Fi form come when the hub has started again for them, and not a moment before.
+- The words of the menu stay inside it on phones with a wide font.
+
+### Changed
+
+- The tests measure StandBy at both ends of its movement, clean up when they fail, and start a new virtual phone when one crashes.
+
 ## 1.0.0, 25 December 2026
 
 ### Added

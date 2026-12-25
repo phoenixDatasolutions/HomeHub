@@ -71,6 +71,7 @@ Every version, the newest first. The [changelog](CHANGELOG.md) has every change,
 
 | Version | What it brings |
 |---|---|
+| **1.0.1**<br>26 December 2026 | **Small repairs.** In StandBy, the buttons for timer, stopwatch and alarms are never cut off at the edge. In the Android app, the codes for other devices come when they work. |
 | **1.0.0**<br>25 December 2026 | **A new look, all your music in one place, and updates that keep your data.** A calm design in white and blue with a dark theme, photos shown whole, 24 included photos, and your own songs. The Android app can now be updated without losing anything, and on Windows your photos and settings are kept outside the program folder. |
 | **0.7.2**<br>25 December 2026 | **The Android app to download,** as a test version. It also shows a code to join your Wi-Fi. Backups now include the calendar and the looks of StandBy. |
 | **0.7.1**<br>25 December 2026 | **The Android app, in testing:** one spare phone is the hub and the display, without a computer. A kiosk phone no longer stays dark after its screen was switched off and on. |

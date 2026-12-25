@@ -6,6 +6,10 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
+New in 1.0.1:
+- **Fixed:** in StandBy on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off a little in some minutes.
+- **Fixed:** in the Android app, the codes for other devices come when the hub is ready for them.
+
 New in 1.0.0:
 - **A new look,** calm and minimal, in white and blue, with a dark theme that follows your device.
 - **Whole photos:** the photo frame no longer cuts off the edges of your photos.
