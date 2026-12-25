@@ -48,6 +48,6 @@ $('#run').onclick=async()=>{$('#run').disabled=true;const r=await fetch(API+'run
 const SIZES=[['Hub phone',900,405],['Upright',405,900],['Small phone',360,640],['Tablet',1280,800],['Photo frame',1024,600],['Computer',1366,768],['TV',1920,1080]];let size=SIZES[0];
 const f=$('iframe'),fit=()=>{const w=size[1]+24,k=Math.min(1,$('#stage').clientWidth/w,760/(size[2]+24));f.width=size[1];f.height=size[2];$('#glass').style.transform=`scale(${k})`;$('#stage').style.height=(size[2]+24)*k+'px'};
 $('#sizes').append(...SIZES.map(s=>h('button',{'aria-pressed':String(s===size),title:s[1]+' by '+s[2],onclick:e=>{size=s;for(const b of $('#sizes').children)b.setAttribute('aria-pressed',b===e.currentTarget);fit()}},s[0])));
-function pages(p){$('#page').append(...p.map(([u,n])=>h('option',{value:u},n)));$('#page').onchange=()=>{f.src=$('#page').value};f.src=p[0][0]}
+function pages(p){$('#page').append(...p.map(([u,n])=>h('option',{value:u},n)));$('#page').onchange=e=>{f.src=p[e.target.selectedIndex][0]};f.src=p[0][0]}
 addEventListener('resize',fit);fit();load();
 </script></body></html>

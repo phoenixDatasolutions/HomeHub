@@ -131,6 +131,7 @@ def test_home_controls_reach_the_phone_and_the_frames(look, place):
     home.fill("#light", "35")
     home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 35)")
     home.fill("#light", "100")
+    home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 100)")
     frame.until("document.querySelector('#time').innerText")
 
 
