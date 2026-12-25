@@ -78,7 +78,7 @@ class Running:
         return {"home": [s["value"] for s in d["hub"] if s["key"] in ("home", "look", "seconds")], "on": {a["id"]: a["on"] for a in d["addons"] if a["id"] in ("youtube", "links", "door")},
                 "key": [s.get("filled", s["value"]) for a in d["addons"] if a["id"] == "immich" for s in a["settings"] if s["key"] in ("address", "key")],
                 "lists": self.call("/api/addons/lists/all"), "stations": self.call("/api/addons/radio/list"), "calendar": [e for e in self.call(f"/api/addons/calendar/month?from={today}&days=35")["events"] if e["title"] == "Dentist"],
-                "phrases": self.call("/api/addons/messages/state")["phrases"], "songs": sorted((t["artist"], t["title"]) for t in self.call("/api/music/search?q=Lanterns")), "own add-on": self.call("/api/addons/door/state")}
+                "phrases": self.call("/api/addons/messages/state")["phrases"], "songs": sorted((t["artist"], t["title"]) for t in self.call("/api/music/search?q=Lanterns&source=music_folder")), "own add-on": self.call("/api/addons/door/state")}
 
 
 def photo(i):
