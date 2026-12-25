@@ -78,6 +78,9 @@ footer .by{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;c
   .frame{height:100svh;min-height:600px}.frame .shade{background:linear-gradient(#0007,#0002 24%,#0007 40%,#000b)}.say{max-width:none;right:20px}.time{bottom:auto;top:84px;text-align:left;left:20px;right:auto}
   .frame nav{gap:18px}
 }
+/* On a phone the name has a line of its own, and the clock starts below the links. */
+@media(max-width:480px){.frame nav{flex-wrap:wrap;gap:0 18px;padding-top:12px}.frame nav a{white-space:nowrap}.frame nav a:first-child{flex-basis:100%}.time{top:116px}}
+@media(max-width:360px){.frame nav{gap:0 16px}.frame nav a:not(:first-child){font-size:15px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
