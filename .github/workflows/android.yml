@@ -72,7 +72,7 @@ jobs:
   update:
     needs: signed
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -87,7 +87,10 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      - id: first
+        name: The update on a virtual phone
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
@@ -96,6 +99,20 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python android/test_app.py HomeHub-android.apk shots --update=HomeHub-android-later.apk
+      - name: The app or its update failed
+        if: steps.first.outcome == 'failure' && hashFiles('shots/phone-is-gone.txt') == ''
+        run: exit 1
+      - name: The virtual phone itself crashed, so once more on a new one
+        if: steps.first.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python android/test_app.py HomeHub-android.apk shots/again --update=HomeHub-android-later.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with:

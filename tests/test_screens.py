@@ -188,12 +188,15 @@ def test_every_source_of_music_is_on_the_music_page(look, place):
 
 @pytest.mark.parametrize("size", [(915, 411, True), (780, 360, True), "computer"], ids=["phone on its side", "small phone on its side", "computer"])
 def test_music_and_its_sources_fit_on_one_screen(look, size):
-    """A hub phone often lies on its side. The player alone filled that screen, and every source was out of sight."""
+    """A hub phone often lies on its side. The player alone filled that screen, and every source was out of sight.
+    Phones have different fonts, so it must also fit with a wide one."""
     p = look("/music", size)
     p.until("document.querySelectorAll('.source').length === 4")
-    low = p.js("[...document.querySelectorAll('.source, #deck, #where, #sleep')].map(e => Math.round(e.getBoundingClientRect().bottom - innerHeight))")
-    assert max(low) <= 0, low
-    p.no_sideways()
+    for font in ("", "*{font-family:Verdana,'DejaVu Sans',sans-serif!important}"):
+        p.js(f"document.head.append(Object.assign(document.createElement('style'), {{textContent: {json.dumps(font)}}}))")
+        low = p.js("Object.fromEntries([...document.querySelectorAll('.source, #deck, #where, #sleep')].map((e, i) => [e.id || 'source ' + i, Math.round(e.getBoundingClientRect().bottom - innerHeight)]))")
+        assert max(low.values()) <= 0, (font, low)
+        p.no_sideways()
 
 
 @pytest.mark.parametrize("left, right", [(41, 0), (0, 41)])
@@ -433,6 +436,7 @@ def test_quick_taps_keep_their_order(look, place):
 def test_a_page_says_that_it_still_sends_files(look, path, name, kind):
     """The Android app goes back to the photo frame after five minutes, but not while files are on their way."""
     page = look(path)
+    page.until("!!document.querySelector('#files').onchange")       # the page listens
     page.js(SLOW.replace("WAIT", "500").replace("return real(path, o); };", "return new Response('{}', {headers: {'Content-Type': 'application/json'}}); };"))
     page.js(f"(() => {{ const d = new DataTransfer(), i = document.querySelector('#files'); d.items.add(new File(['x'], '{name}', {{type: '{kind}'}})); i.files = d.files; i.dispatchEvent(new Event('change')); }})()")
     assert page.js("window.busy") is True

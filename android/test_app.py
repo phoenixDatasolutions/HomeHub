@@ -56,8 +56,16 @@ def wait(what, seconds, text):
 
 
 def shot(name):
+    try:
+        picture = adb("exec-out", "screencap", "-p", binary=True)
+    except RuntimeError as e:                   # an emulator sometimes drops the connection just here. If it is still there, one more try
+        if gone():
+            raise
+        print(f"         the picture '{name}' needed a second try: {e}", flush=True)
+        adb("forward", "tcp:18090", "tcp:8090")
+        picture = adb("exec-out", "screencap", "-p", binary=True)
     with open(os.path.join(SHOTS, name + ".png"), "wb") as f:
-        f.write(adb("exec-out", "screencap", "-p", binary=True))
+        f.write(picture)
 
 
 def step(text):
@@ -234,6 +242,8 @@ try:
 except Exception:
     if away := gone():
         print(f"::error::The phone is gone (adb: {away}). That says nothing about the app. When it was a virtual phone, start this job again.", flush=True)
+        with open(os.path.join(SHOTS, "phone-is-gone.txt"), "w", encoding="utf-8") as f:       # the workflow starts one new virtual phone when it finds this, and only then
+            f.write(away)
         raise
     try:
         shot("problem")

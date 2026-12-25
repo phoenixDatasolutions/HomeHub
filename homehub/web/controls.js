@@ -43,7 +43,7 @@ const CSS = `
 .control.page{gap:18px;max-width:640px;container-type:inline-size}.control.page .k-art{width:clamp(96px,26vw,168px);height:clamp(96px,26vw,168px);border-radius:24px}.control.page .k-art svg{width:40%;height:40%}.control.page .k-text b{font-size:clamp(22px,4.2vw,34px);white-space:normal;line-height:1.2;padding-bottom:.08em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}.control.page .k-text span{font-size:16.5px;margin-top:4px;white-space:normal}.control.page .k-keys{gap:16px}.control.page .k-keys button.k-play{width:68px;height:68px}.control.page .k-play svg{width:32px;height:32px}
 .control.mini{display:flex;align-items:center;gap:10px;padding:10px;border-radius:20px}.control.mini .k-now{flex:1;gap:10px}.control.mini .k-art{width:52px;height:52px}.control.mini .k-text b{font-size:16px}.control.mini .k-text span{font-size:14px}.control.mini .k-keys{gap:4px}.control.mini .k-keys button{width:44px;height:44px}.control.mini .k-keys button.k-play{width:48px;height:48px}.control.mini .k-play svg{width:26px;height:26px}
 @container (max-width:460px){.control.page .k-art{width:96px;height:96px;border-radius:20px}.control.page .k-text b{font-size:22px}}@container (max-width:290px){.control.page .k-art{width:72px;height:72px}.control.page .k-text b{font-size:18px}}
-@media(max-height:520px){.control.page{gap:12px}}
+@media(max-height:520px){.control.page{gap:8px}.control.page .k-text b{-webkit-line-clamp:2}.control.page .k-keys button.k-play{width:56px;height:56px}}
 @media(prefers-reduced-motion:reduce){.control button:active{transform:none}}`;
 
 let here = {send: () => Promise.reject(new Error('This page cannot control anything')), problem: () => {}, page: () => ''}, styled = false;
