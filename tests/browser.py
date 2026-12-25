@@ -204,7 +204,20 @@ class Page:
         return self.js("(e => { if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })(document.querySelector(%s))" % json.dumps(selector))
 
     def fits(self, *selectors):
-        """Everything is inside the screen, and nothing covers anything else."""
+        """Everything is inside the screen, and nothing covers anything else. StandBy moves by a few pixels every minute to protect
+        the screen, so there it has to be true at both ends of that movement, and not only in the minute of this test."""
+        if not self.js("typeof drift === 'function' && !!document.querySelector('#pages')"):
+            return self.fits_now(*selectors)
+        try:
+            for x, y in ((-5, -3), (5, 3)):
+                self.js("""(t => (document.querySelector('#step') || document.head.appendChild(Object.assign(document.createElement('style'), {id: 'step'}))).textContent = t)
+                    ('#pages{transform:translate(%dpx,%dpx)!important;transition:none!important}')""" % (x, y))
+                boxes = self.fits_now(*selectors)
+        finally:
+            self.js("document.querySelector('#step')?.remove()")
+        return boxes
+
+    def fits_now(self, *selectors):
         boxes = {s: b for s in selectors for b in [self.box(s)] if b}
         for s, b in boxes.items():
             assert b[0] >= -1 and b[1] >= -1 and b[2] <= self.width + 1 and b[3] <= self.height + 1, f"{s} sticks out of the {self.width}x{self.height} screen: {b}"

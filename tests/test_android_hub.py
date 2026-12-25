@@ -7,6 +7,7 @@ import os
 import shutil
 import socket
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -257,6 +258,26 @@ def seen(p, selector, text):
     assert wrong == 0, f"{wrong} squares are wrong"
 
 
+def wait(what):
+    end = time.time() + 15
+    while True:
+        try:
+            if what():
+                return
+        except OSError:
+            pass                        # the hub starts again
+        assert time.time() < end, "this did not happen in 15 seconds"
+        time.sleep(.05)
+
+
+def alone():
+    """Only for this phone again, also when a test failed half way, so that the next one starts as it expects."""
+    wait(lambda: call("/api/addons/thisphone/state")["ready"])
+    if call("/api/addons/thisphone/state")["shared"]:
+        call("/api/addons/thisphone/set", {"shared": False})
+    wait(lambda: (lambda s: s["ready"] and not s["shared"])(call("/api/addons/thisphone/state")))
+
+
 @pytest.mark.parametrize("size", ["hub phone upright", "small phone", "hub phone"])
 def test_the_wifi_code_on_the_screen(phone, browser, size):
     hub, java, where = phone
@@ -288,6 +309,28 @@ def test_the_wifi_code_on_the_screen(phone, browser, size):
         p.until("document.querySelector('#show').innerText === 'Add your Wi-Fi' && !document.querySelector('#wificode svg')")
         p.click("#shared")
         p.until("document.querySelector('#join').hidden")
-        time.sleep(1.2)                 # the hub starts again, for this phone only
     finally:
         p.close()
+        alone()
+
+
+def test_the_page_waits_until_other_devices_can_come_in(phone, browser, monkeypatch):
+    """The hub starts again when it is shared. Before that, the page must not offer codes and forms: what is sent in that moment can get lost."""
+    hub, java, where = phone
+    go, serve = threading.Event(), hub.serve
+    p = browser.page("hub phone").go(f"http://127.0.0.1:{PORT}/a/thisphone")
+    try:
+        p.until("document.querySelector('#join').hidden && !document.querySelector('#shared').checked")
+        monkeypatch.setattr(hub, "serve", lambda: go.wait(20) and serve())
+        p.click("#shared")
+        p.until("document.querySelector('#shared').checked")
+        wait(lambda: call("/api/addons/thisphone/state")["shared"])
+        time.sleep(1)                   # the page has asked again in the meantime
+        assert not call("/api/addons/thisphone/state")["ready"] and p.js("document.querySelector('#join').hidden")
+        go.set()
+        p.until("!document.querySelector('#join').hidden && document.querySelector('#code svg path')")
+        assert call("/api/addons/thisphone/state")["ready"]
+    finally:
+        go.set()
+        p.close()
+        alone()

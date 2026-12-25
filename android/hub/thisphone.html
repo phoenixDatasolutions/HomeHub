@@ -57,15 +57,16 @@ $('#forget').onclick = act(async () => { await post(api + 'wifi', {name: '', pas
 document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
 async function load() {
   const s = await get(api + 'state');
-  $('#shared').checked = s.shared; $('#join').hidden = !s.shared || !s.online; $('#offline').hidden = !s.shared || s.online; $('#url').textContent = s.url;
+  $('#shared').checked = s.shared; $('#join').hidden = !s.shared || !s.online || !s.ready; $('#offline').hidden = !s.shared || s.online; $('#url').textContent = s.url;
   if ($('#code').dataset.url !== s.url + s.shared) { $('#code').dataset.url = s.url + s.shared; draw($('#code'), s.code, 'Code with the address of this hub'); }
   $('#step1').hidden = !s.here; $('#step2').textContent = s.here ? '2. Open the remote' : 'Open the remote'; if (s.here && !known) await wifi();
   $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#saver').hidden = !s.saver;
   $('#count').textContent = s.own ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone. Until then the included photos show.';
   $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
+  return s.ready;                    // not while the hub starts again for other devices, or without them
 }
 const set = o => act(async () => { await post(api + 'set', o()); });
-$('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { await load(); if (i > 3) break; } catch {} } });
+$('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { if (await load()) break; } catch {} } });
 $('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true}));
 $('#add').onclick = () => { location.href = '/a/photos'; };
 $('#songs').onclick = () => { location.href = '/a/music_folder'; };

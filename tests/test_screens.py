@@ -86,6 +86,8 @@ def look(browser, place):
         pages.append(p)
         return p
     yield look
+    for t in list(place.addons["timers"].timers):       # a test that failed half way must not make the next ones fail, too
+        place.addons["timers"].drop(t["id"])
     for p in pages:
         errors = list(p.errors)
         p.close()
