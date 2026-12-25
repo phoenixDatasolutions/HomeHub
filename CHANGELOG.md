@@ -17,6 +17,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Messages:** show "Dinner is ready" or your own text on every photo frame, from any device. An alarm that is ringing underneath comes back afterwards.
 - **Links:** your own buttons on the home page for the camera, the router or any other page.
 - **Sleep timer:** music fades out and stops after 15 to 90 minutes. The volume is back to normal next time.
+- **Backups:** settings, lists and keys are saved every day in `data/backups`, the last 14 are kept, and the settings page puts one back. Photos and music are not included.
 
 ### Fixed
 

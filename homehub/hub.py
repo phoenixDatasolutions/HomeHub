@@ -12,6 +12,7 @@ import time
 import traceback
 
 from .addon import Addon, HubError, MusicSource, PhotoSource, Setting
+from .backup import Backups
 
 LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
 
@@ -208,11 +209,14 @@ class Screens:
 
     def __init__(self, hub):
         self.hub, self.lock = hub, threading.RLock()
-        saved = hub.config.get("screens", {})
-        self.brightness, self.paused = saved.get("brightness", 100), saved.get("paused", False)
-        self.choice, self.until = saved.get("choice"), saved.get("until", 0)    # night picked by hand: True, False or None
         self.room = None            # from a screen with a light sensor: {"bright": bool, "own": it dims itself at night}
         self.said = None
+        self.load()
+
+    def load(self):
+        saved = self.hub.config.get("screens", {})
+        self.brightness, self.paused = saved.get("brightness", 100), saved.get("paused", False)
+        self.choice, self.until = saved.get("choice"), saved.get("until", 0)    # night picked by hand: True, False or None
 
     def planned(self, now):
         s, t = self.hub.hub_settings(), time.localtime(now)
@@ -281,6 +285,7 @@ class Hub:
         self.problems: dict[str, str] = {}
         self.music = Music(self)
         self.lights = Screens(self)
+        self.backups = Backups(self)
         self.notices = {}               # one for each add-on, the newest last
 
     # -- storage and settings ------------------------------------------------
@@ -351,6 +356,28 @@ class Hub:
         self.emit("cards", {})
         self.emit("photos", {})
 
+    def replace(self, files):
+        """Take over the settings from a backup. Data the backup does not know about stays."""
+        with self._lock:
+            for addon in self.active():
+                self._guard(addon, addon.stop)
+            for name, values in files.items():
+                store = self.store(name)
+                with store.lock:
+                    store.values = values
+                    store.save()
+            with self.lights.lock:
+                self.lights.load()
+            self.music.volume = self.config.get("volume", 60)
+            self.problems = {k: v for k, v in self.problems.items() if k not in self.addons}
+            for addon in self.active():
+                self._guard(addon, addon.start)
+        self.emit("settings", self.hub_settings())
+        self.lights.tell()
+        self.music.tell()
+        self.emit("cards", {})
+        self.emit("photos", {})
+
     # -- add-ons -------------------------------------------------------------
     def load_addons(self):
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "addons")
@@ -374,7 +401,7 @@ class Hub:
 
     def watch(self):
         while True:
-            for job in (self.lights.check, self.music.doze):
+            for job in (self.lights.check, self.music.doze, self.backups.daily):
                 try:
                     job()
                 except Exception:

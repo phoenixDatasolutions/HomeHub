@@ -579,3 +579,51 @@ def test_sleep_timer(hub, songs):
     m.tell = lambda: (tell(), setattr(m, "volume", 80) if m.volume == 31 else None)
     m.doze()
     assert m.playing and m.volume == 80
+
+
+def test_backup_and_restore(web, hub):
+    web("POST", "/api/settings", {"home": "Old name"})
+    web("POST", "/api/music/volume", {"volume": 33})
+    web("POST", "/api/addons/links/add", {"name": "Camera", "url": "10.0.0.2"})
+    assert web("POST", "/api/backup", {}).data["made"] and not web("POST", "/api/backup", {}).data["made"]
+    old = web("GET", "/api/settings").data["backups"][0]["name"]
+    web("POST", "/api/settings", {"home": "New name"})
+    web("POST", "/api/screens", {"brightness": 20})
+    web("POST", "/api/addon", {"id": "links", "on": False})
+    web("POST", "/api/addons/messages/phrases", {"phrases": ["Added later"]})
+    assert web("POST", "/api/backup", {"restore": old}).status == 200
+    assert hub.hub_settings()["home"] == "Old name" and hub.music.volume == 33 and hub.lights.brightness == 100
+    assert hub.is_on(hub.addons["links"]) and hub.addons["links"].links()[0]["name"] == "Camera"
+    assert hub.addons["messages"].phrases() == ["Added later"]              # not in the backup, so it stays
+    assert Hub(hub.dir).hub_settings()["home"] == "Old name"
+    names = [b["name"] for b in web("GET", "/api/settings").data["backups"]]
+    assert len(names) == 2                                                  # the settings of just before were kept
+    web("POST", "/api/backup", {"restore": names[0]})
+    assert hub.hub_settings()["home"] == "New name" and hub.lights.brightness == 20
+    for bad in ("../hub.json", "x.zip", "", 5):
+        assert web("POST", "/api/backup", {"restore": bad}).status == 404
+
+
+def test_backups_are_daily_and_limited(tmp_path, monkeypatch):
+    hub = Hub(tmp_path / "data")                # without its background thread, so the clock here is the only one
+    clock, b = [at(12)], hub.backups
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    hub.config.set("n", -1)
+    b.daily()
+    first = b.names()
+    assert first
+    hub.config.set("n", 0)
+    clock[0] += 7200
+    b.daily()
+    assert b.names() == first                   # less than a day ago
+    for i in range(1, 20):
+        clock[0] += 90000
+        hub.config.set("n", i)
+        b.daily()
+    assert len(b.names()) == 14 and b.names()[0] > first[0]
+    folder = hub.path("backups")
+    with open(os.path.join(folder, b.names()[0]), "wb") as f:
+        f.write(b"broken")
+    with pytest.raises(HubError):
+        b.restore(b.names()[0])
+    assert hub.config.get("n") == 19 and b.make()

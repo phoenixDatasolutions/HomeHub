@@ -212,7 +212,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # Other web sites cannot send this header, so they cannot press buttons in the hub.
             if self.headers.get("X-Hub") != "1":
                 raise HubError("Missing the X-Hub header", 403)
-            if self.locked and p in ("/api/settings", "/api/addon") and not ipaddress.ip_address(self.client_address[0]).is_loopback:
+            if self.locked and p in ("/api/settings", "/api/addon", "/api/backup") and not ipaddress.ip_address(self.client_address[0]).is_loopback:
                 raise HubError("The settings can only be changed on the computer the hub runs on", 403)
         elif p in PAGES:
             return self.web_file(WEB, PAGES[p])
@@ -276,10 +276,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 
     def get_api_settings(self, req):
-        return dict(self.hub.describe(), address=self.hub_address(req))
+        return dict(self.hub.describe(), address=self.hub_address(req), backups=self.hub.backups.list())
 
     def post_api_settings(self, req):
         self.hub.save_hub_settings(req.json())
+
+    def post_api_backup(self, req):
+        """Without a name: make a backup now. With a name: put that one back."""
+        name = req.json().get("restore")
+        return {"made": self.hub.backups.make()} if name is None else self.hub.backups.restore(str(name))
 
     def post_api_addon(self, req):
         b = req.json()
