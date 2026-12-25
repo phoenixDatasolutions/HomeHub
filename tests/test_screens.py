@@ -1,6 +1,8 @@
 """The pages in a real browser, on screens of every size, with a pretend phone. Skipped when this computer has no Chrome, Edge or Chromium."""
 import io
 import json
+import os
+import shutil
 import threading
 
 import pytest
@@ -133,6 +135,34 @@ def test_home_controls_reach_the_phone_and_the_frames(look, place):
     home.fill("#light", "100")
     home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 100)")
     frame.until("document.querySelector('#time').innerText")
+
+
+def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name, source in (("a.mp4", "clip.mp4"), ("b.jpg", None), ("b.mov", "live.mov")):
+        if source:
+            shutil.copy(os.path.join(here, source), tmp_path / name)
+        else:
+            (tmp_path / name).write_bytes(scene(900, 1600, 1))
+    photos, before = place.addons["photos"], place.hub_settings()["look"]
+    place.save_addon("photos", settings={"folder": str(tmp_path)})
+    place.save_hub_settings({"look": "wall"})
+    try:
+        photos.scan()
+        live = next(p["id"] for p in place.photos() if p.get("live"))
+        frame = look("/frame", "photo frame")
+        for name, sort in (("a video on the photo frame", ".clip video"), ("a Live Photo that moves on the photo frame", ".wall .tile video.on")):
+            frame.js("""(async () => { for (let i = 0; i < 40; i++) {
+                const now = document.querySelector('#stage').lastElementChild;
+                if (now && (%s)) return;
+                document.querySelector('#on').click(); await new Promise(r => setTimeout(r, 700)); } })()""" % ("now.matches('.clip')" if "clip" in sort else "now.matches('.wall') && !!now.querySelector('[data-id=\"" + live + "\"]')"))
+            frame.until(f"document.querySelector('{sort}') && document.querySelector('{sort}').currentTime > .2")
+            assert frame.js(f"document.querySelector('{sort}').muted")
+            frame.shot(name)
+    finally:
+        place.save_hub_settings({"look": before})
+        place.save_addon("photos", settings={"folder": ""})
+        photos.scan()
 
 
 def test_night_button_dims_the_frame(look, place):

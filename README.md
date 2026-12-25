@@ -11,7 +11,7 @@ Turn a spare phone, tablet, TV or old laptop into a photo frame, music player an
 - **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
 - **Music** from a folder, internet radio, or a pasted YouTube, YouTube Music or Spotify link. Pick a song on your phone, hear it on the hub.
 - **One home page for every screen:** brightness, volume, night, pause, next and previous photo, from any phone. The photos dim at night by themselves.
-- **Photos** from a folder, from [Immich](https://immich.app), or sent from any phone at home.
+- **Photos** from a folder, also iPhone photos, videos and Live Photos, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
 - **StandBy**, a bedside screen for a phone on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap, a hand or a bump.
 - **World clock** with your own cities, on the home page and the photo frames.
@@ -73,7 +73,7 @@ docker compose up -d
 - **Keep it at home.** There is no login, so do not put it on the open internet. [SECURITY.md](SECURITY.md) explains what is protected.
 - **YouTube and Spotify** play in their own official players. Adverts and full songs depend on the account the playing browser is signed in to.
 - **Sound needs one tap** in most browsers before a page may play it. The hub shows a button when that is so.
-- **iPhone photos** in HEIC format are not shown from a folder. Photos you send from the phone itself usually arrive as JPEG.
+- **iPhone photos and videos:** copy them into the photo folder as they are. HEIC photos, MOV and MP4 videos and Live Photos (the photo and its short video with the same name, side by side) all work, always without sound. A screen that cannot play a video shows the next picture instead. On a 32-bit Raspberry Pi there is no ready-made HEIC reader.
 
 ## Build on it
 

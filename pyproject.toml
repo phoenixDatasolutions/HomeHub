@@ -8,7 +8,11 @@ description = "A photo frame, music player and home screen for a spare phone, ta
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-dependencies = ["Pillow>=10"]
+dependencies = [
+    "Pillow>=10",
+    # Photos from an iPhone. Only where a ready-made package exists; the hub also runs without it.
+    "pi-heif>=1.0; platform_machine in 'AMD64 x86_64 aarch64 arm64'",
+]
 dynamic = ["version"]
 
 [project.optional-dependencies]

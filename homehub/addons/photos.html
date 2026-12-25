@@ -3,7 +3,7 @@
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#mine{list-style:none;padding:0;margin:26px 0;display:flex;flex-wrap:wrap;gap:4px}#mine li{position:relative;height:clamp(120px,26vw,190px);flex:1 1 auto}#mine img{height:100%;width:100%;object-fit:cover;display:block}#mine button{position:absolute;right:6px;top:6px;padding:8px;background:#0e2a2cd9;color:#fff}</style></head><body><main>
 <h1>Add photos</h1>
 <p class="soft">They go straight to the photo frame.</p>
-<div class="line"><label class="button main">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label><span id="busy" role="status"></span></div>
+<div class="line"><label class="button main">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple hidden></label><span id="busy" role="status"></span></div>
 <ul id="mine"></ul>
 </main><script type="module">
 import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';

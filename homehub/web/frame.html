@@ -4,13 +4,13 @@
 <style>
 :root{--edge:clamp(16px,2.6vmin,40px)}
 body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-webkit-user-select:none}
-#stage,.scene,.tile,.tile img,#shade,#night{position:absolute;inset:0}#stage{overflow:hidden}
+#stage,.scene,.tile,.tile img,.tile video,#shade,#night{position:absolute;inset:0}#stage{overflow:hidden}
 .scene{display:flex;gap:3px;opacity:0;transition:opacity 1.8s;background:#000}.scene.on{opacity:1}.tall{flex-direction:column}
 .tile{position:relative;inset:auto;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
-.tile img{width:100%;height:100%;object-fit:cover;object-position:50% 32%}
+.tile img,.tile video{width:100%;height:100%;object-fit:cover;object-position:50% 32%}.tile video{opacity:0;transition:opacity .5s}.tile video.on{opacity:1}
 .tile span{position:absolute;left:14px;top:12px;font-size:clamp(13px,1.9vmin,20px);text-shadow:0 1px 3px #000c,0 0 12px #000a}
 .wall .tile,.gallery .tile{animation:rise 1.6s cubic-bezier(.2,.7,.2,1) both}@keyframes rise{from{opacity:0;transform:scale(1.06)}}
-.tile.alone img:first-child{filter:blur(40px) brightness(.55);transform:scale(1.2)}.tile.alone img:nth-child(2){object-fit:contain}
+.tile.alone img:first-child{filter:blur(40px) brightness(.55);transform:scale(1.2)}.tile.alone img:nth-child(2),.tile.alone video{object-fit:contain}.clip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(40px) brightness(.5);transform:scale(1.2)}.clip .tile video{opacity:1}.clip .fits video{object-fit:contain}
 .gallery{padding:4.6vmin;gap:3.2vmin;background:linear-gradient(170deg,hsl(var(--tint) 27%),hsl(var(--tint) 11%))}.gallery .tile{border-radius:1.6vmin;box-shadow:0 2vmin 5vmin #0008}
 .cinema .tile img{will-change:transform}
 .film .track{display:flex;gap:3px;height:100%;will-change:transform}.film .tile{flex:none;height:100%}
@@ -45,7 +45,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-let S = {}, L = {}, photos = new Map(), deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
+let S = {}, L = {}, photos = new Map(), clips = [], deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
 
 /* ---- which photos go together ----
    A group is as many photos as fill the screen: next to each other on a wide screen, above each other on a tall one. */
@@ -103,6 +103,39 @@ function tint(im) {
   return `${a} ${Math.round(12 + s * 26)}%`;
 }
 
+/* ---- videos and Live Photos ---- always without sound. What this screen cannot play is left out from then on. */
+const cannot = new Set(), LONGEST = 60;
+let since = 0, clipDeck = [];
+function moving(p) { const v = h('video', {src: `/photo/${p.id}?video=1`, muted: true, playsInline: true, preload: 'auto', disablePictureInPicture: true}); v.muted = true; v.onerror = () => cannot.add(p.id); return v; }
+const drop = v => { v.onerror = v.onended = v.onplaying = null; v.pause(); v.removeAttribute('src'); v.load(); v.remove(); };
+async function movie(p, me) {
+  const v = moving(p), t = h('div', {class: 'tile', 'data-id': p.id}, v, S.captions && words(p) && h('span', {}, words(p))), el = h('div', {class: 'scene clip'}, t);
+  const ready = await Promise.race([new Promise(r => { v.onloadeddata = () => r(v.videoWidth > 0); v.onerror = () => { cannot.add(p.id); r(false); }; }), new Promise(r => setTimeout(r, 8000, false))]);
+  if (me !== turn || !ready) { drop(v); if (me === turn) { cannot.add(p.id); step(1); } return; }
+  const ar = v.videoWidth / v.videoHeight, screen = innerWidth / innerHeight;
+  if (Math.max(ar / screen, screen / ar) > 1.35) { const c = h('canvas', {width: 64, height: 64}); c.getContext('2d').drawImage(v, 0, 0, 64, 64); t.classList.add('fits'); t.prepend(c); }
+  el.style.setProperty('--tint', tint(v));
+  el.until = Math.min(LONGEST, Math.max(v.duration || 0, 3)) * 1000 + 1500;
+  v.onended = () => { if (scene === el && !L.paused) step(1); };
+  el.hold = on => { on ? v.pause() : v.play().catch(() => {}); };
+  el.stop = () => drop(v);
+  put(el); if (!L.paused) v.play().catch(() => {});
+  plan();
+}
+/* The photos of a scene that move, one after the other, each once. */
+function alive(el, tiles) {
+  let v, over = false;
+  const next = () => {
+    const t = tiles.shift(); if (!t || over) return;
+    v = moving(t.p); v.onerror = () => { cannot.add(t.p.id); drop(v); next(); };
+    v.onplaying = () => v.classList.add('on'); v.onended = () => { const old = v; old.classList.remove('on'); setTimeout(() => drop(old), 600); next(); };
+    t.el.querySelector('img:last-of-type').after(v); L.paused || v.play().catch(() => {});
+  };
+  setTimeout(next, 1800);
+  el.hold = on => { if (v?.isConnected) on ? v.pause() : v.play().catch(() => {}); };
+  el.stop = () => { over = true; if (v) drop(v); };
+}
+
 /* ---- the looks ---- */
 function put(el) {
   const old = scene; scene = el; shownAt = Date.now();
@@ -112,6 +145,7 @@ function put(el) {
 async function show(view) {
   const me = ++turn, {g, k} = view;
   if (k === 'film') return film(g[0], me);
+  if (k === 'clip') return movie(g[0], me);
   const got = (await Promise.all(g.map(p => picture(p, takes(p) / room()).then(im => ({p, im}), () => null)))).filter(Boolean);
   if (me !== turn) return;
   if (!got.length) { shownAt = Date.now() - seconds() * 1000 + 3000; return; }      // try the next one in 3 seconds
@@ -119,6 +153,7 @@ async function show(view) {
   el.style.setProperty('--tint', tint(got[0].im));
   const days = new Set(got.map(x => words(x.p)));
   got.forEach(({p, im}, i) => { const t = tile(p, im, days.size > 1 || !i); t.style.flexGrow = takes(p); t.style.animationDelay = i * .3 + 's'; el.append(t); });
+  if (k !== 'cinema') alive(el, got.map(({p}, i) => ({p, el: el.children[i]})).filter(t => t.p.live && !cannot.has(t.p.id)));
   const need = got.reduce((s, x) => s + takes(x.p), 0);
   if (got.length === 1 && k !== 'cinema' && need < room() * .6) { const t = el.firstChild; t.classList.add('alone'); t.prepend(got[0].im.cloneNode()); }
   if (k === 'cinema') {
@@ -152,18 +187,23 @@ function film(first, me) {
 let ahead = null;
 function make() {
   let k = look(), first = null;
+  const can = clips.filter(p => !cannot.has(p.id));
+  if (can.length && k !== 'film' && (!photos.size || ++since > Math.min(8, Math.max(3, photos.size / can.length / 2)))) {      // now and then a video, but never two in a row
+    since = 0; clipDeck = clipDeck.filter(p => can.includes(p)); if (!clipDeck.length) clipDeck = shuffle([...can]);
+    return {k: 'clip', g: [clipDeck.shift()]};
+  }
   if (k === 'film' && !wide()) k = 'wall';
   if (k === 'cinema') { const big = [...photos.values()].filter(p => p.ar >= room() * .52 && p.ar >= 1.15 && !recent.includes(p.id)); first = wide() && shuffle(big)[0]; if (first) used(first); else k = 'wall'; }
   return {k, g: k === 'cinema' ? [first] : k === 'film' ? [draw1()] : group(draw1())};
 }
-function plan() { ahead = make(); if (ahead.k !== 'film') ahead.g.forEach(p => picture(p, takes(p) / room()).catch(() => {})); }
+function plan() { ahead = make(); if (!['film', 'clip'].includes(ahead.k)) ahead.g.forEach(p => picture(p, takes(p) / room()).catch(() => {})); }
 function step(by) {
-  if (!photos.size) return;
+  if (!photos.size && !clips.some(p => !cannot.has(p.id))) return;
   shownAt = Date.now();                                           // give a slow picture time to arrive
   if (scene?.skip && look() === 'film' && by > 0) return scene.skip();
   if (by < 0) { if (at > 0) show(past[--at]); return; }
   if (at < past.length - 1) return show(past[++at]);
-  const view = ahead && (ahead.k === look() || ahead.k === 'wall') ? ahead : make(); ahead = null;
+  const view = ahead && (ahead.k === look() || ['wall', 'clip'].includes(ahead.k)) ? ahead : make(); ahead = null;
   past.push(view); if (past.length > 40) past.shift(); at = past.length - 1;
   show(view);
 }
@@ -175,7 +215,7 @@ function tick() {
   document.querySelectorAll('#world div').forEach(e => { const t = there(e.dataset.zone); e.firstChild.textContent = t ? t.time : '?'; e.lastChild.textContent = [e.dataset.name, t && dayName(t)].filter(Boolean).join(', '); });
   document.body.classList.toggle('other', Math.floor(Date.now() / 1200000) % 2 === 1);
   const film = scene?.classList.contains('film');
-  if (photos.size && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
+  if (photos.size + clips.length && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.until ? scene.until / 1000 : scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
 }
 function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#here').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
 
@@ -232,11 +272,11 @@ let resized; addEventListener('resize', () => { clearTimeout(resized); resized =
 async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
 async function load() {
-  const d = await get('/api/frame'), before = photos.size;
-  photos = new Map(d.photos.map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
-  $('#empty').hidden = photos.size > 0; $('#addr').textContent = location.host + '/a/photos';
+  const d = await get('/api/frame'), before = photos.size + clips.length;
+  clips = d.photos.filter(p => p.video); photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
+  const some = photos.size + clips.length; $('#empty').hidden = some > 0; $('#addr').textContent = location.host + '/a/photos';
   world(d.clocks); special(d); lights(d.screens); settings(d.settings); notice(d.notice);
-  if (!photos.size) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
+  if (!some) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
 }
 listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, screens: lights, music, notice, today: special, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
 setInterval(tick, 1000);

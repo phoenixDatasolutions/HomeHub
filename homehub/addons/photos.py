@@ -9,9 +9,12 @@ import uuid
 from PIL import Image, ImageOps
 
 from homehub.addon import HubError, PhotoSource, Setting, route
+from homehub import clips, tools
 from homehub.tools import thumbnail
 
 KINDS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
+IPHONE = (".heic", ".heif")
+LIVE = 6                    # the moving part of a Live Photo is never longer than this, in seconds
 MAX_UPLOAD = 60 * 1024 ** 2
 MOST = 3000
 
@@ -37,10 +40,12 @@ class Photos(PhotoSource):
     about = "Shows the pictures in a folder, and lets anyone at home add photos from their phone."
     page = "photos.html"
     settings = [Setting("folder", "Extra folder with photos", "folder", help="For example D:\\Pictures or /home/me/Pictures. Subfolders count too. "
-                                                                   "Nothing in it is ever changed.")]
+                                                                   "Nothing in it is ever changed."),
+                Setting("videos", "Show videos too, without sound", "toggle", True),
+                Setting("live", "Live Photos move for a moment", "toggle", True)]
 
     def start(self):
-        self.found, self.run = {}, object()
+        self.found, self.unread, self.run = {}, 0, object()
         threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
     def stop(self):
@@ -59,41 +64,61 @@ class Photos(PhotoSource):
                 time.sleep(1)
 
     def scan(self, run=None):
-        known, found, fresh = self.data.get("known", {}), {}, {}
+        known, found, fresh, unread = self.data.get("known", {}), {}, {}, 0
+        kinds = KINDS + IPHONE if tools.HEIC else KINDS
         for folder in filter(None, (self.added, self.setting("folder"))):
             for base, dirs, files in os.walk(folder):
                 dirs[:] = sorted(d for d in dirs if not d.startswith((".", "@", "$")))
-                for name in sorted(files):
-                    if not name.lower().endswith(KINDS) or name.startswith(".") or len(found) >= MOST:
+                stills = {}                     # name without its ending -> the photo, to find the video that belongs to a Live Photo
+                for name in sorted(files, key=lambda n: (n.lower().endswith(clips.KINDS), n)):
+                    stem, end = os.path.splitext(name.lower())
+                    unread += end in IPHONE and not tools.HEIC and not name.startswith(".")
+                    if end not in kinds + clips.KINDS or name.startswith(".") or len(found) >= MOST:
                         continue
                     if run and self.run is not run:
                         return
                     path = os.path.join(base, name)
                     try:
                         key = f"{path}|{os.stat(path).st_mtime_ns}"
-                        info = known.get(key) or look_at(path)
+                        info = known.get(key) or (clips.look_at if end in clips.KINDS else look_at)(path)
                     except Exception:
                         continue                # not a picture after all
                     fresh[key] = info
-                    found[hashlib.sha256(key.encode()).hexdigest()[:20]] = dict(info, path=path)
-        changed = set(found) != set(self.found)
-        self.found = found
+                    id = hashlib.sha256(key.encode()).hexdigest()[:20]
+                    if "secs" not in info:
+                        found[id] = stills[stem] = dict(info, path=path)
+                    elif stem in stills and info["secs"] <= LIVE:
+                        if self.setting("live"):
+                            stills[stem]["clip"] = path
+                    elif self.setting("videos"):
+                        found[id] = dict(info, path=path)
+        changed = {(k, v.get("clip")) for k, v in found.items()} != {(k, v.get("clip")) for k, v in self.found.items()}
+        self.found, self.unread = found, unread
         if fresh != known:
             self.data.set("known", fresh)
         if changed:
             self.hub.emit("photos", {})
 
     def photos(self):
-        return [{"id": k, "ar": v["ar"], "taken": v["taken"], "place": ""} for k, v in self.found.items()]
+        return [{"id": k, "ar": v["ar"], "taken": v["taken"], "place": "", **({"video": v["secs"]} if "secs" in v else {"live": True} if "clip" in v else {})}
+                for k, v in self.found.items()]
 
     def photo(self, id, width):
         p = self.found.get(id)
-        return thumbnail(self.hub.path("cache", "photos"), id, p["path"], width) if p else None
+        return thumbnail(self.hub.path("cache", "photos"), id, p["path"], width) if p and "secs" not in p else None
+
+    def video(self, id):
+        p = self.found.get(id, {})
+        return p.get("clip") or ("secs" in p and p["path"]) or None
+
+    def trouble(self):
+        return "" if not self.unread else f"{self.unread} iPhone photo{'s' * (self.unread > 1)} cannot be shown yet. Install the free package once: python -m pip install pi-heif"
 
     def card(self):
-        n = len(self.found)
-        return {"icon": "photo", "value": f"{n} photo" + ("" if n == 1 else "s"),
-                "text": "Add some from your phone" if not n else "On the photo frame"}
+        films = sum("secs" in v for v in self.found.values())
+        n = len(self.found) - films
+        return {"icon": "photo", "value": f"{n} photo" + ("" if n == 1 else "s") + (f", {films} video" + ("" if films == 1 else "s") if films else ""),
+                "text": "Add some from your phone" if not self.found else "On the photo frame"}
 
     @route("GET", "mine")
     def mine(self, req):
@@ -115,7 +140,7 @@ class Photos(PhotoSource):
                 pic.thumbnail((3000, 3000))
                 pic.save(out, "JPEG", quality=90, exif=exif)
         except Exception:
-            raise HubError("This picture cannot be opened. Use JPEG, PNG or WebP.")
+            raise HubError("This picture cannot be opened. Use JPEG, PNG, WebP or a photo from an iPhone.")
         finally:
             os.remove(raw)
         with open(os.path.join(self.added, time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + ".jpg"), "wb") as f:

@@ -459,11 +459,12 @@ class Hub:
                 "broken": {k: v for k, v in self.problems.items() if k not in self.addons}}
 
     # -- photos and music from add-ons ----------------------------------------
-    def photos(self):
+    def photos(self, videos=False):
         out = []
         for a in self.active(PhotoSource):
             for p in self._guard(a, a.photos, []) or []:
-                out.append(dict(p, id=a.id + "/" + p["id"]))
+                if videos or not p.get("video"):
+                    out.append(dict(p, id=a.id + "/" + p["id"]))
         return out
 
     def clocks(self):

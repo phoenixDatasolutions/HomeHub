@@ -252,6 +252,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         m = re.fullmatch(r"/photo/(\w+)/(.+)", p)
         if m and req.method != "POST":
             source = hub.addon(m[1])
+            if "video" in req.query:
+                path = source.video(m[2]) if isinstance(source, PhotoSource) else None
+                if not path:
+                    raise HubError("This video is gone", 404)
+                return Response(file=path, type="video/mp4", headers={"Cache-Control": "private, max-age=86400"})      # browsers refuse the official name of MOV files
             try:
                 width = max(200, min(3000, int(req.query.get("w", 1600))))
             except ValueError:
@@ -311,7 +316,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return find_cities(text)
 
     def get_api_frame(self, req):
-        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(videos=True), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
 
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())

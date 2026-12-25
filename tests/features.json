@@ -7,7 +7,7 @@
   "Night mode": "night|light_sensor",
   "Alarms": "alarm",
   "Timers and sleep timer": "timer",
-  "Photos": "photo|picture",
+  "Photos": "photo|picture|video",
   "Music": "music|queue|track|song",
   "Messages": "message",
   "Hub phone": "kiosk|phone",
