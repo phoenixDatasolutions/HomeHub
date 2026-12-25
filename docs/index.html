@@ -131,6 +131,7 @@ footer{margin:96px 0 0;padding:28px clamp(20px,5vw,64px) 44px;border-top:1px sol
       <button role="tab" id="t-win" aria-controls="p-win" aria-selected="true">Windows</button>
       <button role="tab" id="t-unix" aria-controls="p-unix" aria-selected="false">Mac and Linux</button>
       <button role="tab" id="t-docker" aria-controls="p-docker" aria-selected="false">Docker</button>
+      <button role="tab" id="t-android" aria-controls="p-android" aria-selected="false">Android phone</button>
     </div>
     <div role="tabpanel" id="p-win" aria-labelledby="t-win">
       <p><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-windows.zip">Download for Windows</a></p>
@@ -154,6 +155,11 @@ sh start.sh</pre>
 cd HomeHub
 docker compose up -d</pre>
       <p class="note">Then open port 8090 of that computer. Set your time zone and photo folders in <a href="https://github.com/phoenixDatasolutions/HomeHub/blob/main/compose.yaml">compose.yaml</a>.</p>
+    </div>
+    <div role="tabpanel" id="p-android" aria-labelledby="t-android" hidden>
+      <p><b>No computer needed.</b> With the Android app, one spare phone or tablet is the hub and the screen at the same time: photo frame, StandBy, music, timers and lists. Your other devices can open it too, if you let them.</p>
+      <p>The app is being tested and cannot be downloaded here yet. It will be on the <a href="https://github.com/phoenixDatasolutions/HomeHub/releases">release page</a>, for Android 7 and newer.</p>
+      <p class="note">Until then, install the hub on a computer and open its address in the browser of the phone. Curious? The <a href="https://github.com/phoenixDatasolutions/HomeHub/tree/main/android">source code of the app</a> is already there.</p>
     </div>
   </div>
 </section>
@@ -198,7 +204,7 @@ class Hello(Addon):
 <section>
   <h2>Questions</h2>
   <details open><summary>Is this digital photo frame really free?</summary><p>Yes. Home Hub is open source. There is no account, no subscription and no watermark. The photo folder may hold up to 30,000 pictures.</p></details>
-  <details><summary>Does it work on Android, iPhone and iPad?</summary><p>Yes, as a screen and as a remote control. Open the address of the hub in the browser, then use Share, Add to Home Screen on an iPhone or iPad, or the menu, Add to Home screen on Android. The hub itself needs a computer at home. There is no app in the stores yet.</p></details>
+  <details><summary>Does it work on Android, iPhone and iPad?</summary><p>Yes, as a screen and as a remote control. Open the address of the hub in the browser, then use Share, Add to Home Screen on an iPhone or iPad, or the menu, Add to Home screen on Android. The hub itself runs on a computer at home. An Android app that needs no computer is being tested. An iPhone or iPad can show the hub, but cannot run it.</p></details>
   <details><summary>Do my photos leave my home?</summary><p>No. Your photos and settings stay on your computer. The hub only goes online for what you use: the weather, radio stations, YouTube and Spotify.</p></details>
   <details><summary>Will YouTube and Spotify have adverts?</summary><p>They play in their own official players, so it depends on the account that browser is signed in to. Without a Spotify sign-in you hear short previews.</p></details>
   <details><summary>Can I open it away from home?</summary><p>There is no login, so do not put it on the open internet. A private network such as Tailscale is the safe way in.</p></details>
@@ -226,7 +232,7 @@ const clock = document.getElementById('clock'), date = document.getElementById('
 const tabs = [...document.querySelectorAll('[role=tab]')];
 const pick = (t, focus) => { for (const x of tabs) { x.setAttribute('aria-selected', x === t); x.tabIndex = x === t ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = x !== t; } if (focus) t.focus(); };
 tabs.forEach((t, i) => { t.onclick = () => pick(t); t.onkeydown = e => { const s = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (s) pick(tabs[(i + s + tabs.length) % tabs.length], true); }; });
-pick(/Mac|Linux/.test(navigator.platform) && !/Android|iPhone|iPad/.test(navigator.userAgent) ? tabs[1] : tabs[0]);
+pick(/Mac|Linux/.test(navigator.platform) && !/Android|iPhone|iPad/.test(navigator.userAgent) ? tabs[1] : /Android/.test(navigator.userAgent) ? tabs[3] : tabs[0]);
 </script>
 </body>
 </html>
