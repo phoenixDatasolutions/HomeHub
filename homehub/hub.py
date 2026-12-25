@@ -1,6 +1,7 @@
 """The hub itself: storage, add-ons, connected screens and the music queue."""
 from __future__ import annotations
 
+import collections
 import importlib.util
 import json
 import os
@@ -79,7 +80,7 @@ class Music:
         self.position = self.duration = 0.0
         self.turn = 0               # goes up with every new song, so late reports about an old one are ignored
         self.seek = None
-        self.speaker = None
+        self.speaker, self.away = None, 0            # away: since when the page that played is closed
         self.error = ""
         self.failed = 0
         self.moved = 0              # when the song last got further
@@ -181,6 +182,18 @@ class Music:
                 return
             self.moved, body = time.time(), {"turn": self.turn, "speaker": self.speaker, "error": "This song does not start", "skip": True}
         self.report(body)
+
+    def lost(self):
+        """The page that played was closed. After half a minute this is a pause, so that nothing says "playing" in a silent house. Play goes on from there."""
+        with self.lock:
+            if not self.playing or not self.speaker or self.speaker in [s["id"] for s in self.hub.screens()]:
+                self.away = 0
+                return
+            self.away = self.away or time.time()
+            if time.time() - self.away < 30:            # it may only have lost the Wi-Fi for a moment
+                return
+            self.playing, self.speaker, self.away = False, None, 0
+        self.tell()
 
     def state(self):
         with self.lock:
@@ -422,6 +435,7 @@ class Hub:
         self.dir = os.path.abspath(data_dir)
         os.makedirs(os.path.join(self.dir, "addons"), exist_ok=True)
         self._stores, self._clients, self._lock = {}, {}, threading.RLock()
+        self._seen = collections.deque(maxlen=200)      # the screens that were open before: one that comes back is not a new one
         self.config = self.store("hub")
         self.addons: dict[str, Addon] = {}
         self.problems: dict[str, str] = {}
@@ -550,7 +564,7 @@ class Hub:
 
     def watch(self):
         while True:
-            for job in (self.lights.check, self.music.doze, self.music.stuck, self.backups.daily):
+            for job in (self.lights.check, self.music.doze, self.music.stuck, self.music.lost, self.backups.daily):
                 try:
                     job()
                 except Exception:
@@ -687,9 +701,14 @@ class Hub:
         q = queue.Queue(200)
         with self._lock:
             self._clients[q] = {"id": id, "name": name, "kind": kind}
-        with self.music.lock:
-            if self.music.playing and self.music.speaker is None:
-                self.music.pick_speaker()       # Play was pressed before a photo frame was open
+        m = self.music
+        with m.lock:
+            new = id not in self._seen
+            self._seen.append(id)
+            if m.playing and m.speaker is None:
+                m.pick_speaker()                # Play was pressed before a photo frame was open
+            elif m.playing and new and kind == "frame" and m.speaker not in [s["id"] for s in self.screens()]:
+                m.speaker = id                  # the page that played was closed, and this frame was opened instead
         self.music.tell()
         return q
 

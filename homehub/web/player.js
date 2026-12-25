@@ -67,6 +67,7 @@ export class Speaker {
     } finally { this.loading = false; if (job !== this.job && this.state) queueMicrotask(() => this.update(this.state)); }
     if (job !== this.job) return player.destroy();
     this.player = player; this.loud = null; this.playing = null;
+    if (track.play.type === 'script' && start > 3) player.seek(start);         // it played on another page before
     this.update(this.state);
   }
 }

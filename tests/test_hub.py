@@ -356,6 +356,48 @@ def test_music_starts_on_the_frame_that_opens_later(hub, songs):
     assert m.speaker is None and not m.playing, "without a Play nothing starts"
 
 
+def test_music_follows_to_the_frame_that_is_opened_instead(hub, songs):
+    """On a phone the music page played. Then the photo frame was opened: it said "playing" and stayed silent."""
+    m = hub.music
+    hub.connect("kitchen", "Kitchen", "frame")
+    page = hub.connect("page", "Music page", "remote")
+    m.command("play", {"tracks": songs, "index": 0})
+    m.command("speaker", {"id": "page"})
+    m.report({"turn": m.turn, "speaker": "page", "position": 33, "duration": 200})
+    hub.disconnect(page)
+    hub.connect("kitchen", "Kitchen", "frame")
+    assert m.speaker == "page", "a frame that was open all the time does not start to play by itself"
+    hub.connect("remote", "Home", "page")
+    assert m.speaker == "page"
+    hub.connect("new", "Photo frame", "frame")
+    assert m.playing and m.speaker == "new" and m.position == 33 and m.turn == 1
+
+
+def test_music_pauses_when_the_page_that_played_stays_closed(hub, songs, monkeypatch):
+    m, now = hub.music, [1000.0]
+    monkeypatch.setattr("homehub.hub.time.time", lambda: now[0])
+    tv = hub.connect("tv", "TV", "frame")
+    m.command("play", {"tracks": songs, "index": 0})
+    m.report({"turn": m.turn, "speaker": "tv", "position": 33, "duration": 200})
+    hub.disconnect(tv)
+    m.lost()
+    now[0] += 20
+    m.lost()
+    assert m.playing, "the Wi-Fi may be gone for a moment"
+    tv = hub.connect("tv", "TV", "frame")
+    m.lost()
+    assert m.playing and m.speaker == "tv" and not m.away
+    hub.disconnect(tv)
+    m.lost()
+    now[0] += 31
+    m.lost()
+    assert not m.playing and m.speaker is None and m.position == 33
+    hub.connect("tv", "TV", "frame")
+    assert not m.playing, "nothing starts by itself"
+    m.command("resume", {})
+    assert m.playing and m.speaker == "tv" and m.position == 33
+
+
 def test_queue(hub, songs):
     q = hub.connect("tv", "TV", "frame")
     m = hub.music

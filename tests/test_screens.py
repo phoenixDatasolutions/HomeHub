@@ -560,6 +560,24 @@ def test_an_old_answer_does_not_undo_newer_news(look, place):
     assert not p.js(shown)
 
 
+def test_a_song_goes_on_where_it_was_on_the_frame_opened_instead(look, place):
+    """The music page of a phone played, and then the photo frame was opened: silence, or the song from its beginning."""
+    m = place.music
+    player = "data:text/javascript,export const size = {width: 320, height: 200}; export async function create() { window.did = []; const say = n => v => did.push(v === undefined ? n : n + ' ' + v); return {play: say('play'), pause: say('pause'), seek: say('seek'), volume: say('volume'), destroy() {}} }"
+    m.queue = [{"id": "1", "title": "Song", "artist": "Somebody", "art": "", "play": {"type": "script", "src": player}}]
+    m.go(0)
+    page = place.connect("the music page", "Music page", "remote")
+    m.command("speaker", {"id": "the music page"})
+    m.report({"turn": m.turn, "speaker": "the music page", "position": 41, "duration": 200})
+    place.disconnect(page)
+    try:
+        frame = look("/frame")
+        frame.until("window.did?.includes('play')")
+        assert m.playing and m.speaker != "the music page" and "seek 41" in frame.js("did")
+    finally:
+        m.command("clear", {})
+
+
 def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):
     """The answer with the photos was made before the alarm began, and says that nothing rings."""
     timers = place.addons["timers"]

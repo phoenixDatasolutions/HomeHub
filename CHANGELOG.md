@@ -21,6 +21,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Songs have the name of the song, not the title of the video, also when you paste a link.
 - The list, the place in it, the favourites and what was played stay after a restart.
 - Music waits while a timer, an alarm or a message rings, and goes on afterwards.
+- When the page that plays is closed and the photo frame is opened instead, the song goes on there, at the same place. It used to say "playing" and stay silent. When no page plays any more, the hub shows a pause after half a minute.
 - A song that does not start is skipped after a while, and after a few of them the music stops and says so.
 - On a slow device, the buttons on the home page and on the Photos page could jump away while the page was still loading. They stay in their place now.
 - An alarm or a timer that began to ring while the photo frame was fetching its photos could vanish from it and fall silent. It keeps ringing now.
