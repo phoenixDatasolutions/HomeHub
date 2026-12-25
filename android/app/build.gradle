@@ -51,5 +51,5 @@ def packHub = tasks.register("packHub", Zip) {
     from(hub) { into "homehub"; exclude "**/__pycache__/**", "addons/tests.*", "addons/printer.*" }
     from("../hub") { into "homehub/addons"; exclude "**/__pycache__/**" }
 }
-android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir("hub"))
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir("hub").get().asFile)
 tasks.named("preBuild") { dependsOn packHub }

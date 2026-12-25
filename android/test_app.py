@@ -90,7 +90,7 @@ try:
     call("/api/addons/thisphone/go", {"page": "frame"})
     modern = sdk >= 30                      # the browser inside an old emulator cannot be updated, on a real phone it can
     if modern:
-        wait(lambda: any(s["kind"] == "frame" for s in call("/api/music")["screens"]), 40, "the photo frame is open")
+        wait(lambda: any(s["kind"] == "frame" for s in call("/api/home")["music"]["screens"]), 40, "the photo frame is open")
     time.sleep(8)
     shot("2 photo frame")
     call("/api/addons/thisphone/go", {"page": "standby"})
