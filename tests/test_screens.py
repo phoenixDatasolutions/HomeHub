@@ -196,6 +196,17 @@ def test_music_and_its_sources_fit_on_one_screen(look, size):
     p.no_sideways()
 
 
+@pytest.mark.parametrize("left, right", [(41, 0), (0, 41)])
+def test_the_menu_stays_clear_beside_a_camera_cutout(look, place, left, right):
+    """A phone on its side has its camera at one edge, and Android asks to keep away from it."""
+    p = look("/music", (915, 411, True))
+    p.call("Emulation.setSafeAreaInsetsOverride", insets={"left": left, "right": right})
+    p.go(place.url + "/music").until("document.querySelectorAll('.source').length === 4")
+    menu, first, last = p.js("(b => [[b.left, b.right], document.querySelector('#player').getBoundingClientRect().left, document.querySelector('#from').getBoundingClientRect().right])(document.querySelector('.bar').getBoundingClientRect())")
+    assert menu[0] >= left + 8 and first - menu[1] >= 12, (menu, first)
+    assert last <= 915 - right - 8, last
+
+
 def test_radio_stations_live_on_the_music_page(look, place):
     p = look("/music", "hub phone upright")
     p.until("document.querySelectorAll('.source').length === 4")
