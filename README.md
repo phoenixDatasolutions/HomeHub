@@ -61,7 +61,15 @@ docker compose up -d
 
 **On an iPhone or iPad**, open Photo frame or the home page in Safari and choose Share, then Add to Home Screen: it opens full screen, like an app. On Android, use Add to Home screen in the browser menu.
 
-**Another device cannot open it?** Both must be on the same Wi-Fi, not the guest network. On Windows, allow Home Hub (Python) through the firewall for private networks.
+**Another device cannot open it?** Both must be on the same network, not the guest Wi-Fi, and the address needs `:8090` at the end.
+
+If the hub opens on its own Windows computer but other devices get no answer, the Windows firewall is most likely blocking it. Windows asks only once. If that question was closed or declined, it keeps blocking and does not ask again:
+
+1. Open **Windows Security > Firewall & network protection > Allow an app through firewall** and choose **Change settings**. Find **Python** or **python.exe**, tick it, and tick **Private** in the same row. If there are several, **Details** shows which one is in your Home Hub folder. If it is not in the list, choose **Allow another app** and pick `app\python\python.exe` in the Home Hub folder.
+2. In **Settings > Network & internet**, open your connection and set it to **Private network**.
+3. Another security program may have its own firewall. Allow the same file there.
+
+A new version in a new folder may need step 1 again, because Windows remembers the place of the program.
 
 **Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
 

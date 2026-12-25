@@ -23,7 +23,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Music waits while a timer, an alarm or a message rings, and goes on afterwards.
 - A song that does not start is skipped after a while, and after a few of them the music stops and says so.
 - On a slow device, the buttons on the home page and on the Photos page could jump away while the page was still loading. They stay in their place now.
-- A timer that was started while the Timers page was loading could be missing on it.
+- An alarm or a timer that began to ring while the photo frame was fetching its photos could vanish from it and fall silent. It keeps ringing now.
+- A timer that was started while the Timers page was loading could be missing on it, and a cancelled one could come back.
 - StandBy: on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off by up to 5 pixels in some minutes. The page moves a little every minute to protect the screen, and now there is room for it.
 - Android app: after you let the other devices use the hub, the codes and the Wi-Fi form come when the hub has started again for them, and not a moment before.
 - The words of the menu stay inside it on phones with a wide font.
@@ -32,6 +33,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 - A song you tap in a search plays at once, and the songs you added before stay after it. It used to replace the list.
 - The hub needs one more small package, segno, to draw the code.
+- The guide, the readme and the "Read me" of the Windows version say what to do when the Windows firewall keeps other devices away.
 - The tests measure StandBy at both ends of its movement, clean up when they fail, and start a new virtual phone when one crashes.
 
 ## 1.0.0, 25 December 2026
