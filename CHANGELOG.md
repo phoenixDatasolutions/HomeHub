@@ -6,6 +6,9 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Added
 
+- **A new look**: white cards on a very pale blue by day, deep navy by night, and one clear blue for everything you can touch. The menu is at the bottom of a phone, near the thumb, and at the side of a wide screen. The logo has the same colors.
+- **Colors**: a new setting for light, dark or automatic. Automatic follows the device you look at.
+- **Whole photos**: the photo frame and StandBy show photos without cutting off their edges, and choose photos that fill the screen together. Switch off "Show whole photos" in the settings to have them fill the screen as before.
 - **Included photos**: 24 photos of planes and landscapes, so that a new photo frame is never empty. They make room as soon as there are photos of your own, or stay next to them if you like. All are free for every use (CC0), and a page in the settings names who took them.
 - **Your own songs**: choose music on your phone, and the hub keeps a copy. It plays on every screen and without internet.
 - **Android app: a version that updates.** It is signed with a key of its own, so the next versions install over it and keep your photos and settings.
@@ -21,10 +24,13 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Android app: switching off "Let the other devices on this Wi-Fi use the hub" also cuts off devices that are connected at that moment. They could go on using the hub. The settings page shows the change at once, too.
 - Home page: a tap on the word "Photos" opens the page where you add photos, like a tap on the rest of that tile. It opened the photo frame.
 - The hub notices within two seconds that a photo frame has been closed. It could take half a minute, and music could go to the closed frame.
+- Music that was started before a photo frame was open now plays on the first frame that opens. It stayed silent.
 - Quick taps on the controls keep their order. A Play right after a Pause could arrive first, and then the music was off.
 
 ### Changed
 
+- Settings save themselves when you change them, and the settings of an add-on open with a tap. Addresses, folders and keys still have a Save button.
+- The Android app follows the light and dark theme of the phone.
 - Android app: the start page says that a phone with a PIN starts the hub after you have unlocked it once.
 - The tests use less of the computer they run on, and stop by themselves when they hang.
 

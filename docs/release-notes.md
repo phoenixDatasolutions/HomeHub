@@ -7,6 +7,8 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
 New in 0.8.0:
+- **A new look,** calm and minimal, in white and blue, with a dark theme that follows your device.
+- **Whole photos:** the photo frame no longer cuts off the edges of your photos.
 - **Included photos:** 24 photos of planes and landscapes, free for every use (CC0), until you add your own.
 - **Your own songs:** choose music on your phone, and it plays on every screen, also without internet.
 - **The Android app can now be updated** without losing anything.
