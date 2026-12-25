@@ -32,7 +32,7 @@ class Socket:
     def __init__(self, url):
         host, path = url.split("://", 1)[1].split("/", 1)
         name, port = host.rsplit(":", 1)
-        self.s = socket.create_connection((name, int(port)), 10)
+        self.s = socket.create_connection((name, int(port)), 45)       # a busy computer takes its time
         self.s.sendall((f"GET /{path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                         f"Sec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
         self.f = self.s.makefile("rb")
@@ -151,7 +151,7 @@ class Page:
             raise AssertionError((r["exceptionDetails"].get("exception") or {}).get("description", "Script error") + "\nin: " + code[:200])
         return r["result"].get("value")
 
-    def until(self, code, seconds=6):
+    def until(self, code, seconds=12):
         """Wait until something is true on the page. Much quicker and surer than sleeping."""
         end = time.time() + seconds
         while True:

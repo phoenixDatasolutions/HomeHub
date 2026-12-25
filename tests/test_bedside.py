@@ -52,6 +52,9 @@ def test_standby_wakes_for_a_hand_a_bump_and_a_lamp(bed):
     assert bed.feel(**{**still, "light": 60})
     assert not bed.feel(light=None, near=None, push=None)
     assert bed.stirs >= 3
+    bed.feel(**still)
+    bed.felt -= 60                              # a minute ago says nothing about now
+    assert not bed.feel(**{**still, "push": [0, 9.8, 0]})
 
 
 def test_stopwatch(bed):

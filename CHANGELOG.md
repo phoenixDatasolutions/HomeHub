@@ -2,7 +2,7 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
-## Not released yet
+## 0.3.0, 25 December 2026
 
 ### Added
 
@@ -18,6 +18,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 ### Fixed
 
 - When the hub refuses a request, the reason now always arrives. Windows sometimes cut the connection first.
+- StandBy no longer wakes for a moment because the phone was moved before the screen went black.
 
 ## 0.2.0, 25 December 2026
 

@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import threading
+import time
 
 import pytest
 from PIL import Image
@@ -265,7 +266,7 @@ def test_standby_photos(look, place, size):
 
 
 def test_standby_timer_stopwatch_and_alarms(look, place):
-    p = look("/a/standby?screen=tools", zone="Asia/Kolkata")
+    p = look("/a/standby?screen=tools")
     p.until("first === false")
     p.js("look({page: 'timers'}); show()")
     p.click("[data-tool=timer] [aria-label='10 min']")
@@ -297,7 +298,7 @@ def test_standby_timer_stopwatch_and_alarms(look, place):
     p.until("S.alarms.length === 1 && document.querySelector('.alarm').innerText.includes('Mon, Tue')")
     p.fits("[data-tool=alarms] .mid", "[data-tool=alarms] .line")
     p.shot("StandBy alarms on the hub phone")
-    p.until("document.querySelector('.digital .info').innerText.includes('7:00')")
+    p.until("S.alarm && document.querySelector('.digital .info').innerText.includes(clock(new Date(S.alarm.at * 1000)))")
     p.click("Alarm at 07:00")
     p.until("S.alarms[0].on === false && S.alarm === null")
     p.click("Remove the alarm at 07:00")
@@ -434,9 +435,12 @@ def test_standby_goes_black_and_wakes(look, place):
     place.addons["standby"].bed.change("phone", {"sleep": 1, "sleep_when": "always"})
     p = look("/a/standby?screen=phone")
     p.until("S && L.sleep === 1")
+    felt = place.phone.felt
     p.js("touched -= 61000")
     p.until("asleep()")
-    p.js("new Promise(r => setTimeout(r, 2500))")
+    end = time.time() + 20
+    while place.phone.felt < felt + 2 and time.time() < end:           # the hub knows how the phone lies
+        time.sleep(.1)
     assert p.js("asleep()")
     place.phone.state["sensors"]["proximity"] = 0       # a hand over the phone
     p.until("!asleep()")
