@@ -55,7 +55,7 @@ body.day[data-color]{--ink:#2a1206;--soft:#55300f;--a:#6d2408;--b:#8f3a10;--c:#4
 .ring{position:relative;align-self:center;height:80cqmin;aspect-ratio:1;display:grid;place-content:center;text-align:center;justify-items:center}.ring svg.r{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.ring .big{margin:0;font-size:25cqmin}.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
 #plug{position:fixed;inset:0;z-index:34;background:#000;display:grid;place-items:center;container-type:size}#plug .ring{color:var(--ink);font-size:22px}
 /* photos */
-.shot{position:absolute;inset:0;display:flex;gap:4px;opacity:0;transition:opacity 1.6s}.shot.on{opacity:1}.shot img{flex:1 1 0;min-width:0;height:100%;object-fit:cover}#photos::after{content:"";position:absolute;inset:auto 0 0;height:55%;background:linear-gradient(#0000,#000000a8)}
+.shot{position:absolute;inset:0;display:flex;gap:4px;opacity:0;transition:opacity 1.6s}.shot.on{opacity:1}.shot img{flex:1 1 0;min-width:0;height:100%;object-fit:cover}.shot.whole{align-items:center;justify-content:center}.shot.whole img{flex:var(--ar) 1 0;object-fit:contain}.shot.whole.tall{flex-direction:column}.shot.whole.tall img{flex:1 1 0;width:100%;height:auto;min-height:0}#photos::after{content:"";position:absolute;inset:auto 0 0;height:55%;background:linear-gradient(#0000,#000000a8)}
 #over{position:absolute;left:var(--gap);bottom:var(--gap);z-index:2;--pen:min(2.6cqh,2.6cqw);filter:drop-shadow(0 1px 5px #0009)}#over .time{height:min(25cqh,20cqw);gap:calc(var(--pen)*1.5);justify-content:flex-start;padding:calc(var(--pen)/2)}#over .n{flex:0 0 min(14cqh,11cqw)}#over .n1{flex:0 0 min(5.5cqh,4.4cqw)}#over .colon{flex:0 0 var(--pen);display:flex;flex-direction:column;justify-content:center;gap:20%}#over p{margin:10px 0 0;font-size:clamp(17px,4.6cqmin,40px)}
 .num{display:flex;justify-content:center;height:var(--tall);--pen:calc(var(--tall)*.1);gap:calc(var(--pen)*1.45);padding:calc(var(--pen)/2)}.num .n{flex:0 1 calc(var(--tall)*.52)}.num .n1{flex-basis:calc(var(--tall)*.21)}.num .colon{flex:0 0 var(--pen);display:flex;flex-direction:column;justify-content:center;gap:18%}
 /* timers, stopwatch and alarms */
@@ -205,14 +205,15 @@ function call(c){
 /* the phone was put on its charger */
 function power(p){wake();$('#plug')?.remove();const e=h('div',{id:'plug'},gauge(p));document.body.append(e);setTimeout(()=>e.remove(),4000)}
 /* ---- photos: as many next to each other as the screen has room for ---- */
-let album=[],nextShot=0,sl=0;
+let album=[],nextShot=0,sl=0,whole=false;
 async function photos(){
   if(L.page!=='photos'||asleep())return;const d=now(),t=parts(d),k=t.h+t.m+d.getDate()+(S?S.today:'');if(photos.k!==k){photos.k=k;$('#over').replaceChildren(h('div',{className:'time'},[...t.h].map(digit),colon(),[...t.m].map(digit)),h('p',{},d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'}),S&&S.today&&S.today.length>0&&', '+S.today.join(', ')))}
   if(Date.now()<nextShot)return;nextShot=Date.now()+20000;
-  try{if(!album.length){const a=await(await fetch(API+'photos?screen='+encodeURIComponent(SCREEN))).json();album=a.photos.sort(()=>Math.random()-.5);$('#photos .empty')?.remove();if(!album.length){nextShot=Date.now()+60000;$('#photos').append(h('div',{className:'empty'},'There are no photos yet. Add some on the hub.'));return}}
-    const p=album.pop(),want=innerWidth/innerHeight,n=Math.max(1,Math.min(3,Math.round(want/p.ar))),set=[p];for(let i=album.length-1;i>=0&&set.length<n;i--)if(Math.abs(album[i].ar-p.ar)<.25)set.push(...album.splice(i,1));
-    const w=Math.min(2400,Math.ceil(Math.max(innerWidth/set.length,innerHeight*p.ar)*Math.min(devicePixelRatio,2.5))),pics=set.map(x=>h('img',{alt:'',src:'/photo/'+x.id+'?w='+w}));await Promise.all(pics.map(i=>i.decode()));
-    const S2=document.querySelectorAll('.shot');sl^=1;S2[sl].replaceChildren(...pics);S2[sl].classList.add('on');S2[sl^1].classList.remove('on')}catch(e){nextShot=Date.now()+3000}}
+  try{if(!album.length){const a=await(await fetch(API+'photos?screen='+encodeURIComponent(SCREEN))).json();whole=a.whole;album=a.photos.sort(()=>Math.random()-.5);$('#photos .empty')?.remove();if(!album.length){nextShot=Date.now()+60000;$('#photos').append(h('div',{className:'empty'},'There are no photos yet. Add some on the hub.'));return}}
+    const p=album.pop(),want=innerWidth/innerHeight,tall=whole&&want<1&&p.ar>want,n=Math.max(1,Math.min(3,Math.round(tall?p.ar/want:want/p.ar))),set=[p];      // whole photos stand under each other on an upright screen
+    for(let i=album.length-1;i>=0&&set.length<n;i--)if(Math.abs(album[i].ar-p.ar)<.25)set.push(...album.splice(i,1));
+    const w=Math.min(2400,Math.ceil(Math.max(innerWidth/set.length,innerHeight*p.ar)*Math.min(devicePixelRatio,2.5))),pics=set.map(x=>h('img',{alt:'',style:'--ar:'+x.ar,src:'/photo/'+x.id+'?w='+w}));await Promise.all(pics.map(i=>i.decode()));
+    const S2=document.querySelectorAll('.shot');sl^=1;S2[sl].replaceChildren(...pics);S2[sl].className='shot on'+(whole?' whole':'')+(tall?' tall':'');S2[sl^1].classList.remove('on')}catch(e){nextShot=Date.now()+3000}}
 /* ---- colour, dark and sleep ---- */
 let dark=false,touched=Date.now(),stirs=null;
 const rising=()=>S&&S.dawn!=null;

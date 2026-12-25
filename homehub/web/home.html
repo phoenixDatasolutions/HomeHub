@@ -2,22 +2,24 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home Hub</title>
 <link rel="icon" href="/web/icon.svg"><link rel="manifest" href="/web/app.webmanifest"><link rel="apple-touch-icon" href="/web/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Home Hub"><link rel="stylesheet" href="/web/hub.css">
 <style>
-.split{display:grid;gap:0 clamp(24px,4vw,56px);max-width:1500px;margin:0 auto;padding:0 clamp(16px,4vw,44px) 80px}
-.window{position:relative;display:block;height:min(56vw,46vh);border-radius:20px;overflow:hidden;background:linear-gradient(160deg,#2f6f63,#7c5b45 60%,#f0a868);color:#fff;text-decoration:none}
+.split{max-width:760px;margin:0 auto;padding:22px clamp(14px,4vw,32px) 24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 4px 14px;min-height:44px}.top h1{margin:0;overflow-wrap:anywhere}
+#out{display:flex;align-items:center;gap:10px;color:var(--soft);text-decoration:none;text-align:right;font-size:14.5px;line-height:1.25}#out b{display:block;color:var(--ink);font-size:18px;font-weight:600}#out .icon{color:var(--lamp);width:30px;height:30px}
+.window{position:relative;display:block;height:min(56vw,40vh);min-height:210px;border-radius:28px;overflow:hidden;background:linear-gradient(160deg,#16407f,#3f7fd6 60%,#b8d4fb);color:#fff;text-decoration:none;box-shadow:var(--lift)}
 .window img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;opacity:0;transition:opacity 1.6s}.window img.on{opacity:1}
-.window:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#04100fc9)}
-.now{position:absolute;left:24px;right:24px;bottom:18px;z-index:1}
-.now b{display:block;font-weight:200;font-size:clamp(58px,9vw,116px);line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.part{display:grid;grid-template-columns:26px 1fr;gap:0 18px;padding:22px 0;border-bottom:1px solid var(--line)}
-.part>.icon{color:var(--lamp);margin-top:7px}
-.part h2{margin:0;font-weight:400;font-size:27px;line-height:1.3;letter-spacing:-.01em;overflow-wrap:anywhere}.part h2 a{text-decoration:none}.part h2 a:hover{text-decoration:underline;text-underline-offset:5px}
-.part p{color:var(--soft);margin:0}.part .rows{margin-top:10px}.part .rows>li{min-height:44px;padding:2px 0}.part .line{margin-top:12px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;padding:18px 0 14px}
-.part .there{font-size:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.part .rows button{min-height:36px;padding:4px 14px}
-@media(min-width:900px){.tiles{padding-top:0}.split{grid-template-columns:1.15fr 1fr}.window{position:sticky;top:20px;height:calc(100vh - 110px)}.part:first-child{padding-top:4px}}
+.window:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#050d1cc4)}
+.now{position:absolute;left:22px;right:22px;bottom:18px;z-index:1}
+.now b{display:block;font-weight:300;font-size:clamp(54px,9vw,104px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.now span{font-size:17px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;padding:12px 0}
+#parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:12px}
+.part{position:relative;min-width:0;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:24px;background:var(--raised);box-shadow:var(--lift)}.part.big{grid-column:1/-1;padding:18px}
+.part .is{display:flex;flex-direction:column;gap:12px;min-width:0}.big .is{flex-direction:row;align-items:center}
+.part h2{margin:0;font-size:17px;overflow-wrap:anywhere}.part h2 a{text-decoration:none}.part h2 a:after{content:"";position:absolute;inset:0;border-radius:24px}.part h2 a:focus-visible{outline:0}.part h2 a:focus-visible:after{outline:3px solid var(--lamp)}
+.part p{color:var(--soft);margin:2px 0 0;font-size:14.5px;line-height:1.35}.part .rows>li{min-height:48px;padding:4px 0}.part .rows,.part .line{position:relative;z-index:1}.part .rows{pointer-events:none}.part .rows a,.part .rows button{pointer-events:auto}
+.part .there{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.part .rows button{min-height:38px;padding:4px 16px}
+@media(min-width:1100px){.split{display:grid;grid-template-columns:1.15fr 1fr;gap:0 24px;max-width:1500px}.top{grid-column:1/-1}.window{position:sticky;top:20px;height:calc(100vh - 110px)}.tiles{padding-top:0}}
 </style></head><body>
-<div class="split"><a class="window" href="/frame" aria-label="Open the photo frame"><img alt=""><img alt=""><div class="now"><b id="time"></b><span id="date"></span></div></a><div><section class="tiles" aria-label="Controls"><div id="c-music"></div><div id="c-photos"></div><div id="c-phone"></div><div id="c-timers"></div></section><div id="parts"></div></div></div>
+<div class="split"><header class="top"><h1 id="house"></h1><a id="out" hidden></a></header><a class="window" href="/frame" aria-label="Open the photo frame"><img alt=""><img alt=""><div class="now"><b id="time"></b><span id="date"></span></div></a><div><section class="tiles" aria-label="Controls"><div id="c-music"></div><div id="c-photos"></div><div id="c-phone"></div><div id="c-timers"></div></section><div id="parts"></div></div></div>
 <script src="/web/controls.js"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, clock, span, there, dayName, apart, toast, controls} from '/web/hub.js';
 bar();
@@ -28,19 +30,24 @@ const tick = () => { $('#time').textContent = clock(); $('#date').textContent = 
 
 function part(c) {
   const button = a => a.href ? /^(https?:\/\/|\/(?!\/))/i.test(a.href) && h('a', {class: 'button', href: a.href, target: a.href[0] === '/' ? null : '_blank', rel: 'noopener noreferrer'}, a.label) : h('button', {onclick: act(async () => { await post(`/api/addons/${c.id}/${a.post}`, a.body); cards(); })}, a.label), to = c.link || c.page;
-  return h('section', {class: 'part'}, icon(c.icon), h('div', {},
-    h('h2', {}, to ? h('a', {href: to}, c.value) : c.value), c.text && h('p', {}, c.text),
+  return h('section', {class: 'part' + (c.rows?.length || c.actions?.length ? ' big' : '')}, h('div', {class: 'is'}, h('span', {class: 'round'}, icon(c.icon)), h('div', {}, h('h2', {}, to ? h('a', {href: to}, c.value) : c.value), c.text && h('p', {}, c.text))),
     !!c.rows?.length && h('ul', {class: 'rows'}, c.rows.map(r => h('li', {}, h('span', {class: 'grow'}, r.text, (r.note || r.zone) && h('small', {}, r.note)),
       r.zone ? h('span', {class: 'there', 'data-zone': r.zone, 'data-note': r.note || ''}) : r.until ? h('span', {'data-until': r.until}) : r.value && h('span', {}, r.value), r.action && button(r.action)))),
-    !!c.actions?.length && h('div', {class: 'line'}, c.actions.map(button))));
+    !!c.actions?.length && h('div', {class: 'line'}, c.actions.map(button)));
+}
+/* What people look at most comes first. Add-ons that are not named here follow. */
+const ORDER = ['calendar', 'lists', 'clocks', 'messages', 'links'], place = c => (ORDER.indexOf(c.id) + 1 || 99);
+function outside(c) {                           // the weather stands next to the name of the home
+  $('#out').hidden = !c; if (!c) return;
+  $('#out').href = c.link || c.page || '/settings#weather'; $('#out').replaceChildren(h('span', {}, h('b', {}, c.value), c.text), icon(c.icon));
 }
 /* ---- what you can control: the same controls as on the pages behind the tiles ---- */
 const hub = controls(), TILED = {kiosk: 'phone', timers: 'timers'};
 for (const kind of ['music', 'photos', 'phone', 'timers']) Controls.mount($('#c-' + kind), kind);
 
 let C = [];
-const draw = () => { $('#parts').replaceChildren(...C.filter(c => !TILED[c.id]).map(part)); tick(); };
-const cards = async () => { try { const d = await hub.start(); C = d.cards; later = d.now - Date.now() / 1000; document.title = d.settings.home; draw(); } catch (e) { toast(e.message); } };
+const draw = () => { const w = C.find(c => c.id === 'weather' && /\d/.test(c.value)); outside(w); $('#parts').replaceChildren(...C.filter(c => !TILED[c.id] && c !== w).sort((a, b) => place(a) - place(b)).map(part)); tick(); };
+const cards = async () => { try { const d = await hub.start(); C = d.cards; later = d.now - Date.now() / 1000; document.title = $('#house').textContent = d.settings.home; draw(); } catch (e) { toast(e.message); } };
 
 let photos = [], n = 0;
 function show() {

@@ -104,6 +104,81 @@ def test_page_fits(look, name, size):
         p.shot(f"{name} on the {size}")
 
 
+# What is hard to read or hard to hit: text against what is behind it, and the size of everything that can be pressed.
+HARD = r"""(() => {
+const L = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); cv.canvas.width = cv.canvas.height = 1;
+const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+const out = [], seen = new Set();
+for (const e of document.querySelectorAll('body *')) {
+  const r = e.getBoundingClientRect(), st = getComputedStyle(e); if (!r.width || !r.height || st.visibility === 'hidden' || e.closest('.window,[aria-hidden=true],#toast')) continue;
+  const name = e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '') + ' "' + (e.textContent || e.placeholder || e.getAttribute('aria-label') || '').trim().slice(0, 24) + '"';
+  if (e.matches('button,a.button,select,input:not([type=checkbox]),nav a') && (r.height < 38 || r.width < 38) && !e.matches('[type=range]')) out.push('small: ' + name + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+  if (parseFloat(st.fontSize) < 1 || ![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) || e.disabled || e.closest(':disabled')) continue;
+  let chain = [], op = 1; for (let q = e; q; q = q.parentElement) { chain.push(q); op *= +getComputedStyle(q).opacity; }
+  let bg = [255, 255, 255, 1]; for (const q of chain.reverse()) bg = over(rgba(getComputedStyle(q).backgroundColor), bg);
+  const fg = rgba(st.color); fg[3] *= op; const c = over(fg, bg), a = L(c), b = L(bg), k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), big = parseFloat(st.fontSize) >= 24;
+  const key = name + k.toFixed(1); if (k < (big ? 3 : 4.5) && !seen.has(key)) { seen.add(key); out.push('contrast ' + k.toFixed(2) + ': ' + name); }
+}
+return out.slice(0, 12); })()"""
+
+
+@pytest.mark.parametrize("name", [n for n in PAGES if n != "standby"])
+def test_easy_to_read_in_light_and_dark(look, name):
+    p = look(PAGES[name], "hub phone upright")
+    p.until("document.body.innerText.trim().length > 20")
+    p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: '*{transition:none!important;animation:none!important}'})); new Promise(r => setTimeout(r, 400))")
+    grounds = []
+    for theme in ("light", "dark"):
+        p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": theme}])
+        p.js("new Promise(r => setTimeout(r, 60))")
+        assert p.js(HARD) == [], theme
+        grounds.append(p.js("getComputedStyle(document.body).backgroundColor"))
+    assert grounds[0] != grounds[1]
+
+
+def test_the_checker_finds_what_is_hard_to_read(browser):
+    p = browser.page("hub phone").go("data:text/html,<meta name=viewport content=width=device-width><body style='background:white'><p style='color:rgb(150,150,150)'>grey</p><p style='color:black'>fine</p><button style='width:20px;height:20px'>x</button>")
+    assert [x.split(":")[0].split()[0] for x in p.js(HARD)] == ["contrast", "small"]
+    p.close()
+
+
+def test_colors_can_be_chosen(look, place):
+    ground = "getComputedStyle(document.body).backgroundColor"
+    p = look("/settings", "hub phone upright")
+    p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": "light"}])
+    p.until("document.querySelector('[name=theme]')")
+    light = p.js(ground)
+    try:
+        p.js("(() => { const s = document.querySelector('[name=theme]'); s.value = 'dark'; s.dispatchEvent(new Event('change', {bubbles: true})); })()")       # saves itself
+        p.until("document.documentElement.dataset.theme === 'dark'")
+        assert place.hub_settings()["theme"] == "dark" and p.js(ground) != light
+        assert look("/a/calendar").js(ground) == p.js(ground)          # the calendar brings its own colours, and they are the same
+    finally:
+        place.save_hub_settings({"theme": "auto"})
+    assert p.go(place.url + "/settings").js("document.documentElement.dataset.theme || ''") == ""
+
+
+def test_settings_save_themselves(look, place):
+    p = look("/settings", "hub phone upright")
+    p.until("document.querySelector('[name=night]')")
+    assert p.js("document.querySelector('[name=night_from]').closest('label').hidden") is True
+    try:
+        p.js("document.querySelector('[name=clock]').click()")
+        end = time.time() + 5
+        while place.hub_settings()["clock"] and time.time() < end:
+            time.sleep(.05)
+        assert place.hub_settings()["clock"] is False
+        p.js("document.querySelector('[name=night]').click()")
+        p.until("!document.querySelector('[name=night_from]').closest('label').hidden")
+        p.js("(() => { const s = document.querySelector('[name=seconds]'); s.value = 2; s.dispatchEvent(new Event('change', {bubbles: true})); })()")      # too short, so it is not saved
+        p.js("new Promise(r => setTimeout(r, 300))")
+        assert place.hub_settings()["seconds"] == 14
+    finally:
+        place.save_hub_settings({"clock": True, "night": False})
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_frame_fits(look, size):
     p = look("/frame", size, zone="Asia/Kolkata", start=at(7, 28))     # 12:58, the widest time there is
@@ -111,6 +186,8 @@ def test_frame_fits(look, size):
     p.until("document.querySelector('#world').children.length === 4")
     p.fits("#time", "#date", "#world")
     p.no_sideways()
+    left, below = p.js("(() => { const r = document.querySelector('#foot').getBoundingClientRect(); return [r.left, innerHeight - r.bottom]; })()")
+    assert 14 <= left <= 42 and 14 <= below <= 42       # the clock stands at the lower edge, with a margin
     small = p.js("Math.min(...[...document.querySelectorAll('#world *')].filter(e => !e.children.length && e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
     assert small >= 12
     p.shot(f"photo frame on the {size}")
@@ -447,6 +524,9 @@ def test_standby_photos(look, place, size):
     p.js("look({page: 'photos'}); show()")
     p.until("[...document.querySelectorAll('.shot.on img')].length && [...document.querySelectorAll('.shot.on img')].every(i => i.naturalWidth > 100)")
     p.fits("#over .time", "#over p")
+    whole = "[...document.querySelectorAll('.shot.on img')].map(i => { const r = i.getBoundingClientRect(), a = i.naturalWidth / i.naturalHeight; return [getComputedStyle(i).objectFit, Math.min(r.width, r.height * a) * Math.min(r.height, r.width / a) / innerWidth / innerHeight]; })"
+    seen = p.js(whole)
+    assert {fit for fit, _ in seen} == {"contain"} and sum(part for _, part in seen) > (.3 if size == "hub phone" else .4), seen        # nothing is cut off, and the screen is still well used
     p.js("new Promise(r => setTimeout(r, 1700))")
     p.shot(f"StandBy photos on the {size}")
 

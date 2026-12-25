@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Photo frame</title>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Photo frame</title>
 <link rel="icon" href="/web/icon.svg"><link rel="apple-touch-icon" href="/web/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Photo frame"><link rel="stylesheet" href="/web/hub.css">
 <style>
 :root{--edge:clamp(16px,2.6vmin,40px)}
@@ -26,13 +26,13 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #world b{display:block;font-weight:400;font-size:clamp(22px,5.4vmin,58px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#world span{display:block;font-size:clamp(14px,2.7vmin,28px);line-height:1.25}
 @media(orientation:portrait){#world{grid-template-columns:repeat(2,auto)}}
 #corner{display:grid;gap:10px;justify-items:end;max-width:min(100%,420px)}.other #corner{justify-items:start}
-#song{width:min(100%,360px);background:#0e2a2ce6;color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
+#song{width:min(100%,360px);background:#0a111ee6;color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
 #special{display:block;color:var(--lamp);font-weight:600;text-shadow:0 1px 3px #000c,0 0 14px #000a;font-size:clamp(16px,2.7vmin,30px)}
 #night{background:#000;opacity:0;transition:opacity 1.2s;pointer-events:none}
-#menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
-#notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e2a2cf5;color:#edf4f0}
-#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#nm{min-height:60px;padding:0 34px;border-radius:30px;font-size:20px}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
-#empty{position:absolute;inset:0;background:linear-gradient(160deg,#17494a,#7c5b45 65%,#f0a868);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
+#menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0a111ef2;color:#e9eff9;--raised:#1f2f4b;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
+#notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0a111ef5;color:#e9eff9}
+#notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#nm{min-height:60px;padding:0 34px;border-radius:30px;font-size:20px}#notice .main{background:var(--lamp);color:var(--on-lamp);font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
+#empty{position:absolute;inset:0;background:linear-gradient(160deg,#0d1b36,#1c4a9c 65%,#7fb0ff);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
 </style></head><body>
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
 <div id="stage"></div><div id="shade"></div><div id="foot"><div id="clock"><div id="here"><b id="time"></b><span id="date"></span><span id="special" hidden></span></div><div id="world" hidden></div></div>

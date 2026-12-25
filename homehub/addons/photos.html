@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add photos</title>
-<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#show{margin-top:20px}#mine{list-style:none;padding:0;margin:26px 0;display:flex;flex-wrap:wrap;gap:4px}#mine li{position:relative;height:clamp(120px,26vw,190px);flex:1 1 auto}#mine img{height:100%;width:100%;object-fit:cover;display:block}#mine button{position:absolute;right:6px;top:6px;padding:8px;background:#0e2a2cd9;color:#fff}</style></head><body><main>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#mine{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:6px}#mine:empty{display:none}#mine li{position:relative;border-radius:14px;overflow:hidden;height:clamp(120px,26vw,190px);flex:1 1 auto}#mine img{height:100%;width:100%;object-fit:cover;display:block}#mine button{position:absolute;right:6px;top:6px;padding:8px;background:#0a111ecc;color:#fff}</style></head><body><main>
 <h1>Photos</h1>
-<div id="show"></div>
-<p style="margin-top:20px"><a class="button" href="/frame">Open the photo frame here</a></p>
-<h2>Add photos</h2>
+<section class="card"><h2>Add photos</h2>
 <p class="soft">They go straight to the photo frame. The photos that came with Home Hub then make room for yours.</p>
 <div class="line"><label class="button main">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple hidden></label><span id="busy" role="status"></span></div>
-<ul id="mine"></ul>
+<ul id="mine"></ul></section>
+<section class="card"><div id="show"></div>
+<p style="margin-top:18px"><a class="button" href="/frame">Open the photo frame here</a></p></section>
 </main><script src="/web/controls.js"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, toast, controls} from '/web/hub.js';
 bar();

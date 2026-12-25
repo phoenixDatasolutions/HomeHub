@@ -17,8 +17,11 @@ from .tools import on_this_day
 
 LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
 
+THEMES = [["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]]
+
 HUB_SETTINGS = [
     Setting("home", "Name of your home", default="Home"),
+    Setting("theme", "Colors", "choice", "auto", choices=THEMES, help="Automatic follows the device you look at."),
     Setting("look", "Photo style", "choice", "mix", choices=LOOKS),
     Setting("whole", "Show whole photos", "toggle", True, help="Off: photos fill the screen, and their edges may be cut off."),
     Setting("seconds", "Seconds per photo", "number", 14, low=4, high=3600),

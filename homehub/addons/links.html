@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Links</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
 <h1>Links</h1><p class="soft">They become buttons on the home page.</p>
-<ul id="links" class="rows"></ul>
-<form id="add" class="line" style="margin-top:14px"><input name="name" placeholder="Name, such as Camera" aria-label="Name" maxlength="40" autocomplete="off"><input name="url" placeholder="192.168.1.10:8080" aria-label="Address" maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off" required><button class="main">Add link</button></form>
+<section class="card"><ul id="links" class="rows"></ul>
+<form id="add" class="line" style="margin-top:14px"><input name="name" placeholder="Name, such as Camera" aria-label="Name" maxlength="40" autocomplete="off"><input name="url" placeholder="192.168.1.10:8080" aria-label="Address" maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off" required><button class="main">Add link</button></form></section>
 </main><script type="module">
 import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
 bar();
 const api = '/api/addons/links/';
 async function load() {
-  $('#links').replaceChildren(...(await get(api + 'list')).map((x, i) => h('li', {}, h('a', {class: 'grow', href: x.url, target: '_blank', rel: 'noopener noreferrer'}, x.name, h('small', {}, x.url)),
+  $('#links').replaceChildren(...(await get(api + 'list')).map((x, i) => h('li', {}, h('a', {class: 'grow', style: 'text-decoration:none', href: x.url, target: '_blank', rel: 'noopener noreferrer'}, x.name, h('small', {}, x.url)),
     i > 0 && h('button', {class: 'bare', 'aria-label': 'Move ' + x.name + ' up', onclick: act(() => post(api + 'up', {id: x.id}))}, icon('up')),
     h('button', {class: 'bare', 'aria-label': 'Remove ' + x.name, onclick: act(() => post(api + 'remove', {id: x.id}))}, icon('cross')))));
 }

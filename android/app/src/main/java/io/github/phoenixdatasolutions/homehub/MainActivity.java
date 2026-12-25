@@ -2,6 +2,7 @@ package io.github.phoenixdatasolutions.homehub;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -107,7 +108,7 @@ public class MainActivity extends Activity {
         }
         Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(web.getSettings().getUserAgentString());
         if (m.find() && Integer.parseInt(m.group(1)) < OLDEST) { old(); return; }
-        web.setBackgroundColor(getColor(R.color.ground));
+        web.setBackgroundColor(page.startsWith("/frame") || page.startsWith("/a/standby") ? Color.BLACK : getColor(R.color.ground));     // no white flash next to the bed
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -177,6 +178,14 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = SystemClock.elapsedRealtime(); return super.dispatchTouchEvent(e); }
+
+    /** The phone went from light to dark, or back. The window stays, so that the music goes on. */
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        setTheme(R.style.Hub);
+        root.setBackgroundColor(getColor(R.color.ground));
+        say.setTextColor(getColor(R.color.ink));
+    }
 
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) whole(); }
 

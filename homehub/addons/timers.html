@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Timers and alarms</title>
-<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.when{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}#days button{padding:8px 0;font-size:14px}</style></head><body><main>
 <h1>Timers and alarms</h1>
-<p class="soft">They ring on every screen that shows the photo frame or StandBy.</p><div id="run"></div>
-<h2>Another timer</h2><form id="timer" class="line"><input name="minutes" type="number" min="0.1" max="1440" step="any" placeholder="Minutes" aria-label="Minutes" required><input name="label" placeholder="What for? (optional)" aria-label="What for" maxlength="60"><button class="main">Start</button></form>
-<h2>Alarms</h2><ul id="alarms" class="rows"></ul><form id="alarm" style="display:grid;gap:12px;margin-top:12px"><div class="line"><input name="time" type="time" aria-label="Time" required><input name="label" placeholder="Name (optional)" aria-label="Name" maxlength="60"><button class="main">Add alarm</button></div><div class="line" id="days" role="group" aria-label="Repeat on"></div></form>
+<p class="soft">They ring on every screen that shows the photo frame or StandBy.</p>
+<section class="card"><div id="run"></div>
+<h2 style="margin-top:22px">Another timer</h2><form id="timer" class="line"><input name="minutes" type="number" min="0.1" max="1440" step="any" placeholder="Minutes" aria-label="Minutes" required><input name="label" placeholder="What for? (optional)" aria-label="What for" maxlength="60"><button class="main">Start</button></form></section>
+<section class="card"><h2>Alarms</h2><ul id="alarms" class="rows"></ul><form id="alarm" style="display:grid;gap:12px;margin-top:12px"><div class="line"><input name="time" type="time" aria-label="Time" required><input name="label" placeholder="Name (optional)" aria-label="Name" maxlength="60"><button class="main">Add alarm</button></div><div class="line" id="days" role="group" aria-label="Repeat on"></div></form></section>
 </main><script src="/web/controls.js"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, toast, controls} from '/web/hub.js';
 bar();
@@ -16,7 +17,7 @@ const cross = (id, what) => h('button', {class: 'bare', 'aria-label': 'Remove ' 
 function draw(s) {
   hub.events.timers(s);
   $('#alarms').replaceChildren(...s.alarms.map(a => h('li', {}, h('label', {class: 'tick grow'}, h('input', {type: 'checkbox', checked: a.on, onchange: act(() => post(api + 'switch', {id: a.id}))}),
-    h('span', {}, a.time, h('small', {}, [a.label, a.days.length === 7 ? 'every day' : a.days.map(d => names[d]).join(', ') || 'once'].filter(Boolean).join(', ')))), cross(a.id, 'alarm'))));
+    h('span', {}, h('b', {class: 'when'}, a.time), h('small', {}, [a.label, a.days.length === 7 ? 'every day' : a.days.map(d => names[d]).join(', ') || 'once'].filter(Boolean).join(', ')))), cross(a.id, 'alarm'))));
 }
 $('#timer').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements; await post(api + 'timer', {seconds: Math.round(f.minutes.value * 60), label: f.label.value}); e.target.reset(); });
 $('#alarm').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements, days = [...$('#days').children].flatMap((b, i) => b.getAttribute('aria-pressed') === 'true' ? [i] : []); await post(api + 'alarm', {time: f.time.value, label: f.label.value, days}); e.target.reset(); toast('Alarm added'); });

@@ -8,7 +8,7 @@ PAGES = {"frame": "/frame?name=This%20phone&light=phone", "standby": "/a/standby
 def drawing(text):
     try:
         import segno
-        return segno.make(text, micro=False).svg_inline(border=3, omitsize=True, dark="#0e2a2c", light="#ffffff")
+        return segno.make(text, micro=False).svg_inline(border=3, omitsize=True, dark="#13203a", light="#ffffff")
     except ImportError:
         return ""                       # typing it works too
 

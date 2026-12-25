@@ -2,15 +2,15 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Music</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
 <style>
-.hear{margin-bottom:20px}#deck{margin-bottom:22px}
-#box{margin:16px 0;max-width:100%}.rows .playing{color:var(--lamp)}.pick{background:none;padding:0;text-align:left;justify-content:flex-start;border-radius:6px;min-height:48px;gap:12px}.pick:hover{background:none;text-decoration:underline;text-underline-offset:4px}
+.hear{margin-bottom:14px}.where{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px;margin-top:18px}
+#box{margin:16px 0;max-width:100%}.rows .playing{color:var(--lamp)}.pick{background:none;color:inherit;font-weight:400;padding:0;text-align:left;justify-content:flex-start;border-radius:12px;min-height:48px;gap:12px}.pick:hover{background:none;color:var(--lamp)}
 </style></head><body><main>
-<h1 class="hear">Music</h1><div id="deck"></div>
-<div class="line"><label class="line" style="flex:1 1 260px"><span style="margin:0">Play on</span><select id="where"></select></label><label class="line" style="flex:1 1 200px"><span style="margin:0">Stop after</span><select id="sleep"></select></label></div>
-<div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
-<h2>Find music</h2><p id="own" hidden><a class="button" href="/a/music_folder">Your own songs</a></p><form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, artist, station, or paste a link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
-<ul id="found" class="rows" style="margin-top:14px"></ul>
-<div id="up"><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></div>
+<h1 class="hear">Music</h1><section class="card"><div id="deck"></div>
+<div class="where"><label><span class="soft">Play on</span><select id="where"></select></label><label><span class="soft">Stop after</span><select id="sleep"></select></label></div>
+<div id="box" hidden></div><button id="tap" class="main" hidden style="margin-top:14px">Tap to allow sound</button></section>
+<section class="card"><h2>Find music</h2><p id="own" hidden><a class="button" href="/a/music_folder">Your own songs</a></p><form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, artist, station, or paste a link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
+<ul id="found" class="rows" style="margin-top:14px"></ul></section>
+<section id="up" class="card"><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></section>
 </main><script src="/web/controls.js"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, clock, span, toast, screenId, controls} from '/web/hub.js';
 import {Speaker} from '/web/player.js';

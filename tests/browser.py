@@ -66,6 +66,15 @@ class Socket:
 class Browser:
     """The proxy that does not exist keeps the browser off the internet and the home network: only this computer answers."""
 
+    @staticmethod
+    def told(port):
+        """The browser has written down its port. While it writes, Windows lets nobody else read."""
+        try:
+            with open(port) as f:
+                return len(f.read().split()) == 2
+        except (FileNotFoundError, PermissionError):
+            return False
+
     def __init__(self):
         exe = find_browser()
         if not exe:
@@ -75,7 +84,7 @@ class Browser:
                                          "--disable-extensions", "--disable-background-networking", "--proxy-server=127.0.0.1:9", "--lang=en-US", "about:blank"],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port, end = os.path.join(self.dir, "DevToolsActivePort"), time.time() + 20
-        while not (os.path.exists(port) and len(open(port).read().split()) == 2):
+        while not self.told(port):
             if time.time() > end or self.process.poll() is not None:
                 self.close()
                 raise RuntimeError("The browser did not start")

@@ -21,9 +21,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Home Hub", "description": "Free digital photo frame software for a spare tablet, phone, TV or laptop, with music, a bedside clock, timers and lists.", "applicationCategory": "MultimediaApplication", "operatingSystem": "Windows, macOS, Linux, Android", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://opensource.org/license/mit", "url": "https://phoenixdatasolutions.github.io/HomeHub/", "downloadUrl": "https://github.com/phoenixDatasolutions/HomeHub/releases/latest", "screenshot": ["https://phoenixdatasolutions.github.io/HomeHub/frame.jpg", "https://phoenixdatasolutions.github.io/HomeHub/home.jpg", "https://phoenixdatasolutions.github.io/HomeHub/standby.jpg"], "featureList": ["Digital photo frame in the browser", "iPhone HEIC photos, videos and Live Photos", "Photos from a folder or Immich", "Photos of this day in earlier years", "Bedside clock with alarms and a sunrise", "Music, timers, lists and calendar"], "author": {"@type": "Organization", "name": "Phoenix Solutions", "url": "https://github.com/phoenixDatasolutions"}}, {"@context": "https://schema.org", "@type": "WebSite", "name": "Home Hub", "url": "https://phoenixdatasolutions.github.io/HomeHub/"}]</script>
 <style>
-:root{color-scheme:dark;--ground:#0e2a2c;--raised:#163a3b;--line:#ffffff1f;--ink:#edf4f0;--soft:#a5c2bb;--lamp:#f4b57c;--on-lamp:#2b1503;
+:root{color-scheme:light;--ground:#f2f6fc;--raised:#fff;--tone:#e3edfd;--on-tone:#143f86;--line:#16305217;--ink:#13203a;--soft:#53627b;--lamp:#1c5dd0;--on-lamp:#fff;
   --font:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",Roboto,system-ui,sans-serif}
-@media(prefers-color-scheme:light){:root{color-scheme:light;--ground:#e6eeea;--raised:#f8fbf9;--line:#12302f26;--ink:#12302f;--soft:#4b6964;--lamp:#a94f17;--on-lamp:#fff}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ground:#0a111e;--raised:#141d2e;--tone:#1f2f4b;--on-tone:#cfe0ff;--line:#ffffff14;--ink:#e9eff9;--soft:#a0afc7;--lamp:#8db9ff;--on-lamp:#08234f}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 18px/1.55 var(--font);-webkit-text-size-adjust:100%}
@@ -37,31 +37,31 @@ a{color:inherit;text-underline-offset:3px}
 .frame nav{position:absolute;top:0;left:0;right:0;display:flex;gap:26px;align-items:center;padding:20px clamp(20px,5vw,64px)}
 .frame nav a{text-decoration:none;padding:8px 0}.frame nav a:first-child{font-weight:600;font-size:20px;margin-right:auto}
 .say{position:absolute;left:clamp(20px,5vw,64px);bottom:clamp(28px,6vh,60px);max-width:min(620px,58vw)}
-.say h1{font-weight:300;font-size:clamp(34px,4.7vw,62px);line-height:1.06;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+.say h1{font-weight:500;font-size:clamp(34px,4.7vw,62px);line-height:1.06;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
 .say p{margin:0 0 24px;max-width:46ch}
-.time{position:absolute;right:clamp(20px,5vw,64px);bottom:clamp(28px,6vh,60px);text-align:right;color:#ffe9d2}
+.time{position:absolute;right:clamp(20px,5vw,64px);bottom:clamp(28px,6vh,60px);text-align:right;color:#fff}
 .time b{display:block;font-weight:200;font-size:clamp(56px,10vw,148px);line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .button{display:inline-flex;align-items:center;min-height:50px;padding:10px 24px;border-radius:25px;background:var(--lamp);color:var(--on-lamp);font-weight:600;text-decoration:none}
-.frame .button{background:#f4b57c;color:#2b1503}.frame .button:hover{background:#ffd0a3}.button:hover{filter:brightness(1.1)}
+.frame .button{background:#fff;color:#143f86}.frame .button:hover{background:#dfeaff}.button:hover{filter:brightness(1.1)}
 .free{display:block;margin-top:12px;font-size:16px}
 
 main{max-width:1120px;margin:0 auto;padding:0 clamp(20px,5vw,64px)}
 section{padding:88px 0 0}
-h2{font-weight:300;font-size:clamp(30px,4vw,44px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:500;font-size:clamp(30px,4vw,44px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
 h3{font-weight:600;font-size:20px;margin:0 0 6px}
 p{margin:0 0 16px;max-width:64ch}.soft{color:var(--soft)}
 
 .does{display:grid;grid-template-columns:1.25fr 1fr;gap:28px 56px;align-items:start}
 .turn{grid-template-columns:1fr 1.35fr}
-.does img{width:100%;height:auto;display:block;border-radius:6px 6px 26px 6px}
+.does img{width:100%;height:auto;display:block;border-radius:28px}
 dl{margin:0}dl>div{padding:14px 0;border-top:1px solid var(--line)}dl>div:first-child{border:0;padding-top:0}
 dt{font-weight:600}dd{margin:2px 0 0;color:var(--soft)}
 
-.wide{width:100%;height:auto;display:block;border-radius:6px 6px 26px 6px;margin-top:28px}
-.get{margin-top:30px;background:var(--raised);border-radius:6px 6px 34px 6px;padding:clamp(22px,4vw,44px)}
+.wide{width:100%;height:auto;display:block;border-radius:28px;margin-top:28px}
+.get{margin-top:30px;background:var(--raised);border-radius:32px;padding:clamp(22px,4vw,44px)}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px}
 .pick button{font:inherit;color:inherit;min-height:46px;padding:8px 20px;border:1px solid var(--line);border-radius:23px;background:none;cursor:pointer}
-.pick button[aria-selected=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.pick button[aria-selected=true]{background:var(--lamp);color:var(--on-lamp);border-color:var(--lamp)}
 ol{margin:0 0 20px;padding-left:1.3em}ol li{padding:5px 0 5px 6px;max-width:64ch}
 pre{margin:8px 0 6px;padding:14px 16px;border-radius:10px;background:var(--ground);overflow-x:auto;font:15px/1.6 ui-monospace,"Cascadia Mono",Consolas,monospace;max-width:100%}
 [hidden]{display:none!important}
