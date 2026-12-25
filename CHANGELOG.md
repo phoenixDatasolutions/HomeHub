@@ -4,6 +4,15 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ## 0.7.2, 25 December 2026
 
+### Added
+
+- Android app: a code to join the Wi-Fi next to the code of the remote. The password is typed once, stays on the phone and is in no backup.
+
+### Fixed
+
+- Android app: the code with the address was invisible.
+- A page asks again for a moment when the hub does not answer, before it shows an error.
+
 ### Changed
 
 - StandBy held upright: the digits stay in the middle when there is a 1 between them, and the 6 and 9 have a smooth curve.
