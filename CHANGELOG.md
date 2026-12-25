@@ -14,6 +14,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - The kiosk phone can turn its own screen light down at night and put it back in the morning. Off until you switch it on in the settings.
 - **Status:** open screens, disk space, the internet connection and any device you want to watch, such as a router or camera. The home page puts what needs attention at the top.
 - Add-ons can report trouble with `trouble()`. The kiosk phone does so when its battery is low, hot or it stops answering.
+- **Messages:** show "Dinner is ready" or your own text on every photo frame, from any device. An alarm that is ringing underneath comes back afterwards.
 
 ### Fixed
 

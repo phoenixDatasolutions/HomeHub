@@ -260,7 +260,7 @@ class Hub:
         self.problems: dict[str, str] = {}
         self.music = Music(self)
         self.lights = Screens(self)
-        self.notice = None
+        self.notices = {}               # one for each add-on, the newest last
 
     # -- storage and settings ------------------------------------------------
     def store(self, name):
@@ -435,15 +435,23 @@ class Hub:
                 "art": art if re.match(r"https?://|/(?!/)", art) else "", "source": source.id, "play": play}
 
     # -- something everyone should see -------------------------------------------
+    @property
+    def notice(self):
+        with self._lock:
+            return list(self.notices.values())[-1] if self.notices else None
+
     def show_notice(self, addon, title, text="", sound=False, button="OK", post="", body=None):
         """Show a message over the photos on every screen, with one button that calls the add-on's route `post`."""
-        self.notice = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}}
+        with self._lock:
+            self.notices.pop(addon.id, None)
+            self.notices[addon.id] = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}}
         self.emit("notice", self.notice)
 
     def hide_notice(self, addon):
-        if self.notice and self.notice["addon"] == addon.id:
-            self.notice = None
-            self.emit("notice", None)
+        with self._lock:
+            gone = self.notices.pop(addon.id, None)
+        if gone:
+            self.emit("notice", self.notice)        # another one may be waiting underneath
 
     # -- screens that are open now --------------------------------------------
     def connect(self, id, name, kind):

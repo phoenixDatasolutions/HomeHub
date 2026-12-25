@@ -247,7 +247,7 @@ def test_only_real_tracks(hub, songs):
             hub.music.command("play", {"tracks": [dict(songs[0], play=play)]})
 
 
-def test_links():
+def test_music_links():
     from homehub.addons.spotify import read_link as spotify
     from homehub.addons.youtube import read_link as youtube
     assert youtube("https://music.youtube.com/watch?v=abcdefghijk&si=x") == ("video", "abcdefghijk")
@@ -523,3 +523,24 @@ def test_status_collects_trouble(hub, phone):
     s["battery"] = {"level": 12, "charging": False}
     k.look()
     assert hub.addons["status"].troubles() == ["Kiosk phone: battery at 12%, not charging"]
+
+
+def test_messages(web, hub):
+    api = "/api/addons/messages/"
+    assert web("POST", api + "send", {"text": "Hello"}).status == 400           # nobody would see it
+    hub.connect("tv", "TV", "frame")
+    web("POST", api + "send", {"text": " Dinner  is\nready "})
+    assert hub.notice["title"] == "Dinner is ready" and hub.addons["messages"].card()["actions"][0]["post"] == "seen"
+    web("POST", api + "phrases", {"phrases": ["A", "A", " ", "B"]})
+    assert web("GET", api + "state").data["phrases"] == ["A", "B"]
+    web("POST", api + "seen", {})
+    assert hub.notice is None
+
+
+def test_a_message_does_not_silence_an_alarm(hub):
+    timers, messages = hub.addons["timers"], hub.addons["messages"]
+    timers.ring("Up")
+    hub.show_notice(messages, "Hello")
+    assert hub.notice["title"] == "Hello"
+    messages.seen(None)
+    assert hub.notice["title"] == "Up"

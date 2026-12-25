@@ -26,9 +26,9 @@ class Hello(Addon):
 |---|---|
 | `value` | The large text |
 | `text` | A line below it |
-| `icon` | `photo` `music` `weather` `list` `clock` `print` `phone` `house` |
+| `icon` | `photo` `music` `weather` `list` `clock` `print` `phone` `house` `chat` `link` `sun` `moon` `sound` |
 | `rows` | A list of `{"text", "note", "value", "until", "action"}`. `until` is a unix time and becomes a countdown |
-| `actions` | Buttons: `{"label": "Lamp on", "post": "switch", "body": {"on": true}}` calls your route `switch` |
+| `actions` | Buttons: `{"label": "Lamp on", "post": "switch", "body": {"on": true}}` calls your route `switch`. `{"label": "Camera", "href": "http://…"}` opens a page |
 | `urgent` | `True` moves the card to the top |
 | `link` | Where the title leads, when you have no `page` |
 
@@ -79,7 +79,7 @@ self.hub.show_notice(self, "Doorbell", "Someone is at the front door", sound=Tru
 self.hub.hide_notice(self)
 ```
 
-This covers the photos on every photo frame until someone presses the button.
+This covers the photos on every photo frame until someone presses the button. Its route must call `hide_notice`. When two add-ons show something, the older one comes back after the newer one is gone.
 
 ## Photos
 

@@ -20,6 +20,7 @@ const PATHS = {
   list: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2', clock: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M5 3 2 6M19 3l3 3',
   print: 'M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z', phone: 'M7 2h10v20H7zM11 19h2', house: 'M3 11 12 4l9 7M6 9v11h12V9', play: 'M7 4v16l13-8z', pause: 'M8 5v14M16 5v14',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z', sound: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
+  chat: 'M4 5h16v11H11l-4 4v-4H4z', link: 'M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7l1.5-1.5', up: 'M12 19V5M6 11l6-6 6 6',
   next: 'M5 5v14l10-7zM19 5v14', prev: 'M19 5v14L9 12zM5 5v14', plus: 'M12 5v14M5 12h14', cross: 'M6 6l12 12M18 6 6 18', dot: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
 };
 export function icon(name) {

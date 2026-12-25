@@ -202,7 +202,7 @@ function notice(n) {
   clearInterval(chime); $('#notice').hidden = !n;
   if (!n) return;
   $('#nt').textContent = n.title; $('#nx').textContent = n.text; $('#nb').textContent = n.button;
-  $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); notice(null); });
+  $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); else notice(null); });
   if (n.sound) { ding(); chime = setInterval(ding, 2500); }
 }
 
