@@ -5,7 +5,32 @@ on:
 permissions:
   contents: write
 jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"        # the same version as inside the app
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.4.1"
+          cache-disabled: true          # a release is built from nothing but its own source
+      - run: gradle --no-daemon --stacktrace assembleDebug
+        working-directory: android
+      - run: mv android/app/build/outputs/apk/debug/app-debug.apk HomeHub-android-test.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: HomeHub-android-test.apk
+          if-no-files-found: error
   release:
+    needs: android
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,8 +41,12 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]" && python -m pytest
       - run: python tools/build_windows.py
-      - run: cd dist && sha256sum HomeHub-windows.zip > SHA256SUMS.txt
-      - run: gh release create "$TAG" dist/HomeHub-windows.zip dist/SHA256SUMS.txt --title "Home Hub ${TAG#v}" --notes-file docs/release-notes.md
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: dist
+      - run: cd dist && sha256sum HomeHub-windows.zip HomeHub-android-test.apk > SHA256SUMS.txt
+      - run: gh release create "$TAG" dist/HomeHub-windows.zip dist/HomeHub-android-test.apk dist/SHA256SUMS.txt --title "Home Hub ${TAG#v}" --notes-file docs/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}

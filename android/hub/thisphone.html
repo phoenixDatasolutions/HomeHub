@@ -41,8 +41,8 @@
 <h2>More</h2>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
 </main><script type="module">
-import {$, get, post, act, bar} from '/web/hub.js';
-bar(); const api = '/api/addons/thisphone/';
+import {$, get, post, act, bar, signature} from '/web/hub.js';
+bar(); document.querySelector('main').append(signature()); const api = '/api/addons/thisphone/';
 const draw = (box, svg, label) => { const d = new DOMParser().parseFromString(svg || '<svg></svg>', 'text/html').querySelector('svg'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', label); box.replaceChildren(document.importNode(d, true)); };
 const form = $('#wifi'), cover = $('#show'); let known = null, later = 0;
 const hide = () => { clearTimeout(later); $('#wificode').replaceChildren(cover); };          // it is the key to the Wi-Fi, so it does not stay on the screen

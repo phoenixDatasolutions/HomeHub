@@ -859,3 +859,16 @@ def test_find_a_city(web, monkeypatch):
     assert web("GET", "/api/cities?q=S%C3%BBrat%26count%3D99").data == [{"name": "Surat", "region": "India", "zone": "Asia/Kolkata", "where": "Gujarat, India"}]
     assert asked[0].endswith("name=S%C3%BBrat%26count%3D99")
     assert web("GET", "/api/cities?q=").status == 400
+
+
+def test_versions_page_is_complete():
+    """The website offers every version. After a change of the changelog: python tools/versions_page.py"""
+    import importlib.util
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = importlib.util.spec_from_file_location("versions_page", os.path.join(root, "tools", "versions_page.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    from homehub import __version__
+    assert m.versions()[0][0] == __version__ and len(m.versions()) >= 10
+    with open(os.path.join(root, "docs", "versions.html"), encoding="utf-8") as f:
+        assert f.read() == m.page()

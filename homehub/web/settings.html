@@ -6,8 +6,8 @@
 <h2>Photos and home</h2><div id="hub"></div><h2>Add-ons</h2><p class="soft">Switch on what you use. You can also write your own: see docs/ADDONS.md.</p><div id="addons"></div>
 <h2>Backups</h2><p class="soft">Settings, lists and keys are saved every day in data/backups on this computer. Your photos and music are not part of it.</p><ul id="backups" class="rows"></ul><button id="now" style="margin-top:14px">Back up now</button>
 </main><script type="module">
-import {$, h, get, post, act, bar, icon, there, apart, dayName, toast} from '/web/hub.js';
-bar();
+import {$, h, get, post, act, bar, icon, there, apart, dayName, toast, signature} from '/web/hub.js';
+bar(); document.querySelector('main').append(signature());
 function field(s) {
   if (s.kind === 'toggle') return h('label', {class: 'tick'}, h('input', {type: 'checkbox', name: s.key, checked: s.value}), h('span', {}, s.label));
   const input = s.kind === 'choice' ? h('select', {name: s.key}, s.choices.map(([v, l]) => h('option', {value: v, selected: v === s.value}, l)))

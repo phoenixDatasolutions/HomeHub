@@ -81,6 +81,9 @@ export function bar() {
     .map(([to, name]) => h('a', {href: to, 'aria-current': here === to ? 'page' : null}, name))));
 }
 
+/** Who made it, at the end of a page. */
+export const signature = () => h('footer', {class: 'by'}, h('img', {src: '/web/icon.svg', width: 40, height: 40, alt: ''}), h('span', {}, 'Made with ', h('span', {class: 'heart', role: 'img', 'aria-label': 'love'}, '\u2665'), ' by Smit', h('small', {}, '\u00a9 2026 Smit')));
+
 /** An id for this tab, so that the hub can tell the screens apart. */
 export const screenId = (() => {
   try { return sessionStorage.hub ||= Math.random().toString(36).slice(2, 12); } catch { return Math.random().toString(36).slice(2, 12); }

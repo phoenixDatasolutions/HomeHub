@@ -3,6 +3,7 @@ It removes the test version of the app first, never the real one.
 --real is for a phone somebody uses: no restart, the volume goes back, and the app is stopped at the end and does not start by itself."""
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -55,6 +56,25 @@ def step(text):
 def listens():
     """Where the hub listens: 0100007F is only this phone, 00000000 is the whole network. 1F9A is port 8090."""
     return [line.split()[1].split(":")[0] for line in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if line.split()[1].endswith(":1F9A") and line.split()[3] == "0A"]
+
+
+def got_it():
+    """Close the tip of Android about the whole screen. It lies over the app and catches the first touch."""
+    adb("shell", "uiautomator", "dump", "/data/local/tmp/window.xml", check=False)
+    m = re.search(r'text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("shell", "cat", "/data/local/tmp/window.xml", check=False) or "")
+    if m:
+        l, t, r, b = map(int, m.groups())
+        adb("shell", "input", "tap", str((l + r) // 2), str((t + b) // 2))
+        time.sleep(1)
+
+
+def awake():
+    if call("/api/addons/kiosk/status")["on"]:
+        return True
+    got_it()
+    adb("shell", "input", "tap", "200", "300")
+    time.sleep(1)
+    return call("/api/addons/kiosk/status")["on"]
 
 
 def tidy():
@@ -127,7 +147,8 @@ try:
     time.sleep(1.5)
     shot("5 screen off")
     adb("shell", "input", "tap", "200", "300")
-    wait(lambda: call("/api/addons/kiosk/status")["on"], 10, "a touch wakes the screen")
+    time.sleep(1)
+    wait(awake, 25, "a touch wakes the screen")
     step("the screen goes black, and a touch wakes it")
 
     call("/api/addons/thisphone/set", {"shared": True})

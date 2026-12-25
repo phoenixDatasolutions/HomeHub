@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>All versions and the Android app to download | Home Hub</title>
+<meta name="description" content="Every version of Home Hub to download: the Android app, the Windows program and the files for Mac and Linux, with what changed in each.">
+<meta name="robots" content="max-image-preview:large">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="canonical" href="https://phoenixdatasolutions.github.io/HomeHub/versions.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Home Hub">
+<meta property="og:title" content="All versions of Home Hub">
+<meta property="og:description" content="Every version of Home Hub to download: the Android app, the Windows program and the files for Mac and Linux, with what changed in each.">
+<meta property="og:url" content="https://phoenixdatasolutions.github.io/HomeHub/versions.html">
+<meta property="og:image" content="https://phoenixdatasolutions.github.io/HomeHub/frame.jpg">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<nav aria-label="Main"><a href="./">Home Hub</a><a href="./#download">Download</a><a href="https://github.com/phoenixDatasolutions/HomeHub">GitHub</a></nav>
+<main>
+<h1>All versions</h1>
+<p>Take the newest one: the older ones lack later repairs. Everything is free. Each release page has checksums, so you can check a file.</p>
+<p>The Android app is a <b>test version</b> for Android 7 and newer. Open the file on the phone and allow your browser to install apps for this once. A newer test version does not install over an older one: remove the old app first. That deletes the photos and settings inside the app, so keep your originals.</p>
+<p>On a computer, put your folder <code>data</code> next to the new version to keep your photos and settings. On a Mac, on Linux or with Docker, follow <a href="https://github.com/phoenixDatasolutions/HomeHub#get-it">the guide</a>.</p>
+<section class="version" id="v0.7.2">
+<h2>0.7.2 <small>newest</small></h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.7.2/HomeHub-windows.zip">Windows</a><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.7.2/HomeHub-android-test.apk">Android, test version</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.7.2.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.7.2">Release page</a></p>
+<details open><summary>What is new in 0.7.2</summary><h3>Added</h3><ul><li><b>The Android app can be downloaded</b> with each release, as a test version.</li><li>Android app: a code to join the Wi-Fi next to the code of the remote. The password is typed once, stays on the phone and is in no backup.</li><li>Settings, and the start page of the Android app, say who made it.</li></ul><h3>Fixed</h3><ul><li>Android app: the code with the address was invisible.</li><li>Backups now have the calendar and the looks of StandBy too. Restoring one no longer makes an old timer ring.</li><li>The settings page only shows an address for other devices when they can really use it.</li><li>A page asks again for a moment when the hub does not answer, before it shows an error.</li></ul><h3>Changed</h3><ul><li>StandBy held upright: the digits stay in the middle when there is a 1 between them, and the 6 and 9 have a smooth curve.</li><li>The large photo on the home page has the same corners as the tiles next to it.</li></ul></details>
+</section>
+<section class="version" id="v0.7.1">
+<h2>0.7.1</h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.7.1/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.7.1.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.7.1">Release page</a></p>
+<details><summary>What is new in 0.7.1</summary><h3>Added</h3><ul><li><b>Android app, in testing.</b> One spare phone or tablet is the hub and the display, with no computer and without FreeKiosk. It starts by itself after a restart, and the other devices at home get in only when you allow it. GitHub builds it and tries it on virtual phones with Android 8, 11 and 16. See <a href="https://github.com/phoenixDatasolutions/HomeHub/blob/main/android/README.md">android</a>.</li></ul><h3>Fixed</h3><ul><li>After switching the screen of a kiosk phone off and on, it could stay dark. The light now comes back as it was, and the button shows that the screen is off. FreeKiosk without extra rights only turns its light to 0.</li></ul></details>
+</section>
+<section class="version" id="v0.7.0">
+<h2>0.7.0</h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.7.0/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.7.0.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.7.0">Release page</a></p>
+<details><summary>What is new in 0.7.0</summary><h3>Added</h3><ul><li><b>The same controls everywhere.</b> The home page has a tile for the music, the photos, the kiosk phone and the timers, with the main controls right on it. Tap a tile to open its page: the same controls are there, with more below. StandBy and the small player on the photo frame use them too. A change on one screen shows on the others.</li><li>The music has everything in one place: previous, play, pause, next, the position in the song, volume and mute.</li><li>The photos have a page of their own, with previous, pause, next, brightness and night, and the photos you added.</li><li>For other hubs and add-on pages: <code>/web/controls.js</code> draws the controls, see <a href="https://github.com/phoenixDatasolutions/HomeHub/blob/main/docs/ADDONS.md">ADDONS.md</a>.</li></ul><h3>Changed</h3><ul><li>The kiosk phone shows a new brightness or volume on every screen at once.</li></ul><h3>Fixed</h3><ul><li>The hub could stop looking at the kiosk phone when it asked before StandBy had started.</li></ul></details>
+</section>
+<section class="version" id="v0.6.0">
+<h2>0.6.0</h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.6.0/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.6.0.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.6.0">Release page</a></p>
+<details><summary>What is new in 0.6.0</summary><h3>Added</h3><ul><li><b>Sunrise alarm</b>: 10, 20 or 30 minutes before an alarm, StandBy slowly turns from black over deep red to a bright morning sky. The light of a kiosk phone goes up with it, and afterwards goes back to how it was. Off until you choose it in the settings of StandBy, for each screen.</li></ul></details>
+</section>
+<section class="version" id="v0.5.0">
+<h2>0.5.0</h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.5.0/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.5.0.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.5.0">Release page</a></p>
+<details><summary>What is new in 0.5.0</summary><h3>Added</h3><ul><li><b>On this day</b>: photos of this day in earlier years come by more often, with "3 years ago today" on them. When there are none, those of the same week. Immich looks through the last 15 years for them.</li><li><b>Screenshots are left out</b> of the photo folder and Immich. They are recognised by their name, by the note phones put in them, or by the shape of a phone without a camera behind it. Photos you add on purpose are always shown. Can be switched off.</li><li>The photo folder may now hold 30,000 pictures. The frame gets 3,000 of them, others every day.</li></ul></details>
+</section>
+<section class="version" id="v0.4.0">
+<h2>0.4.0</h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.4.0/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.4.0.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.4.0">Release page</a></p>
+<details><summary>What is new in 0.4.0</summary><h3>Added</h3><ul><li><b>iPhone photos, videos and Live Photos</b> from the photo folder. HEIC photos are shown like any other, videos play now and then without sound, and Live Photos move for a moment. Each can be switched off in the settings. The Windows download has everything in it.</li><li>Photo add-ons can give videos with <code>video()</code>.</li></ul></details>
+</section>
+<section class="version" id="v0.3.0">
+<h2>0.3.0</h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.3.0/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.3.0.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.3.0">Release page</a></p>
+<details><summary>What is new in 0.3.0</summary><h3>Added</h3><ul><li><b>Calendar</b>: your own events, holidays and festivals of 22 countries, and calendars from Google, Apple or Outlook by their iCal link. The home page shows what is next, and the photo frames show the festival or holiday of today under the date.</li><li><b>StandBy</b>: a bedside screen for a phone or tablet on its charger. Six clock faces to swipe between (digital, floating, flip, analog, sun, words) in eight colours, with the date, the festival of the day, the weather and the next alarm. In the dark it turns red and dim, by the light sensor of a kiosk phone. It can go black after a while and wakes with a tap, a hand over the phone, a bump or a lamp.</li><li><b>StandBy widgets</b>: swipe left for two widgets next to each other: clock, month with the next event, weather now, the next hours with rain, world clock, to-do list to tick off, air quality with sunrise and sunset. One swipe further are your photos with a clock.</li><li><b>StandBy timers, stopwatch and alarms</b>: large while they run, and the running timer is also under every clock face. An alarm or a message covers the whole screen, also when it was black.</li><li><b>Snooze</b>: "10 more minutes" next to Stop, in StandBy and on the photo frames.</li><li><b>Music and battery in StandBy</b>: a card with the song, its picture and large buttons for previous, pause and next, and a battery ring that also fills the screen for a moment when the kiosk phone is put on its charger. The song that plays is under the clock as well.</li></ul><h3>Fixed</h3><ul><li>When the hub refuses a request, the reason now always arrives. Windows sometimes cut the connection first.</li><li>StandBy no longer wakes for a moment because the phone was moved before the screen went black.</li></ul></details>
+</section>
+<section class="version" id="v0.2.0">
+<h2>0.2.0</h2>
+<p class="soft">25 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.2.0/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.2.0.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.2.0">Release page</a></p>
+<details><summary>What is new in 0.2.0</summary><h3>Added</h3><ul><li><b>Controls on the home page</b> for every open photo frame: brightness, music volume, mute, pause, next and previous photo.</li><li><b>Night button.</b> Night by hand ends by itself in the morning, and "no night" ends when the next night begins, so nothing stays dark all day.</li><li>Choose how dark the night is: slightly dim, dim, very dark or black.</li><li><b>Kiosk phone:</b> see its values live, switch its screen off and on, let its brightness follow the room, and let it say something out loud.</li><li><b>Light sensor:</b> photos on the kiosk phone stay bright at night while the lamps are on. Open the frame from the Kiosk phone page to use this.</li><li>The kiosk phone can turn its own screen light down at night and put it back in the morning. Off until you switch it on in the settings.</li><li><b>Status:</b> open screens, disk space, the internet connection and any device you want to watch, such as a router or camera. The home page puts what needs attention at the top.</li><li>Add-ons can report trouble with <code>trouble()</code>. The kiosk phone does so when its battery is low, hot or it stops answering.</li><li><b>Messages:</b> show "Dinner is ready" or your own text on every photo frame, from any device. An alarm that is ringing underneath comes back afterwards.</li><li><b>Links:</b> your own buttons on the home page for the camera, the router or any other page.</li><li><b>Sleep timer:</b> music fades out and stops after 15 to 90 minutes. The volume is back to normal next time.</li><li><b>Backups:</b> settings, lists and keys are saved every day in <code>data/backups</code>, the last 14 are kept, and the settings page puts one back. Photos and music are not included.</li><li><b>World clock</b> on the home page and the photo frames, starting with Ahmedabad, New York, Los Angeles and London. Search, add, remove and reorder up to eight cities in the settings. Summer time is always right, and it says when it is yesterday or tomorrow there.</li><li>Add-ons can put clocks on the photo frames with <code>clocks()</code>, and use a list of cities as a setting.</li><li><b>Tests</b> page (switch it on in Settings): every feature with its tests, what failed and why, pictures of the screens, and a simulator that shows any page at the size of a phone, tablet, photo frame, computer or TV.</li><li><code>python tools/run_tests.py</code> runs all tests in parts at the same time. New tests use the pages in a real browser, with a pretend phone.</li></ul><h3>Fixed</h3><ul><li>Pages that load on several devices at once no longer lose parts of themselves. The hub refused connections when more than five arrived together.</li><li>A seventh open tab in one browser no longer hangs. Tabs in the background let go of their connection.</li><li>Number settings have limits, so the night can no longer start at hour 99, and an empty field gives a clear message.</li><li>Text in place of a number no longer gives "Something went wrong".</li><li>The kiosk phone no longer shows "None%" when it does not know its battery.</li><li>The song bar on the photo frame no longer covers the clock on narrow screens.</li><li>The kiosk phone no longer stays dark when automatic brightness comes back in the morning.</li><li>Status also warns when the storage of the kiosk phone is almost full.</li><li>The photo frame was a few pixels wider than the screen, which showed as a light line at the edge of touch screens.</li></ul></details>
+</section>
+<section class="version" id="v0.1.1">
+<h2>0.1.1</h2>
+<p class="soft">24 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.1.1/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.1.1.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.1.1">Release page</a></p>
+<details><summary>What is new in 0.1.1</summary><h3>Added</h3><ul><li>Opens like an app from the home screen of an iPhone or iPad.</li></ul></details>
+</section>
+<section class="version" id="v0.1.0">
+<h2>0.1.0</h2>
+<p class="soft">24 December 2026</p>
+<p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/download/v0.1.0/HomeHub-windows.zip">Windows</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/archive/refs/tags/v0.1.0.zip">Mac and Linux</a><a class="button quiet" href="https://github.com/phoenixDatasolutions/HomeHub/releases/tag/v0.1.0">Release page</a></p>
+<details><summary>What is new in 0.1.0</summary><h3>Added</h3><ul><li>The first version: photo frame, music, timers, lists, weather, kiosk phone and printer, with a Windows download and starters for Mac, Linux and Docker.</li></ul></details>
+</section>
+</main>
+<footer><p class="by"><img src="icon.svg" width="40" height="40" alt=""><span>Made with <span class="heart" role="img" aria-label="love">&#9829;</span> by Smit<small>&copy; 2026 Smit</small></span></p><span>Home Hub by Phoenix Solutions, MIT licence</span><a href="versions.html">All versions</a><a href="https://github.com/phoenixDatasolutions/HomeHub">Source code</a><a href="https://github.com/phoenixDatasolutions/HomeHub/issues">Report a problem</a></footer>
+</body>
+</html>

@@ -6,7 +6,10 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Added
 
+- **The Android app can be downloaded** with each release, as a test version.
 - Android app: a code to join the Wi-Fi next to the code of the remote. The password is typed once, stays on the phone and is in no backup.
+
+- Settings, and the start page of the Android app, say who made it.
 
 ### Fixed
 

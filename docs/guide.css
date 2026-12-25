@@ -16,3 +16,7 @@ img{display:block;width:100%;height:auto;border-radius:6px 6px 26px 6px;margin:2
 .button{display:inline-flex;align-items:center;min-height:50px;padding:10px 24px;border-radius:25px;background:var(--lamp);color:var(--on-lamp);font-weight:600;text-decoration:none;margin:8px 0}.button:hover{filter:brightness(1.1)}
 code{font:16px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
 footer{margin-top:80px;padding-top:26px;padding-bottom:44px;border-top:1px solid var(--line);color:var(--soft);font-size:16px;display:flex;flex-wrap:wrap;gap:8px 26px}
+footer .by{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;color:var(--ink);font-size:18px;line-height:1.35}footer .by img{width:40px;height:40px;margin:0;border-radius:10px}footer .by small{display:block;color:var(--soft);font-size:15px}.heart{color:var(--lamp)}
+.version{border-top:1px solid var(--line);margin-top:44px}.version h2{margin:30px 0 2px}.version h2 small{font-size:16px;font-weight:600;color:var(--lamp);letter-spacing:0;margin-left:8px}.version .soft{margin:0}
+.files{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.files .button{margin:0}.button.quiet{background:var(--raised);color:var(--ink)}
+.version summary{cursor:pointer;padding:10px 0;min-height:44px}
