@@ -37,7 +37,12 @@ async function read(r) {
   return body;
 }
 const offline = () => { throw new Error('The hub does not answer. Is it still running?'); };
-export const get = path => fetch(path).catch(offline).then(read);
+/** Asks again for a moment: a short gap in the Wi-Fi, or the hub that just started again, is no reason for an error. */
+async function ask(path) {
+  for (const wait of [400, 800, 1200]) { try { return await fetch(path); } catch { await new Promise(r => setTimeout(r, wait)); } }
+  return fetch(path);
+}
+export const get = path => ask(path).catch(offline).then(read);
 export const post = (path, body = {}) => fetch(path, {method: 'POST', headers: {'X-Hub': '1'}, body: body instanceof Blob ? body : JSON.stringify(body)}).catch(offline).then(read);
 
 let toastTimer;
@@ -75,6 +80,9 @@ export function bar() {
   document.body.prepend(h('nav', {class: 'bar', 'aria-label': 'Hub'}, [['/', 'Home'], ['/frame', 'Photo frame'], ['/music', 'Music'], ['/settings', 'Settings']]
     .map(([to, name]) => h('a', {href: to, 'aria-current': here === to ? 'page' : null}, name))));
 }
+
+/** Who made it, at the end of a page. */
+export const signature = () => h('footer', {class: 'by'}, h('img', {src: '/web/icon.svg', width: 40, height: 40, alt: ''}), h('span', {}, 'Made with ', h('span', {class: 'heart', role: 'img', 'aria-label': 'love'}, '\u2665'), ' by Smit', h('small', {}, '\u00a9 2026 Smit')));
 
 /** An id for this tab, so that the hub can tell the screens apart. */
 export const screenId = (() => {

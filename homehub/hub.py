@@ -365,6 +365,12 @@ class Hub:
             for addon in self.active():
                 self._guard(addon, addon.stop)
             for name, values in files.items():
+                if "/" in name:                         # belongs to an add-on that reads it when it starts
+                    path = os.path.join(self.path(name.split("/")[0]), name.split("/")[1] + ".json")
+                    with open(path + ".tmp", "w", encoding="utf-8") as f:
+                        json.dump(values, f, ensure_ascii=False, indent=1)
+                    os.replace(path + ".tmp", path)
+                    continue
                 store = self.store(name)
                 with store.lock:
                     store.values = values

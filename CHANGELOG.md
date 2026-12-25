@@ -2,6 +2,27 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## 0.7.2, 25 December 2026
+
+### Added
+
+- **The Android app can be downloaded** with each release, as a test version.
+- Android app: a code to join the Wi-Fi next to the code of the remote. The password is typed once, stays on the phone and is in no backup.
+
+- Settings, and the start page of the Android app, say who made it.
+
+### Fixed
+
+- Android app: the code with the address was invisible.
+- Backups now have the calendar and the looks of StandBy too. Restoring one no longer makes an old timer ring.
+- The settings page only shows an address for other devices when they can really use it.
+- A page asks again for a moment when the hub does not answer, before it shows an error.
+
+### Changed
+
+- StandBy held upright: the digits stay in the middle when there is a 1 between them, and the 6 and 9 have a smooth curve.
+- The large photo on the home page has the same corners as the tiles next to it.
+
 ## 0.7.1, 25 December 2026
 
 ### Added

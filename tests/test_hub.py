@@ -787,6 +787,24 @@ def test_backup_and_restore(web, hub):
         assert web("POST", "/api/backup", {"restore": bad}).status == 404
 
 
+def test_backup_has_the_calendar_and_standby(web, hub):
+    agenda = hub.addons["calendar"].agenda
+    agenda.do("add", {"title": "Dentist", "date": "2030-05-01"})
+    bed = hub.addons["standby"].bed
+    bed.change("main", {"color": "rose"})
+    now = time.time()
+    hub.addons["timers"].data.set("timers", [{"id": "old", "label": "Tea", "end": now - 60, "of": 60}, {"id": "new", "label": "Cake", "end": now + 900, "of": 900}])
+    web("POST", "/api/backup", {})
+    old = web("GET", "/api/settings").data["backups"][0]["name"]
+    agenda.do("remove", {"id": agenda.data["own"][0]["id"]})
+    bed.change("main", {"color": "leaf"})
+    assert web("POST", "/api/backup", {"restore": old}).status == 200
+    assert [e["title"] for e in hub.addons["calendar"].agenda.data["own"]] == ["Dentist"]
+    assert hub.addons["standby"].bed.look("main")["color"] == "rose"
+    assert [t["id"] for t in hub.addons["timers"].timers] == ["new"], "a timer that ended before does not ring again"
+    assert not hub.addons["timers"].ringing
+
+
 def test_backups_are_daily_and_limited(tmp_path, monkeypatch):
     hub = Hub(tmp_path / "data")                # without its background thread, so the clock here is the only one
     clock, b = [at(12)], hub.backups
@@ -841,3 +859,16 @@ def test_find_a_city(web, monkeypatch):
     assert web("GET", "/api/cities?q=S%C3%BBrat%26count%3D99").data == [{"name": "Surat", "region": "India", "zone": "Asia/Kolkata", "where": "Gujarat, India"}]
     assert asked[0].endswith("name=S%C3%BBrat%26count%3D99")
     assert web("GET", "/api/cities?q=").status == 400
+
+
+def test_versions_page_is_complete():
+    """The website offers every version. After a change of the changelog: python tools/versions_page.py"""
+    import importlib.util
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = importlib.util.spec_from_file_location("versions_page", os.path.join(root, "tools", "versions_page.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    from homehub import __version__
+    assert m.versions()[0][0] == __version__ and len(m.versions()) >= 10
+    with open(os.path.join(root, "docs", "versions.html"), encoding="utf-8") as f:
+        assert f.read() == m.page()

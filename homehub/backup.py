@@ -10,6 +10,7 @@ import zipfile
 from .addon import HubError
 
 KEEP, EVERY = 14, 86400
+FOLDERS = ("calendar", "standby")        # add-ons that keep their settings in a folder of their own
 NAME = re.compile(r"\d{4}-\d\d-\d\d_\d{6}\.zip")
 
 
@@ -27,7 +28,7 @@ class Backups:
 
     def read(self, name):
         with zipfile.ZipFile(os.path.join(self.hub.path("backups"), name)) as z:
-            return {n: z.read(n) for n in z.namelist() if re.fullmatch(r"[a-z][a-z0-9_-]*\.json", n)}
+            return {n: z.read(n) for n in z.namelist() if re.fullmatch(r"(?:(?:%s)/)?[a-z][a-z0-9_-]*\.json" % "|".join(FOLDERS), n)}
 
     def daily(self):
         if time.time() >= self.next:
@@ -43,6 +44,10 @@ class Backups:
             for path in glob.glob(os.path.join(glob.escape(self.hub.dir), "*.json")):
                 with self.hub.store(os.path.basename(path)[:-5]).lock, open(path, "rb") as f:
                     now[os.path.basename(path)] = f.read()
+            for folder in FOLDERS:
+                for path in glob.glob(os.path.join(glob.escape(self.hub.dir), folder, "*.json")):
+                    with open(path, "rb") as f:
+                        now[folder + "/" + os.path.basename(path)] = f.read()
             names = self.names()
             try:
                 if not now or names and self.read(names[0]) == now:
@@ -72,5 +77,8 @@ class Backups:
                 raise HubError("This backup is damaged. Nothing was changed.")
             if not files or not all(isinstance(v, dict) for v in files.values()):
                 raise HubError("This backup is damaged. Nothing was changed.")
+            timers = files.get("addon-timers", {}).get("timers")
+            if isinstance(timers, list):            # a timer that ended long ago must not ring now
+                files["addon-timers"]["timers"] = [t for t in timers if isinstance(t, dict) and isinstance(t.get("end"), (int, float)) and t["end"] > time.time()]
             self.make()
             self.hub.replace(files)

@@ -5,6 +5,26 @@ from homehub.server import lan_address
 PAGES = {"frame": "/frame?name=This%20phone&light=phone", "standby": "/a/standby?screen=phone", "home": "/"}
 
 
+def drawing(text):
+    try:
+        import segno
+        return segno.make(text, micro=False).svg_inline(border=3, omitsize=True, dark="#0e2a2c", light="#ffffff")
+    except ImportError:
+        return ""                       # typing it works too
+
+
+def wifi_text(name, password, hidden):
+    """What phones understand as "join this Wi-Fi"."""
+    safe = lambda t: "".join("\\" + c if c in '\\;,:"' else c for c in t)
+    return "WIFI:T:%s;S:%s;%s%s;" % ("WPA" if password else "nopass", safe(name), "P:%s;" % safe(password) if password else "", "H:true;" if hidden else "")
+
+
+def only_here(req):
+    """For the phone itself, not for the devices it lets in."""
+    if req.client not in ("127.0.0.1", "::1"):
+        raise HubError("This can only be changed on the phone the hub runs on", 403)
+
+
 class ThisPhone(Addon):
     id = "thisphone"
     name = "This phone is the hub"
@@ -23,20 +43,42 @@ class ThisPhone(Addon):
     @route("GET", "state")
     def state(self, req):
         d, url = self.hub.device, self.address()
-        out = {"shared": d.get("shared"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "photos": len(self.hub.photos()), "code": ""}
+        out = {"shared": d.get("shared"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "photos": len(self.hub.photos()), "code": "", "here": req.client in ("127.0.0.1", "::1")}
         if out["shared"] and out["online"]:
-            try:
-                import segno
-                out["code"] = segno.make(url, micro=False).svg_inline(scale=6, border=2, dark="#0e2a2c", light="#ffffff")
-            except ImportError:
-                pass                        # the address is enough
+            out["code"] = drawing(url)
         return out
+
+    # The Wi-Fi password stays on this phone: it is in no backup, and other devices get neither the password nor the code.
+    @route("GET", "wifi")
+    def wifi(self, req):
+        only_here(req)
+        w = self.hub.device.wifi
+        name = w.get("name", "")
+        return {"name": name, "hidden": w.get("hidden", False), "open": not w.get("password"), "code": drawing(wifi_text(name, w.get("password", ""), w.get("hidden", False))) if name and "show" in req.query else ""}
+
+    @route("POST", "wifi")
+    def keep_wifi(self, req):
+        only_here(req)
+        b, w = req.json(), self.hub.device.wifi
+        name, password, hidden = b.get("name"), b.get("password"), b.get("hidden") is True
+        if not isinstance(name, str) or not isinstance(password, str):
+            raise HubError("Could not read the request")
+        if not name:                        # forget it
+            with w.lock:
+                w.values.clear()
+                w.save()
+            return
+        if len(name.encode()) > 32 or any(ord(c) < 32 for c in name + password):
+            raise HubError("This is not a Wi-Fi name")
+        if password and not 8 <= len(password.encode()) <= 64:
+            raise HubError("A Wi-Fi password has at least 8 characters. Leave it empty for a Wi-Fi without a password.")
+        with w.lock:
+            w.values.update(name=name, password=password, hidden=hidden)
+            w.save()
 
     @route("POST", "set")
     def set(self, req):
-        """Only the phone itself may do this, not the devices it lets in."""
-        if req.client not in ("127.0.0.1", "::1"):
-            raise HubError("This can only be changed on the phone the hub runs on", 403)
+        only_here(req)
         b, d = req.json(), self.hub.device
         if b.get("start") in PAGES:
             d.set("start", b["start"])

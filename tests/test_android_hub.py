@@ -1,4 +1,6 @@
 """The Python side of the Android app, with a pretend phone in place of Android."""
+import base64
+import io
 import json
 import os
 import shutil
@@ -6,8 +8,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 
 import pytest
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from browser import Browser, find_browser  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -98,7 +105,7 @@ def test_the_controls_work_on_the_phone_itself(phone):
 
 def test_other_devices_only_when_allowed(phone):
     hub, java, where = phone
-    assert hub.run["server"].server_address[0] == "127.0.0.1"
+    assert hub.run["server"].server_address[0] == "127.0.0.1" and call("/api/settings")["address"] == "", "no address that does not work"
     call("/api/addons/thisphone/set", {"shared": True})
     end = time.time() + 5
     while hub.run["server"].server_address[0] != "0.0.0.0":
@@ -106,7 +113,7 @@ def test_other_devices_only_when_allowed(phone):
         time.sleep(.05)
     time.sleep(.2)
     s = call("/api/addons/thisphone/state")
-    assert s["shared"] and s["url"].endswith(":18093")
+    assert s["shared"] and s["url"].endswith(":18093") and call("/api/settings")["address"] == s["url"]
     from homehub.server import lan_address
     me = lan_address()
     if me != "127.0.0.1":           # somebody else at home may look, but not change what only the phone may
@@ -120,3 +127,110 @@ def test_other_devices_only_when_allowed(phone):
     while hub.run["server"].server_address[0] != "127.0.0.1":
         assert time.time() < end
         time.sleep(.05)
+
+
+def test_the_wifi_code_is_for_the_phone_only(phone):
+    hub, java, where = phone
+    wifi = "/api/addons/thisphone/wifi"
+    assert call(wifi) == {"name": "", "hidden": False, "open": True, "code": ""}
+    from homehub.addons.thisphone import wifi_text
+    assert wifi_text("Home", "secret 12", False) == "WIFI:T:WPA;S:Home;P:secret 12;;"
+    assert wifi_text('A;b,"c:\\', "", True) == 'WIFI:T:nopass;S:A\\;b\\,\\"c\\:\\\\;H:true;;'
+    for wrong in ({"name": "Home", "password": "short"}, {"name": "x" * 33, "password": ""}, {"name": "a\nb", "password": ""}, {"name": 5, "password": ""}, {"name": "Home"}):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            call(wifi, wrong)
+        assert e.value.code == 400
+    call(wifi, {"name": "Home", "password": "correct horse", "hidden": False})
+    assert call(wifi) == {"name": "Home", "hidden": False, "open": False, "code": ""}, "the code only when somebody asks for it"
+    assert "<svg" in call(wifi + "?show=1")["code"]
+
+    call("/api/addons/thisphone/set", {"shared": True})
+    end = time.time() + 5
+    while hub.run["server"].server_address[0] != "0.0.0.0":
+        assert time.time() < end
+        time.sleep(.05)
+    time.sleep(.2)
+    from homehub.server import lan_address
+    me = lan_address()
+    if me != "127.0.0.1":
+        assert call("/api/addons/thisphone/state", host=me)["here"] is False
+        for body in (None, {"name": "Mine", "password": ""}):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                call(wifi + ("?show=1" if body is None else ""), body, host=me)
+            assert e.value.code == 403
+    for path in ("/api/home", "/api/settings", "/api/addons/thisphone/state"):
+        assert "correct horse" not in json.dumps(call(path)), path
+
+    call("/api/backup", {})
+    kept = {f for f in (where / "hub").rglob("*") if f.is_file()}
+    for f in kept:
+        if f.suffix == ".zip":
+            with zipfile.ZipFile(f) as z:
+                assert not any(b"correct horse" in z.read(n) for n in z.namelist())
+        else:
+            assert b"correct horse" not in f.read_bytes(), f
+    call(wifi, {"name": "", "password": ""})
+    assert call(wifi + "?show=1")["code"] == "" and "correct" not in (where / "wifi.json").read_text()
+    call("/api/addons/thisphone/set", {"shared": False})
+    end = time.time() + 5
+    while hub.run["server"].server_address[0] != "127.0.0.1":
+        assert time.time() < end
+        time.sleep(.05)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    if not find_browser():
+        pytest.skip("needs Chrome, Edge or Chromium")
+    b = Browser()
+    yield b
+    b.close()
+
+
+def seen(p, selector, text):
+    """The code can be read from the screen: every square of it is where it belongs, dark on light."""
+    import segno
+    p.js(f"document.querySelector('{selector}').scrollIntoView({{block: 'center'}})")
+    x, y, w, ratio = p.js(f"(r => [r.x + scrollX, r.y + scrollY, r.width, devicePixelRatio])(document.querySelector('{selector}').getBoundingClientRect())")
+    im = Image.open(io.BytesIO(base64.b64decode(p.call("Page.captureScreenshot", format="png", captureBeyondViewport=True, clip={"x": x, "y": y, "width": w, "height": w, "scale": 1})["data"]))).convert("L")
+    code = segno.make(text, micro=False)
+    rows = [list(r) for r in code.matrix_iter(border=3)]
+    step = im.width / len(rows)
+    wrong = sum((im.getpixel((int((c + .5) * step), int((r + .5) * step))) < 128) != bool(v) for r, row in enumerate(rows) for c, v in enumerate(row))
+    assert wrong == 0, f"{wrong} squares are wrong"
+
+
+@pytest.mark.parametrize("size", ["hub phone upright", "small phone", "hub phone"])
+def test_the_wifi_code_on_the_screen(phone, browser, size):
+    hub, java, where = phone
+    pytest.importorskip("segno")
+    call("/api/addons/thisphone/wifi", {"name": "", "password": ""})
+    p = browser.page(size).go("http://127.0.0.1:18093/a/thisphone")
+    try:
+        p.until("document.querySelector('#join').hidden && !document.querySelector('#shared').checked")
+        p.click("#shared")
+        p.until("!document.querySelector('#join').hidden && document.querySelector('#code svg path') && !document.querySelector('#step1').hidden")
+        assert p.js("document.querySelector('#step2').innerText") == "2. Open the remote"
+        p.click("Add your Wi-Fi")
+        p.fill("#wifi input[name=wifi]", "Home & garden")
+        p.fill("#wifi input[name=password]", "correct horse")
+        p.no_sideways()
+        p.click("Save")
+        p.click("Show the Wi-Fi code")
+        p.until("document.querySelector('#wificode svg path')")
+        p.no_sideways()
+        a, b = p.js("['#wificode svg', '#code svg'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width)]; })")
+        assert a == b and a[1] >= 130, "side by side, and large enough to scan"
+        seen(p, "#wificode svg", "WIFI:T:WPA;S:Home & garden;P:correct horse;;")
+        seen(p, "#code svg", p.js("document.querySelector('#url').textContent"))
+        p.js("document.querySelector('#join').scrollIntoView()")
+        p.shot(f"two codes in the app on the {size}")
+        assert "correct horse" not in p.js("document.documentElement.outerHTML + [...document.querySelectorAll('input')].map(i => i.value).join()")
+        p.click("#change")
+        p.click("Forget this Wi-Fi")
+        p.until("document.querySelector('#show').innerText === 'Add your Wi-Fi' && !document.querySelector('#wificode svg')")
+        p.click("#shared")
+        p.until("document.querySelector('#join').hidden")
+        time.sleep(1.2)                 # the hub starts again, for this phone only
+    finally:
+        p.close()

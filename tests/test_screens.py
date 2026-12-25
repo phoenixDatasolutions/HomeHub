@@ -504,6 +504,23 @@ def test_standby_faces_fit(look, place, size):
             p.shot(f"StandBy {face} on the {size}")
 
 
+@pytest.mark.parametrize("face", ["digital", "float"])
+def test_standby_digits_stay_in_the_middle_upright(look, place, face):
+    p = look("/a/standby?screen=test", "hub phone upright", zone="Asia/Kolkata")
+    p.until("first === false")
+    p.js(f"look({{page: 'clock', face: '{face}', color: 'lamp'}}); show()")
+    for h, m in (("7", "19"), ("10", "21"), ("21", "41"), ("11", "11"), ("16", "09"), ("1", "10")):
+        rows, text = p.js(f"""(() => {{ const e = document.querySelector('.{face}'), rows = {{}};
+            FACES.{face}.draw(e, {{h: '{h}', m: '{m}', d: new Date()}});
+            const all = [...e.querySelectorAll('.n')];
+            for (const n of all) {{ const b = n.getBoundingClientRect(); (rows[b.top + b.height / 2 < innerHeight * .47 ? 0 : 1] ||= []).push(b); }}
+            return [Object.values(rows).map(r => [r.length, Math.round((Math.min(...r.map(b => b.left)) + Math.max(...r.map(b => b.right))) / 2 - innerWidth / 2)]), all.filter(n => n.classList.contains('n1')).length]; }})()""")
+        assert [r[0] for r in rows] == [len(h), 2] and text == (h + m).count("1"), (h, m, rows)
+        assert all(abs(r[1]) <= 6 for r in rows), (h, m, rows)
+        if (h, m) == ("7", "19"):
+            p.shot(f"StandBy {face} upright with a 1 and a 9")
+
+
 def test_standby_swipe_keeps_the_face(look, place):
     bed = place.addons["standby"].bed
     bed.change("swipe", {"face": "digital", "color": "sky"})
