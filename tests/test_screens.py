@@ -17,7 +17,7 @@ from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
 PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
-         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests"}
+         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer"}
 
 
 def scene(w, h, n):
@@ -52,6 +52,9 @@ def place(tmp_path_factory):
     hub.save_hub_settings({"night": False})
     hub.save_addon("kiosk", on=True, settings={"address": phone.address})
     hub.save_addon("tests", on=True)
+    printer = hub.addons["printer"]
+    printer.start = lambda: setattr(printer, "jobs", [{"name": "Tickets.pdf", "copies": 2, "state": "sent", "error": ""}])       # its page needs no real printer
+    hub.save_addon("printer", on=True)
     for i, size in enumerate([(1600, 1000), (900, 1400), (1500, 1100), (1000, 1500), (1700, 1000), (900, 1300)]):
         path = f"{hub.dir}/photo.jpg"
         with open(path, "wb") as f:
@@ -158,6 +161,20 @@ def test_colors_can_be_chosen(look, place):
     finally:
         place.save_hub_settings({"theme": "auto"})
     assert p.go(place.url + "/settings").js("document.documentElement.dataset.theme || ''") == ""
+
+
+def test_the_music_page_says_how_to_use_youtube(look, place):
+    p = look("/music", "hub phone upright")
+    p.until("!document.querySelector('#links').hidden")
+    assert p.js("document.querySelector('#links a').getAttribute('href')") == "/settings#youtube" and "switch it on" in p.js("document.querySelector('#links').innerText")
+    s = look("/settings#youtube", "hub phone upright")
+    s.until("(r => r && r.top >= 0 && r.bottom < innerHeight)(document.querySelector('#youtube input[role=switch]')?.getBoundingClientRect())")       # the switch is on the screen, without looking for it
+    place.save_addon("youtube", on=True)
+    try:
+        p.go(place.url + "/music").until("!document.querySelector('#links').hidden")
+        assert p.js("document.querySelector('#links').innerText") == "To play something from YouTube, paste its link here."
+    finally:
+        place.save_addon("youtube", on=False)
 
 
 def test_settings_save_themselves(look, place):

@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Printer</title>
-<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>input[type=file]{padding:9px 0}</style></head><body><main>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#send{display:grid;gap:14px}#send .last{display:flex;gap:12px;align-items:flex-end;justify-content:space-between}#send .last label{width:130px}</style></head><body><main>
 <h1>Printer</h1>
-<form id="send" class="line"><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="File to print" required style="flex:2 1 260px"><label class="line" style="flex:0 1 150px"><span style="margin:0">Copies</span><input id="copies" type="number" min="1" max="99" value="1"></label><button class="main">Print</button></form>
-<h2>Sent</h2><ul id="jobs" class="rows"></ul>
+<section class="card"><form id="send"><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="File to print" required><div class="last"><label><span>Copies</span><input id="copies" type="number" min="1" max="99" value="1"></label><button class="main">Print</button></div></form></section>
+<section class="card"><h2>Sent</h2><ul id="jobs" class="rows"></ul></section>
 </main><script type="module">
 import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
 bar();

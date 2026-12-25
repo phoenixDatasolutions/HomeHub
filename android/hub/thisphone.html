@@ -7,6 +7,7 @@
 .big small{display:block;font-size:14.5px;font-weight:400;margin-top:2px;color:var(--soft)}.big .main{grid-column:1/-1;flex-direction:row;align-items:center;gap:16px;min-height:88px;background:var(--lamp);color:var(--on-lamp)}.big .main:hover{background:color-mix(in srgb,var(--lamp),var(--ink) 12%)}.big .main small{color:inherit;opacity:.86}.big .main .round{background:color-mix(in srgb,var(--on-lamp) 18%,transparent);color:inherit}
 @media(min-width:700px){.big{grid-template-columns:repeat(4,1fr)}}
 .join{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:18px;margin:14px 0}@media(max-width:400px){.join{gap:12px;margin:14px -12px}}.join svg{display:block;width:100%;max-width:230px;height:auto;aspect-ratio:1;border-radius:6px}.join h3{margin:0 0 10px;font-size:15.5px;font-weight:600;white-space:nowrap}.join b{display:block;margin-top:10px;overflow-wrap:anywhere;user-select:all;font-size:15px}
+#url{font-size:17px}
 .cover{display:grid;place-content:center;justify-items:center;width:100%;max-width:230px;aspect-ratio:1;border-radius:20px;padding:14px;text-align:center}
 #wifi{display:grid;gap:12px;margin:14px 0}#wifi[hidden]{display:none}
 </style></head><body><main>
@@ -33,7 +34,7 @@
   <div><button class="main">Save</button> <button type="button" id="forget">Forget this Wi-Fi</button></div>
   <p class="soft">The password stays on this phone. Whoever scans the code can join your Wi-Fi.</p>
 </form>
-<p class="soft">Scan with the camera of the other device, or type the address. Everybody on this Wi-Fi can then see the photos and use the controls, so switch it on only at home.</p></div>
+<p class="soft">Scan with the camera of the other device, or type the whole address, also the number at the end. Everybody on this Wi-Fi can then see the photos and use the controls, so switch it on only at home.</p></div>
 <p class="soft" id="offline" hidden>This phone is not on a Wi-Fi network.</p></section>
 <section class="card"><h2>Always on</h2>
 <label><span>When the app opens, show</span><select id="start"><option value="welcome">This page</option><option value="frame">Photo frame</option><option value="standby">StandBy</option><option value="home">Home page</option></select></label>

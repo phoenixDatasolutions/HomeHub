@@ -29,6 +29,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Changed
 
+- The music page says how to play something from YouTube or Spotify, and where to switch it on.
 - Settings save themselves when you change them, and the settings of an add-on open with a tap. Addresses, folders and keys still have a Save button.
 - The Android app follows the light and dark theme of the phone.
 - Android app: the start page says that a phone with a PIN starts the hub after you have unlocked it once.
