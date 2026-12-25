@@ -20,3 +20,5 @@ Two options for a network with guests: `--lock-settings` lets only the computer 
 ## Reporting a problem
 
 Please do not open a public issue. Use **Security → Report a vulnerability** on the GitHub page of this project. Only the newest version gets fixes.
+
+The daily backups in `data/backups` hold the same keys as the settings themselves. They stay on the computer, and no page can download them. Do not share that folder.
