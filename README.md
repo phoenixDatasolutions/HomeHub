@@ -13,7 +13,7 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 - **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
 - **On this day:** photos from this day in earlier years come by more often, with how long ago it was. Screenshots are left out. Nothing is ever deleted.
 - **Music** from a folder, internet radio, or a pasted YouTube, YouTube Music or Spotify link. Pick a song on your phone, hear it on the hub.
-- **One home page for every screen:** brightness, volume, night, pause, next and previous photo, from any phone. The photos dim at night by themselves.
+- **The same controls everywhere:** a tile for the music, the photos, the kiosk phone and the timers on the home page, with play, pause, volume and brightness right on it. Tap it for more. A change on one screen shows on the others. The photos dim at night by themselves.
 - **Photos** from a folder, also iPhone photos, videos and Live Photos, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
 - **StandBy**, a bedside screen for a phone on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap, a hand or a bump. It can wake you with a sunrise: the screen slowly gets light before the alarm.
@@ -26,7 +26,7 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 
 The photo frame and the music player are the core. The photo and music sources and everything else are add-ons: switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
 
-![The home page with lists and timers](docs/home.jpg)
+![The home page with the controls for music and photos](docs/home.jpg)
 
 ![Six StandBy screens for the bedside](docs/standby.jpg)
 

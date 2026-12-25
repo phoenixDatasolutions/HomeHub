@@ -2,6 +2,23 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## 0.7.0, 25 December 2026
+
+### Added
+
+- **The same controls everywhere.** The home page has a tile for the music, the photos, the kiosk phone and the timers, with the main controls right on it. Tap a tile to open its page: the same controls are there, with more below. StandBy and the small player on the photo frame use them too. A change on one screen shows on the others.
+- The music has everything in one place: previous, play, pause, next, the position in the song, volume and mute.
+- The photos have a page of their own, with previous, pause, next, brightness and night, and the photos you added.
+- For other hubs and add-on pages: `/web/controls.js` draws the controls, see [ADDONS.md](docs/ADDONS.md).
+
+### Changed
+
+- The kiosk phone shows a new brightness or volume on every screen at once.
+
+### Fixed
+
+- The hub could stop looking at the kiosk phone when it asked before StandBy had started.
+
 ## 0.6.0, 25 December 2026
 
 ### Added

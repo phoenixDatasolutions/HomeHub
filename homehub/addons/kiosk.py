@@ -105,7 +105,7 @@ class Kiosk(Addon):
     def night(self, seen):
         """Turn the phone's own light down for the night, and in the morning put it back as it was."""
         s, before = self.hub.lights.state(), self.data.get("before")
-        bed = next((a for a in self.hub.active() if a.id == "standby"), None)
+        bed = next((a for a in self.hub.active() if a.id == "standby" and hasattr(a, "bed")), None)      # it may still be starting
         rise = bed.dawn("phone") if bed else None
         if rise is not None:                                    # the sunrise before an alarm
             want = max(5, round(100 * rise))
@@ -170,6 +170,11 @@ class Kiosk(Addon):
         for what in ("brightness", "volume"):
             if what in b and (type(b[what]) is not int or not 0 <= b[what] <= 100):
                 raise HubError("Use a number from 0 to 100")
+        if b.get("mute"):
+            loud = self.status()["volume"]
+            if loud:
+                self.data.set("loud", loud)
+            b["volume"] = 0 if loud else self.data.get("loud") or 40
         if "volume" in b:
             self.ask("/api/volume", {"value": b["volume"]})
         if "brightness" in b:
@@ -178,6 +183,7 @@ class Kiosk(Addon):
             self.follow() if b["follow"] else self.ask("/api/autoBrightness/disable", {})
         if "on" in b:
             self.ask("/api/screen/" + ("on" if b["on"] else "off"), {})
+        self.hub.emit("kiosk", {})                      # the other pages show it at once
 
     @route("POST", "say")
     def say(self, req):

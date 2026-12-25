@@ -32,6 +32,20 @@ class Hello(Addon):
 | `urgent` | `True` moves the card to the top |
 | `link` | Where the title leads, when you have no `page` |
 
+### The controls of the hub on your own page
+
+`/web/controls.js` draws the controls for `music`, `photos`, `phone` and `timers`, the same as on the home page. The sizes are `tile`, `page` and `mini`.
+
+```html
+<div id="player"></div>
+<script src="/web/controls.js"></script><script type="module">
+import {$, listen, controls} from '/web/hub.js';
+const hub = controls();
+Controls.mount($('#player'), 'music', {size: 'page'});
+listen({open: () => hub.start(), ...hub.events});
+</script>
+```
+
 When something needs attention, such as an empty battery, return one short sentence from `trouble()`. The Status add-on collects them.
 
 Call `self.hub.emit("cards", {})` when something changed, and every open home page updates.

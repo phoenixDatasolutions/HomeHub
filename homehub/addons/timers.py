@@ -65,7 +65,7 @@ class Timers(Addon):
         self.hub.emit("cards", {})
 
     def state(self):
-        return {"timers": self.timers, "alarms": self.alarms(), "ringing": self.ringing, "now": time.time()}
+        return {"timers": self.timers, "alarms": self.alarms(), "ringing": self.ringing, "next": self.coming(), "now": time.time()}
 
     def coming(self):
         """The alarm that rings next, also when that is days away."""

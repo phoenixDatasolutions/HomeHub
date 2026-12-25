@@ -123,17 +123,83 @@ def test_world_clock_shows_the_right_times(look):
     assert "yesterday" in text
 
 
+def place_wait(what, seconds=8):
+    end = time.time() + seconds
+    while not what():
+        assert time.time() < end, "This did not happen"
+        time.sleep(.05)
+
+
+def looks(p, kind):
+    """How the keys of a kind look: their order, names, shapes and colours."""
+    return p.until(f"""(r => r && !r.hidden && [...r.querySelectorAll('.k-keys button')].map(b => [b.ariaLabel, b.querySelector('path').getAttribute('d'), getComputedStyle(b).backgroundColor, getComputedStyle(b).borderRadius]))
+        (document.querySelector('[data-control={kind}]'))""")
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_controls_are_the_same_on_the_tile_and_inside(look, place, size):
+    """Every control looks and works the same on the home page and behind its tile, and a change in one place shows in the other."""
+    music = place.music
+    music.queue, music.index, music.playing, music.position, music.duration, music.volume = [{"title": "Song one", "artist": "Somebody", "art": ""}, {"title": "Song two", "artist": "Somebody else", "art": ""}], 0, True, 30, 200, 50
+    place.addons["kiosk"].look()
+    home, inside = look("/", size), look("/music", size)
+    home.until("document.querySelector('[data-control=music]').innerText.includes('Song one')")
+    assert looks(home, "music") == looks(inside, "music") and [k[0] for k in looks(home, "music")] == ["Previous song", "Pause", "Next song"]
+    home.click("[data-control=music] [data-do=toggle]")
+    inside.until("document.querySelector('[data-control=music] [data-do=toggle]').ariaLabel === 'Play'")
+    place_wait(lambda: not music.playing)
+    inside.click("[data-control=music] [data-do=next]")
+    home.until("document.querySelector('[data-control=music]').innerText.includes('Song two')")
+    inside.fill("[data-control=music] [data-do=volume]", "25")
+    home.until("document.querySelector('[data-control=music] [data-do=volume]').value === '25'")
+    home.click("[data-control=music] [data-do=mute]")
+    inside.until("document.querySelector('[data-control=music] [data-do=volume]').value === '0' && document.querySelector('[data-control=music] [data-do=mute]').ariaLabel === 'Sound on'")
+    inside.click("[data-control=music] [data-do=mute]")
+    home.until("document.querySelector('[data-control=music] [data-do=volume]').value === '25'")
+    home.shot(f"the controls on the home page on the {size}")
+
+    def done(p, name):
+        assert p.js("document.documentElement.scrollWidth <= innerWidth")
+        p.shot(f"the {name} page on the {size}")
+        p.call("Page.navigate", url="about:blank")     # a browser keeps only six connections to one hub
+
+    done(inside, "music")
+    photos = look("/a/photos", size)
+    assert looks(home, "photos") == looks(photos, "photos")
+    photos.click("[data-control=photos] [data-do=toggle]")
+    home.until("document.querySelector('[data-control=photos] [data-do=toggle]').ariaLabel === 'Resume photos'")
+    home.click("[data-control=photos] [data-do=toggle]")
+    photos.until("document.querySelector('[data-control=photos] [data-do=toggle]').ariaLabel === 'Pause photos'")
+    done(photos, "photos")
+    phone = look("/a/kiosk", size)
+    phone.until("document.querySelector('[data-control=phone] [data-do=light]')?.value")
+    home.fill("[data-control=phone] [data-do=light]", "44")
+    phone.until("document.querySelector('[data-control=phone] [data-do=light]').value === '44'")
+    place_wait(lambda: place.phone.state["screen"]["brightness"] == 44)
+    phone.fill("[data-control=phone] [data-do=light]", "70")
+    home.until("document.querySelector('[data-control=phone] [data-do=light]').value === '70'")
+    done(phone, "phone")
+    timers = look("/a/timers", size)
+    home.click("[data-control=timers] [data-do=start]")
+    timers.until("document.querySelector('[data-control=timers] li b').innerText.startsWith('4:5')")
+    timers.click("[data-control=timers] [data-do=cancel]")
+    home.until("!document.querySelector('[data-control=timers] li')")
+    done(timers, "timers")
+    home.js("document.querySelector('[data-control=music] .k-now').click()")
+    home.until("location.pathname === '/music'")                    # a tile opens its page
+    music.queue, music.index, music.playing, music.position, music.duration = [], 0, False, 0, 0
+
+
 def test_home_controls_reach_the_phone_and_the_frames(look, place):
     home, frame = look("/", "small phone"), look("/frame")
-    home.until("document.querySelector('#hold').innerText.trim() === 'Pause photos'")
-    home.click("#hold")
-    home.until("document.querySelector('#hold').innerText.trim() === 'Resume photos'")
-    assert place.lights.state()["paused"]
-    home.click("#hold")
-    home.until("document.querySelector('#hold').innerText.trim() === 'Pause photos'")
-    home.fill("#light", "35")
+    home.click("[data-control=photos] [aria-label='Pause photos']")
+    home.until("document.querySelector('[data-control=photos] [data-do=toggle]').ariaLabel === 'Resume photos'")
+    place_wait(lambda: place.lights.state()["paused"])
+    home.click("[data-control=photos] [aria-label='Resume photos']")
+    place_wait(lambda: not place.lights.state()["paused"])
+    home.fill("[data-control=photos] [data-do=light]", "35")
     home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 35)")
-    home.fill("#light", "100")
+    home.fill("[data-control=photos] [data-do=light]", "100")
     home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 100)")
     frame.until("document.querySelector('#time').innerText")
 
@@ -192,13 +258,14 @@ def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
 def test_night_button_dims_the_frame(look, place):
     home, frame = look("/", "small phone"), look("/frame")
     frame.until("document.querySelector('#time').innerText")
-    home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'false'")
-    home.click("#night")
-    home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'true'")
-    assert place.lights.state()["night"]
+    night = "[data-control=photos] [data-do=night]"
+    home.until(f"document.querySelector('{night}').getAttribute('aria-pressed') === 'false'")
+    home.click(night)
+    home.until(f"document.querySelector('{night}').getAttribute('aria-pressed') === 'true'")
+    place_wait(lambda: place.lights.state()["night"])
     frame.until("+getComputedStyle(document.querySelector('#night')).opacity > .3", 8)
-    home.click("#night")
-    home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'false'")
+    home.click(night)
+    home.until(f"document.querySelector('{night}').getAttribute('aria-pressed') === 'false'")
     frame.until("+getComputedStyle(document.querySelector('#night')).opacity < .05", 8)
 
 
@@ -491,7 +558,7 @@ def test_standby_goes_black_and_wakes(look, place):
 
 def test_kiosk_opens_standby(look, place):
     p = look("/a/kiosk")
-    p.click("Show StandBy on it")
+    p.click("#standby")
     p.until("document.body.innerText.includes('StandBy is opening')")
     assert place.phone.state["webview"]["currentUrl"].endswith("/a/standby?screen=phone")
 
