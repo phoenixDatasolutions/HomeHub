@@ -24,6 +24,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - `python tools/run_tests.py` runs all tests in parts at the same time. New tests use the pages in a real browser, with a pretend phone.
 - **Calendar**: your own events, holidays and festivals of 22 countries, and calendars from Google, Apple or Outlook by their iCal link. The home page shows what is next, and the photo frames show the festival or holiday of today under the date.
 - **StandBy**: a bedside screen for a phone or tablet on its charger. Six clock faces to swipe between (digital, floating, flip, analog, sun, words) in eight colours, with the date, the festival of the day, the weather and the next alarm. In the dark it turns red and dim, by the light sensor of a kiosk phone. It can go black after a while and wakes with a tap, a hand over the phone, a bump or a lamp.
+- **StandBy widgets**: swipe left for two widgets next to each other: clock, month with the next event, weather now, the next hours with rain, world clock, to-do list to tick off, air quality with sunrise and sunset. One swipe further are your photos with a clock.
 
 ### Fixed
 

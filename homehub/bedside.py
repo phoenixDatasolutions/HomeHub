@@ -82,3 +82,19 @@ class Bedside:
         if hand or bump or lamp:
             self.stirs += 1
         return hand or bump or lamp
+
+
+# What to ask Open-Meteo for, and what the page makes of the answer.
+FORECAST = {"timezone": "auto", "forecast_days": 5, "hourly": "temperature_2m,weather_code,precipitation_probability",
+            "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day",
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"}
+
+
+def weather(d, text, city="", aqi=None):
+    now, day, hour = d["current"], d["daily"], d.get("hourly") or {"time": []}
+    return {"city": city, "temp": round(now["temperature_2m"]), "feels": round(now["apparent_temperature"]), "code": now["weather_code"], "day": bool(now.get("is_day", 1)),
+            "text": text, "aqi": None if aqi is None else round(aqi), "sunrise": day["sunrise"][0][11:16], "sunset": day["sunset"][0][11:16],
+            "days": [{"date": x, "code": day["weather_code"][i], "high": round(day["temperature_2m_max"][i]), "low": round(day["temperature_2m_min"][i]),
+                      "rain": day["precipitation_probability_max"][i] or 0} for i, x in enumerate(day["time"])],
+            "hours": [{"at": x, "temp": round(hour["temperature_2m"][i]), "code": hour["weather_code"][i], "rain": hour["precipitation_probability"][i] or 0}
+                      for i, x in enumerate(hour["time"][:48]) if hour["temperature_2m"][i] is not None]}

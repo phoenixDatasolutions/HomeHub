@@ -168,6 +168,71 @@ def test_calendar_page_and_frame(look, place):
     a.do("country", "")
 
 
+HOURS = [f"2026-12-{25 + i // 24}T{i % 24:02}:00" for i in range(48)]
+FORECAST = {"current": {"temperature_2m": 27.4, "apparent_temperature": 28.1, "weather_code": 2, "is_day": 1},
+            "daily": {"time": [f"2026-12-{25 + i}" for i in range(5)], "weather_code": [2, 0, 61, 3, 1], "temperature_2m_max": [29, 30, 26, 27, 28], "temperature_2m_min": [14, 15, 17, 16, 14],
+                      "precipitation_probability_max": [5, 0, 80, 20, 0], "sunrise": ["2026-12-25T07:16"] * 5, "sunset": ["2026-12-25T18:00"] * 5},
+            "hourly": {"time": HOURS, "temperature_2m": [14 + 13 * max(0, 1 - abs(i % 24 - 14) / 9) for i in range(48)], "weather_code": [2] * 19 + [61] * 29, "precipitation_probability": [5] * 19 + [70] * 29}}
+
+
+@pytest.fixture
+def bedside_place(place, monkeypatch):
+    """Made-up weather and two things to do."""
+    from homehub.addons import weather
+    monkeypatch.setattr(weather, "fetch_json", lambda url: {"current": {"us_aqi": 142}} if "air-quality" in url else FORECAST)
+    w, lists = place.addons["weather"], place.addons["lists"]
+    w.load({"name": "Ahmedabad", "latitude": 23, "longitude": 72})
+    lists.keep("todo", [{"id": "t1", "text": "Call the plumber", "done": False}, {"id": "t2", "text": "Buy a birthday present for the whole family before Sunday evening", "done": False}])
+    yield place
+    w.facts = None
+    lists.keep("todo", [])
+
+
+WIDGETS = [("clock", "weather"), ("calendar", "hours"), ("world", "todo"), ("air", "calendar")]
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "photo frame", "TV"])
+def test_standby_widgets_fit(look, bedside_place, size):
+    p = look("/a/standby?screen=test", size, zone="Asia/Kolkata", start=at(7, 28))
+    p.until("first === false && S.weather && S.weather.aqi === 142")
+    for left, right in WIDGETS:
+        p.js(f"look({{page: 'widgets', left: '{left}', right: '{right}'}}); show()")
+        p.until(f"at(document.querySelector('#left')) === Object.keys(WIDGETS).indexOf('{left}') && at(document.querySelector('#right')) === Object.keys(WIDGETS).indexOf('{right}')")
+        p.js("new Promise(r => setTimeout(r, 250))")
+        for side, name in (("left", left), ("right", right)):
+            box = f"#{side} [data-w={name}] > div"
+            assert p.js(f"(b => b.scrollHeight <= b.clientHeight + 2 && b.scrollWidth <= b.clientWidth + 2)(document.querySelector('{box}'))"), f"{name} is too large for its half of the {size}"
+            p.fits(box)
+        if size.startswith("hub phone"):
+            p.shot(f"StandBy {left} and {right} on the {size}")
+
+
+def test_standby_widgets_are_kept_and_work(look, bedside_place):
+    bed = bedside_place.addons["standby"].bed
+    bed.change("widgets", {"page": "widgets", "left": "todo", "right": "hours"})
+    p = look("/a/standby?screen=widgets", zone="Asia/Kolkata", start=at(7, 28))
+    p.until("first === false && document.querySelector('#right [data-w=hours]').innerText.includes('Rain likely at 7')")
+    assert p.js("at(document.querySelector('#pages'), true)") == 1         # it opens where it was, and keeps the choice
+    p.js("new Promise(r => setTimeout(r, 600))")
+    assert bed.look("widgets")["left"] == "todo" and bed.look("widgets")["page"] == "widgets"
+    p.click("Call the plumber")
+    p.until("!document.querySelector('#left').innerText.includes('plumber')")
+    assert [i["done"] for i in bedside_place.addons["lists"].items("todo")] == [True, False]
+    p.js("goTo(document.querySelector('#right'), 0)")
+    p.until("L.right === 'clock'")
+
+
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright", "TV"])
+def test_standby_photos(look, place, size):
+    p = look("/a/standby?screen=photos", size)
+    p.until("first === false")
+    p.js("look({page: 'photos'}); show()")
+    p.until("[...document.querySelectorAll('.shot.on img')].length && [...document.querySelectorAll('.shot.on img')].every(i => i.naturalWidth > 100)")
+    p.fits("#over .time", "#over p")
+    p.js("new Promise(r => setTimeout(r, 1700))")
+    p.shot(f"StandBy photos on the {size}")
+
+
 FACES = ["digital", "float", "flip", "analog", "solar", "words"]
 
 
