@@ -1,8 +1,10 @@
 import http.client
+import datetime
 import io
 import json
 import os
 import shutil
+import sys
 import threading
 import time
 import wave
@@ -245,6 +247,56 @@ def test_iphone_photos_in_heic_format(web, hub, camera, monkeypatch):
     monkeypatch.setattr(tools, "HEIC", False)
     photos.scan()
     assert "1 iPhone photo cannot be shown yet" in photos.trouble()
+
+
+def at_noon(day):
+    return time.mktime((day.year, day.month, day.day, 12, 0, 0, 0, 0, -1))
+
+
+def test_photos_of_this_day_in_earlier_years():
+    day = datetime.date(2026, 12, 30)
+    photos = [{"id": n, "taken": at_noon(datetime.date(*d))} for n, d in enumerate([(2025, 12, 30), (2023, 12, 30), (2026, 12, 30), (2023, 12, 29), (2020, 6, 1)])] + [{"id": 9, "taken": 0}]
+    assert {p["id"]: p["ago"] for p in tools.on_this_day([dict(p) for p in photos], day) if "ago" in p} == {0: 1, 1: 3}
+    near = tools.on_this_day([dict(p) for p in photos[2:]], day)
+    assert [(p["id"], p["ago"], p["near"]) for p in near if "ago" in p] == [(3, 3, True)]
+    new_year = tools.on_this_day([{"id": 1, "taken": at_noon(datetime.date(2024, 1, 1))}], day)
+    assert new_year[0]["ago"] == 3 and new_year[0]["near"]                      # the turn of the year 2023
+    leap = tools.years_back(datetime.date(2028, 2, 29))
+    assert leap[datetime.date(2024, 2, 29)] == 4 and leap[datetime.date(2027, 2, 28)] == 1
+    assert tools.on_this_day([], day) == []
+
+
+def test_photo_folder_without_screenshots(web, hub, tmp_path):
+    own = tmp_path / "pictures"
+    own.mkdir()
+    camera = Image.Exif()
+    camera[271] = "Apple"
+    for name, size, exif in (("Screenshot_2024.jpg", (400, 300), None), ("IMG_1.PNG", (390, 844), None), ("IMG_2.jpg", (300, 640), None),
+                             ("IMG_3.jpg", (300, 640), camera), ("IMG_4.jpg", (300, 400), None), ("drawing.png", (400, 300), None)):
+        Image.new("RGB", size).save(own / name, **({"exif": exif} if exif else {}))
+    note = Image.Exif()
+    note.get_ifd(0x8769)[37510] = b"ASCII\0\0\0Screenshot"
+    Image.new("RGB", (300, 400)).save(own / "IMG_5.jpg", exif=note)
+    photos = hub.addons["photos"]
+    hub.save_addon("photos", settings={"folder": str(own)})
+    photos.scan()
+    assert {os.path.basename(p["path"]) for p in photos.found.values()} == {"IMG_3.jpg", "IMG_4.jpg", "drawing.png"}
+    assert photos.shots == 4 and photos.card()["text"] == "4 screenshots left out"
+    web("POST", "/api/addons/photos/add", picture(300, 700))                    # sent on purpose, so it is shown
+    assert len(photos.found) == 4
+    hub.save_addon("photos", settings={"skip_shots": False})
+    photos.scan()
+    assert len(photos.found) == 8 and photos.shots == 0
+    assert len(os.listdir(own)) == 7                                            # nothing is deleted
+
+
+def test_very_many_photos(hub, monkeypatch):
+    photos, today = hub.addons["photos"], datetime.date.today()
+    monkeypatch.setattr(sys.modules[type(photos).__module__], "SHOWN", 50)
+    old = at_noon(next(d for d, y in tools.years_back(today).items() if y == 5))
+    photos.found = {str(n): {"ar": 1, "taken": old if n == 777 else 0, "path": ""} for n in range(1000)}
+    got = photos.photos()
+    assert 50 <= len(got) <= 51 and got == photos.photos() and "777" in [p["id"] for p in got]
 
 
 def test_photos_in_the_persons_own_folder_cannot_be_removed(web, hub, tmp_path):

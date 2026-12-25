@@ -9,6 +9,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 .tile{position:relative;inset:auto;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
 .tile img,.tile video{width:100%;height:100%;object-fit:cover;object-position:50% 32%}.tile video{opacity:0;transition:opacity .5s}.tile video.on{opacity:1}
 .tile span{position:absolute;left:14px;top:12px;font-size:clamp(13px,1.9vmin,20px);text-shadow:0 1px 3px #000c,0 0 12px #000a}
+.tile span b{display:block;font-weight:600;font-size:1.5em;line-height:1.2;color:var(--glow,#fff)}
 .wall .tile,.gallery .tile{animation:rise 1.6s cubic-bezier(.2,.7,.2,1) both}@keyframes rise{from{opacity:0;transform:scale(1.06)}}
 .tile.alone img:first-child{filter:blur(40px) brightness(.55);transform:scale(1.2)}.tile.alone img:nth-child(2),.tile.alone video{object-fit:contain}.clip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(40px) brightness(.5);transform:scale(1.2)}.clip .tile video{opacity:1}.clip .fits video{object-fit:contain}
 .gallery{padding:4.6vmin;gap:3.2vmin;background:linear-gradient(170deg,hsl(var(--tint) 27%),hsl(var(--tint) 11%))}.gallery .tile{border-radius:1.6vmin;box-shadow:0 2vmin 5vmin #0008}
@@ -51,7 +52,15 @@ let S = {}, L = {}, photos = new Map(), clips = [], deck = [], recent = [], past
    A group is as many photos as fill the screen: next to each other on a wide screen, above each other on a tall one. */
 const wide = () => innerWidth >= innerHeight, room = () => wide() ? innerWidth / innerHeight : innerHeight / innerWidth;
 const takes = p => wide() ? p.ar : 1 / p.ar;                      // how much of that room a photo needs
+let turns = 0, yore = [];
+function earlier() {                                              // photos of this day in other years, the more often the more there are
+  const all = S.memories === false ? [] : [...photos.values()].filter(p => p.ago);
+  if (!all.length || ++turns % Math.max(4, Math.round(24 / all.length))) return null;
+  yore = yore.filter(p => photos.has(p.id)); if (!yore.length) yore = shuffle(all);
+  return yore.shift();
+}
 function draw1() {
+  const old = earlier(); if (old) return old;
   if (!deck.length) deck = shuffle([...photos.values()].filter(p => !recent.includes(p.id)));
   if (!deck.length) deck = shuffle([...photos.values()]);
   return deck.shift();
@@ -84,8 +93,9 @@ function picture(p, share = 1) {
   }
   return cache.get(src).then(im => im.cloneNode());
 }
+const ago = p => p.ago && S.memories !== false ? `${p.ago === 1 ? 'A year' : p.ago + ' years'} ago ${p.near ? 'this week' : 'today'}` : '';
 const words = p => [p.taken && new Date(p.taken * 1000).toLocaleDateString([], {day: 'numeric', month: 'long', year: 'numeric'}), p.place].filter(Boolean).join(', ');
-const tile = (p, im, label) => h('div', {class: 'tile', 'data-id': p.id}, im, label && S.captions && words(p) && h('span', {}, words(p)));
+const tile = (p, im, label) => h('div', {class: 'tile', 'data-id': p.id}, im, label && (S.captions && words(p) || ago(p)) && h('span', {}, ago(p) && h('b', {}, ago(p)), S.captions && words(p)));
 
 /* The strongest colour in a photo. The clock gets a light tint of it, the gallery wall a dark one. */
 function tint(im) {
@@ -273,7 +283,7 @@ async function awake() { try { await navigator.wakeLock?.request('screen'); } ca
 addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
 async function load() {
   const d = await get('/api/frame'), before = photos.size + clips.length;
-  clips = d.photos.filter(p => p.video); photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
+  clips = d.photos.filter(p => p.video); yore = []; photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   const some = photos.size + clips.length; $('#empty').hidden = some > 0; $('#addr').textContent = location.host + '/a/photos';
   world(d.clocks); special(d); lights(d.screens); settings(d.settings); notice(d.notice);
   if (!some) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);

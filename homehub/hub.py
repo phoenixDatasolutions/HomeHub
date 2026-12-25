@@ -13,6 +13,7 @@ import traceback
 
 from .addon import Addon, HubError, MusicSource, PhotoSource, Setting
 from .backup import Backups
+from .tools import on_this_day
 
 LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
 
@@ -22,6 +23,7 @@ HUB_SETTINGS = [
     Setting("seconds", "Seconds per photo", "number", 14, low=4, high=3600),
     Setting("clock", "Clock on the photos", "toggle", True),
     Setting("captions", "Date and place on the photos", "toggle", True),
+    Setting("memories", "On this day: photos from earlier years more often", "toggle", True),
     Setting("night", "Dim the photos at night", "toggle", True),
     Setting("night_level", "How dark at night", "choice", "dim", choices=[["soft", "Slightly dim"], ["dim", "Dim"], ["dark", "Very dark"], ["black", "Black"]]),
     Setting("night_from", "Dim from (hour)", "number", 22, low=0, high=23.75),
@@ -465,7 +467,7 @@ class Hub:
             for p in self._guard(a, a.photos, []) or []:
                 if videos or not p.get("video"):
                     out.append(dict(p, id=a.id + "/" + p["id"]))
-        return out
+        return on_this_day(out)
 
     def clocks(self):
         return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]
