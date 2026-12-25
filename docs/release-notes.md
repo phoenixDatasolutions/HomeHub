@@ -4,13 +4,12 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
-New in 0.3.0:
-- **StandBy**, a bedside screen for a phone or tablet on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap.
-- Swipe on for widgets (month, weather, next hours, world clock, to-do list, air and sun, music, battery), your photos, and timers with a stopwatch and alarms.
-- Snooze an alarm for 10 minutes.
-- A calendar with your own events, the holidays and festivals of 22 countries, and Google, Apple or Outlook calendars by their link.
+New in 0.4.0:
+- **iPhone photos** in HEIC format are shown straight from the folder. Nothing to convert, nothing to install.
+- **Videos** (MP4 and MOV) play now and then between the photos, always without sound.
+- **Live Photos** move for a moment. Keep the photo and its short video in the same folder, with the same name.
 
-Alarms ring only after you set one.
+Both can be switched off in the settings. A screen that cannot play a video shows the next picture instead.
 
 **To update:** put your folder `data` next to the new version. Your settings and photos stay.
 
