@@ -151,7 +151,7 @@ class Page:
             raise AssertionError((r["exceptionDetails"].get("exception") or {}).get("description", "Script error") + "\nin: " + code[:200])
         return r["result"].get("value")
 
-    def until(self, code, seconds=6):
+    def until(self, code, seconds=12):
         """Wait until something is true on the page. Much quicker and surer than sleeping."""
         end = time.time() + seconds
         while True:

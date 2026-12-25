@@ -27,7 +27,7 @@ class Bedside:
                 self.data.update(json.load(f))
         except (OSError, ValueError):
             pass
-        self.stirs, self.last = 0, None
+        self.stirs, self.last, self.felt = 0, None, 0
 
     def save(self):
         with open(self.file + ".tmp", "w", encoding="utf-8") as f:
@@ -74,7 +74,8 @@ class Bedside:
         """Sensors of the phone: a hand over it, a bump against the table or a lamp that goes on wakes the screen."""
         now = {"light": light, "near": near, "push": push}
         was, self.last = self.last, now
-        if not was:
+        fresh, self.felt = time.time() - self.felt < 15, time.time()        # what it felt long ago says nothing about now
+        if not was or not fresh:
             return False
         hand = near is not None and was["near"] is not None and near < 1 <= was["near"]
         bump = bool(push and was["push"]) and max(abs(a - b) for a, b in zip(push, was["push"])) > .5

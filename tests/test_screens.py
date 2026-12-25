@@ -2,6 +2,7 @@
 import io
 import json
 import threading
+import time
 
 import pytest
 from PIL import Image
@@ -404,9 +405,12 @@ def test_standby_goes_black_and_wakes(look, place):
     place.addons["standby"].bed.change("phone", {"sleep": 1, "sleep_when": "always"})
     p = look("/a/standby?screen=phone")
     p.until("S && L.sleep === 1")
+    felt = place.phone.felt
     p.js("touched -= 61000")
     p.until("asleep()")
-    p.js("new Promise(r => setTimeout(r, 2500))")
+    end = time.time() + 20
+    while place.phone.felt < felt + 2 and time.time() < end:           # the hub knows how the phone lies
+        time.sleep(.1)
     assert p.js("asleep()")
     place.phone.state["sensors"]["proximity"] = 0       # a hand over the phone
     p.until("!asleep()")

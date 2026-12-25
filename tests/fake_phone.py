@@ -14,7 +14,7 @@ PICTURE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlE
 
 class FakePhone:
     def __init__(self):
-        self.asked, self.down = [], False
+        self.asked, self.down, self.felt = [], False, 0
         self.state = copy.deepcopy(NEW)
         me = self
 
@@ -55,6 +55,7 @@ class FakePhone:
         if path in ("/api/status", "/api/health"):
             return s
         if path == "/api/sensors":
+            self.felt += 1
             return s["sensors"]
         self.asked.append((path, body))
         if path == "/api/brightness":
