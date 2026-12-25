@@ -4,6 +4,9 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
+New in 0.7.2:
+- StandBy held upright: the digits stay in the middle, and the 6 and 9 have a smooth curve.
+
 New in 0.7.1:
 - **Fixed:** after switching the screen of a kiosk phone off and on, it could stay dark. The light now comes back as it was.
 
