@@ -45,7 +45,8 @@ class Kiosk(Addon):
         battery, screen = d.get("battery") or {}, d.get("screen") or {}
         return {"battery": battery.get("level"), "charging": bool(battery.get("charging")), "warm": battery.get("temperature"),
                 "brightness": screen.get("brightness"), "on": screen.get("on") is not False, "volume": (d.get("audio") or {}).get("volume"),
-                "follow": bool((d.get("autoBrightness") or {}).get("enabled")), "lux": (d.get("sensors") or {}).get("light")}
+                "follow": bool((d.get("autoBrightness") or {}).get("enabled")), "lux": (d.get("sensors") or {}).get("light"),
+                "storage": (d.get("storage") or {}).get("usedPercent")}
 
     # -- in the background -----------------------------------------------------
     def watch(self, run):
@@ -97,9 +98,14 @@ class Kiosk(Addon):
             self.data.set("before", None)
             if seen["brightness"] == before["night"]:       # otherwise somebody chose another brightness, so leave it
                 if before["follow"]:
-                    self.ask("/api/autoBrightness/enable", {"min": 10, "max": 100})
+                    self.follow(before["brightness"])
                 elif before["brightness"] is not None:
                     self.light(before["brightness"], False)
+
+    def follow(self, start=None):
+        """The phone keeps its last brightness until the light changes, so never start from a dark one."""
+        self.ask("/api/brightness", {"value": start if start and start > 10 else 45})
+        self.ask("/api/autoBrightness/enable", {"min": 10, "max": 100})
 
     def light(self, value, follow):
         if follow:                      # or the phone would change it right back
@@ -122,7 +128,9 @@ class Kiosk(Addon):
             return s or ""
         if s["battery"] is not None and s["battery"] <= LOW and not s["charging"]:
             return f"battery at {s['battery']}%, not charging"
-        return "the battery is hot" if (s["warm"] or 0) >= 46 else ""
+        if (s["warm"] or 0) >= 46:
+            return "the battery is hot"
+        return f"storage is {s['storage']}% full" if (s["storage"] or 0) >= 90 else ""
 
     @route("GET", "status")
     def get_status(self, req):
@@ -139,7 +147,7 @@ class Kiosk(Addon):
         if "brightness" in b:
             self.light(b["brightness"], self.status()["follow"])
         if "follow" in b:
-            self.ask("/api/autoBrightness/" + ("enable" if b["follow"] else "disable"), {"min": 10, "max": 100} if b["follow"] else {})
+            self.follow() if b["follow"] else self.ask("/api/autoBrightness/disable", {})
         if "on" in b:
             self.ask("/api/screen/" + ("on" if b["on"] else "off"), {})
 

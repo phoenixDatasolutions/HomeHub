@@ -459,7 +459,7 @@ def test_phone_light_goes_down_at_night_and_comes_back(hub, phone):
     assert len(asked) == 2                      # once is enough
     hub.lights.command({"night": False})
     k.look()
-    assert s["autoBrightness"]["enabled"]
+    assert s["autoBrightness"]["enabled"] and s["screen"]["brightness"] == 70       # not still at the 5 of the night
     # A brightness somebody picked during the night is left alone.
     s["autoBrightness"]["enabled"] = False
     hub.lights.command({"night": True})
@@ -523,6 +523,9 @@ def test_status_collects_trouble(hub, phone):
     s["battery"] = {"level": 12, "charging": False}
     k.look()
     assert hub.addons["status"].troubles() == ["Kiosk phone: battery at 12%, not charging"]
+    s["battery"], s["storage"] = {"level": 90, "charging": True}, {"usedPercent": 93}
+    k.look()
+    assert hub.addons["status"].troubles() == ["Kiosk phone: storage is 93% full"]
 
 
 def test_messages(web, hub):

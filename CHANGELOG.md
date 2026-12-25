@@ -29,3 +29,5 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - Text in place of a number no longer gives "Something went wrong".
 - The kiosk phone no longer shows "None%" when it does not know its battery.
 - The song bar on the photo frame no longer covers the clock on narrow screens.
+- The kiosk phone no longer stays dark when automatic brightness comes back in the morning.
+- Status also warns when the storage of the kiosk phone is almost full.
