@@ -13,8 +13,8 @@ run = {"server": None, "hub": None}
 class Device:
     port = PORT
 
-    def __init__(self, java, store):
-        self.java, self.store = java, store
+    def __init__(self, java, store, wifi):
+        self.java, self.store, self.wifi = java, store, wifi
         self.defaults = {"shared": False, "start": "welcome", "boot": True}
 
     def ask(self, path, body=None):
@@ -71,14 +71,14 @@ def start(java, code, data):
         return PORT
     if code not in sys.path:
         sys.path.insert(0, code)
-    from homehub.hub import Hub
+    from homehub.hub import Hub, Store
     try:
         if java.canHeic():
             iphone_photos(java)
     except Exception as e:
         print("HEIC photos are not possible:", e)
     hub = Hub(os.path.join(data, "hub"))
-    hub.device = Device(java, hub.store("thisphone_app"))
+    hub.device = Device(java, hub.store("thisphone_app"), Store(os.path.join(data, "wifi.json")))      # next to the hub's folder, so it is in no backup
     run["hub"] = hub
     hub.load_addons()
     serve()

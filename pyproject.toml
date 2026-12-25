@@ -16,7 +16,7 @@ dependencies = [
 dynamic = ["version"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "segno"]
 
 [project.scripts]
 homehub = "homehub.__main__:main"

@@ -5,6 +5,8 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 **Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
 New in 0.7.2:
+- Backups now have the calendar and the looks of StandBy too.
+- Pages bridge a short gap in the Wi-Fi without an error.
 - StandBy held upright: the digits stay in the middle, and the 6 and 9 have a smooth curve.
 
 New in 0.7.1:

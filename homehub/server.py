@@ -295,7 +295,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 
     def get_api_settings(self, req):
-        return dict(self.hub.describe(), address=self.hub_address(req), backups=self.hub.backups.list())
+        here = re.sub(r":\d+$", "", req.headers.get("Host") or "") in ("localhost", "127.0.0.1", "[::1]", "")
+        shared = not here or self.server.server_address[0] not in ("127.0.0.1", "::1")      # by another name it did get here, so that works
+        return dict(self.hub.describe(), address=self.hub_address(req) if shared else "", backups=self.hub.backups.list())
 
     def post_api_settings(self, req):
         self.hub.save_hub_settings(req.json())
