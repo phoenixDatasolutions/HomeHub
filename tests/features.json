@@ -1,0 +1,19 @@
+{
+  "Pages on every screen size": "test_page_fits|test_frame_fits|test_pages|test_all_built_in",
+  "World clock": "clock|city",
+  "Brightness and controls": "screen_controls|mute|home_controls|phone_buttons",
+  "Night mode": "night|light_sensor",
+  "Alarms": "alarm",
+  "Timers and sleep timer": "timer",
+  "Photos": "photo|picture",
+  "Music": "music|queue|track|song",
+  "Messages": "message",
+  "Hub phone": "kiosk|phone",
+  "Status and warnings": "status|trouble",
+  "Links and lists": "links|lists",
+  "Backups": "backup",
+  "Printing": "print",
+  "Settings and security": "settings|secret|key|header|web_sites|network_folder|web_folder|damaged|limits",
+  "Add-ons and test page": "addon|test_page|live_events|icons|address",
+  "Other": ""
+}

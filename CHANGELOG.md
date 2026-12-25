@@ -20,6 +20,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Backups:** settings, lists and keys are saved every day in `data/backups`, the last 14 are kept, and the settings page puts one back. Photos and music are not included.
 - **World clock** on the home page and the photo frames, starting with Ahmedabad, New York, Los Angeles and London. Search, add, remove and reorder up to eight cities in the settings. Summer time is always right, and it says when it is yesterday or tomorrow there.
 - Add-ons can put clocks on the photo frames with `clocks()`, and use a list of cities as a setting.
+- **Tests** page (switch it on in Settings): every feature with its tests, what failed and why, pictures of the screens, and a simulator that shows any page at the size of a phone, tablet, photo frame, computer or TV.
+- `python tools/run_tests.py` runs all tests in parts at the same time. New tests use the pages in a real browser, with a pretend phone.
 
 ### Fixed
 
@@ -31,3 +33,4 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - The song bar on the photo frame no longer covers the clock on narrow screens.
 - The kiosk phone no longer stays dark when automatic brightness comes back in the morning.
 - Status also warns when the storage of the kiosk phone is almost full.
+- The photo frame was a few pixels wider than the screen, which showed as a light line at the edge of touch screens.

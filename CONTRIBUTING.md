@@ -6,7 +6,8 @@ Thank you for helping. The easiest way to add something is an add-on: see [docs/
 git clone https://github.com/phoenixDatasolutions/HomeHub
 cd HomeHub
 python -m pip install -e ".[dev]"
-python -m pytest
+python tools/run_tests.py        # everything, in parts at the same time; needs Chrome, Edge or Chromium for the screens
+python -m pytest -k night        # some of them
 python -m homehub --only-this-computer
 ```
 

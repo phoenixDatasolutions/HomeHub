@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tests</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 13l5 5L20 6' fill='none' stroke='%2322a565' stroke-width='4'/></svg>">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#10161f);--card:light-dark(#fff,#1a222e);--ink:light-dark(#17212e,#e9eef5);--soft:light-dark(#566375,#9aa8ba);--line:light-dark(#d5dce4,#2c3848);--good:light-dark(#13713f,#5fd394);--bad:light-dark(#b3261e,#ff8a80);--blue:light-dark(#1d5fbf,#8ab8ff)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:0 auto;padding:20px 18px 60px}
+a{color:var(--blue)}h1{font-size:clamp(28px,6vw,44px);line-height:1.1;margin:18px 0 6px;font-weight:650;letter-spacing:-.02em}h2{font-size:21px;margin:38px 0 12px}p{margin:0 0 12px;color:var(--soft);max-width:70ch}
+button,select{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}button.main{background:var(--blue);color:light-dark(#fff,#0c1a2e);border-color:transparent}button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.good{color:var(--good)}.bad{color:var(--bad)}.soft{color:var(--soft)}
+#features{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px;align-items:start}details{background:var(--card);border:1px solid var(--line);border-radius:10px}details.bad{border-color:var(--bad);color:inherit;grid-column:1/-1}
+summary{display:flex;justify-content:space-between;gap:12px;min-height:46px;align-items:center;padding:0 14px;cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}
+details ul{list-style:none;margin:0;padding:0 14px 12px}li{padding:5px 0;display:grid;grid-template-columns:22px 1fr auto;gap:6px;font-size:14.5px;border-top:1px solid var(--line)}li small{color:var(--soft)}pre{grid-column:1/-1;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;color:var(--bad)}
+#stage{margin-top:14px;overflow:hidden}#glass{position:relative;background:#05070a;border-radius:16px;padding:12px;width:max-content;transform-origin:0 0}#glass iframe{display:block;border:0;border-radius:5px;background:#000}
+#shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px}figure{margin:0}figure img{width:100%;height:170px;object-fit:contain;background:#05070a;border-radius:8px;display:block}figcaption{font-size:14px;color:var(--soft);margin-top:4px}
+#note{min-height:24px;margin-top:8px}
+</style></head><body><main>
+<a href="/">Back to the hub</a>
+<h1 id="title">Tests</h1><p id="about">Loading the last results.</p>
+<div class="line"><button class="main" id="run">Run all tests</button></div><div id="note" role="status" class="soft"></div>
+<section id="step" hidden><h2>Live hub and repository</h2><div id="steps"></div></section>
+<h2>Features</h2><div id="features"></div>
+<h2>Try a page on another screen</h2><p>This is the real page, shown at the size of that screen. Buttons work.</p>
+<div class="line"><select id="page" aria-label="Page"></select><span class="line" id="sizes"></span></div><div id="stage"><div id="glass"><iframe title="Simulated screen"></iframe></div></div>
+<section id="pics" hidden><h2>Screens in the last test</h2><div id="shots"></div></section>
+</main><script>
+const $=s=>document.querySelector(s),API=location.pathname.startsWith('/a/')?'/api/addons/tests/':'/api/tests/';
+const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,b]of Object.entries(p)){if(b==null||b===false)continue;a.startsWith('on')?e.addEventListener(a.slice(2),b):a in e?e[a]=b:e.setAttribute(a,b)}e.append(...k.flat().filter(x=>x!=null&&x!==false));return e};
+const many=(n,w)=>n+' '+w+(n===1?'':'s'),ago=t=>{const m=Math.round((Date.now()/1000-t)/60);return m<1?'just now':m<60?many(m,'minute')+' ago':m<1440?many(Math.round(m/60),'hour')+' ago':many(Math.round(m/1440),'day')+' ago'};
+let shown='',R=null;
+function draw(d){
+  const r=d.results;$('#run').disabled=!d.can_run||!!d.running;$('#run').textContent=d.running?'Tests are running':'Run all tests';
+  if(!d.can_run)$('#note').textContent='The tests come with the source code from GitHub, not with this download.';
+  const s=$('#step');s.hidden=!d.step;if(d.step)$('#steps').replaceChildren(h('p',{className:d.step.good?'good':'bad'},d.step.text),d.step.rows.length?h('details',{},h('summary',{},'What is where',h('span',{className:'soft'},many(d.step.rows.length,'part'))),h('ul',{},d.step.rows.map(x=>h('li',{},h('span',{className:x.ok?'good':'bad'},x.ok?'✓':'✕'),x.name,h('small',{},x.note||''))))):'');
+  if(!r){$('#about').textContent=d.running?'The first run takes about a minute.':'The tests have not run here yet.';return}
+  if(shown===String(r.finished))return;shown=String(r.finished);
+  const t=$('#title'),wrong=r.failed+r.lost+r.trouble.length;t.className=r.good?'good':'bad';
+  t.textContent=r.good?`All ${r.total-r.skipped} tests passed`:wrong?`${many(wrong,'test')} of ${r.total+r.lost} failed`:`No test yet for ${r.missing.join(', ')}`;
+  $('#about').textContent=`Ran ${ago(r.finished)} in ${Math.round(r.took)} seconds.${r.skipped?' '+many(r.skipped,'test')+' skipped.':''}${r.version?' Version '+r.version+'.':''}`;
+  const n=f=>f.tests.filter(x=>!x.ok).length;
+  $('#features').replaceChildren(...r.trouble.map(x=>h('details',{className:'bad',open:true},h('summary',{},'Tests that could not start'),h('ul',{},h('li',{},h('pre',{},x))))),...r.features.slice().sort((a,b)=>(n(b)||!b.tests.length)-(n(a)||!a.tests.length)).map(f=>{const bad=n(f),skip=f.tests.filter(x=>x.skipped).length;
+    return h('details',{className:bad||!f.tests.length?'bad':'',open:!!bad},h('summary',{},f.name,h('span',{className:bad||!f.tests.length?'bad':'good'},!f.tests.length?'No test yet':bad?`${bad} failed`:`${f.tests.length-skip} passed`+(skip?`, ${skip} skipped`:''))),
+      h('ul',{},f.tests.map(x=>h('li',{},h('span',{className:x.skipped?'soft':x.ok?'good':'bad','aria-label':x.skipped?'Skipped':x.ok?'Passed':'Failed'},x.skipped?'–':x.ok?'✓':'✕'),x.name,h('small',{},x.time+' s'),x.why&&h('pre',{className:x.ok?'soft':''},x.why)))))}));
+  $('#pics').hidden=!r.shots.length;$('#shots').replaceChildren(...r.shots.map(x=>{const u=API+'shot?name='+encodeURIComponent(x)+'&t='+r.finished;return h('figure',{},h('a',{href:u,target:'_blank'},h('img',{src:u,loading:'lazy',alt:''})),h('figcaption',{},x))}));
+}
+const load=async()=>{try{const r=await fetch(API+'results',{cache:'no-store'}),d=await r.json();if(!r.ok)throw 0;if(!R)pages(d.pages);R=d;draw(d)}catch(e){$('#note').textContent='The hub does not answer.'}clearTimeout(load.t);load.t=setTimeout(load,R&&R.running?2000:20000)};
+$('#run').onclick=async()=>{$('#run').disabled=true;const r=await fetch(API+'run',{method:'POST',headers:{'X-Hub':'1','X-PH':'1','Content-Type':'application/json'},body:'{}'}),t=await r.text();$('#note').textContent=r.ok?'Running. This takes about a minute, and the page updates by itself.':(()=>{try{return JSON.parse(t).error}catch(e){return t}})();load()};
+/* ---- simulator ---- */
+const SIZES=[['Hub phone',900,405],['Upright',405,900],['Small phone',360,640],['Tablet',1280,800],['Photo frame',1024,600],['Computer',1366,768],['TV',1920,1080]];let size=SIZES[0];
+const f=$('iframe'),fit=()=>{const w=size[1]+24,k=Math.min(1,$('#stage').clientWidth/w,760/(size[2]+24));f.width=size[1];f.height=size[2];$('#glass').style.transform=`scale(${k})`;$('#stage').style.height=(size[2]+24)*k+'px'};
+$('#sizes').append(...SIZES.map(s=>h('button',{'aria-pressed':String(s===size),title:s[1]+' by '+s[2],onclick:e=>{size=s;for(const b of $('#sizes').children)b.setAttribute('aria-pressed',b===e.currentTarget);fit()}},s[0])));
+function pages(p){$('#page').append(...p.map(([u,n])=>h('option',{value:u},n)));$('#page').onchange=()=>{f.src=$('#page').value};f.src=p[0][0]}
+addEventListener('resize',fit);fit();load();
+</script></body></html>
