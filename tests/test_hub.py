@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -57,6 +58,7 @@ def web(hub):
         c.close()
         r.data = json.loads(data) if r.getheader("Content-Type") == "application/json" else data
         return r
+    ask.address = server.server_address
     yield ask
     server.shutdown()
 
@@ -468,6 +470,16 @@ def test_example_addon(tmp_path):
     h.load_addons()
     h.save_addon("countdown", settings={"day": time.strftime("%Y-%m-%d", time.localtime(time.time() + 10 * 86400)), "what": "Trip"})
     assert next(c for c in h.cards() if c["id"] == "countdown")["value"] == "10 days"
+
+
+def test_a_closed_screen_is_noticed_at_once(hub, web):
+    """Without this the hub thought for up to half a minute that the photo frame is open, and could send the music there."""
+    with socket.create_connection(web.address, timeout=10) as s:
+        s.sendall(b"GET /api/events?id=a&name=A&kind=frame HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+        until(lambda: [x["kind"] for x in hub.screens()] == ["frame"])
+        time.sleep(3)
+        assert hub.screens(), "a quiet screen stays"
+    until(lambda: not hub.screens(), 5)
 
 
 def test_live_events(hub, web):

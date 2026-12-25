@@ -345,16 +345,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Connection", "close")
             self.common({})
+            quiet = 0
             while True:
                 try:
-                    event, data = q.get(timeout=15)
+                    event, data = q.get(timeout=2)
                     text = f"event: {event}\ndata: {json.dumps(data)}\n\n"
                 except queue.Empty:
+                    if self.left():
+                        return
+                    quiet += 1
+                    if quiet < 8:
+                        continue
                     text = ": still here\n\n"
+                quiet = 0
                 self.wfile.write(text.encode())
                 self.wfile.flush()
         finally:
             self.hub.disconnect(q)
+
+    def left(self):
+        """Has the page been closed? Without a look, the hub would notice only when it writes, and music could go to a frame that is gone."""
+        try:
+            self.connection.setblocking(False)
+            return self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (BlockingIOError, InterruptedError):
+            return False                        # still open, it just has nothing to say
+        except OSError:
+            return True
+        finally:
+            self.connection.settimeout(self.timeout)
 
 
 class Server(http.server.ThreadingHTTPServer):
