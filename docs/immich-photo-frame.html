@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Immich photo frame for any screen, without Docker | Home Hub</title>
+<meta name="description" content="Show your Immich favourites or an album on a tablet, TV or old phone: the API key permissions, the setup, and how it compares with other Immich frames.">
+<meta name="robots" content="max-image-preview:large">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="canonical" href="https://phoenixdatasolutions.github.io/HomeHub/immich-photo-frame.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Home Hub">
+<meta property="og:title" content="An Immich photo frame for any screen at home">
+<meta property="og:description" content="Show your Immich favourites or an album on a tablet, TV or old phone: the API key permissions, the setup, and how it compares with other Immich frames.">
+<meta property="og:url" content="https://phoenixdatasolutions.github.io/HomeHub/immich-photo-frame.html">
+<meta property="og:image" content="https://phoenixdatasolutions.github.io/HomeHub/frame.jpg">
+<meta property="og:image:alt" content="Photos from Immich side by side on a photo frame, with a large clock">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "Article", "headline": "An Immich photo frame for any screen at home", "description": "Show your Immich favourites or an album on a tablet, TV or old phone: the API key permissions, the setup, and how it compares with other Immich frames.", "image": "https://phoenixdatasolutions.github.io/HomeHub/frame.jpg", "datePublished": "2026-12-25", "dateModified": "2026-12-25", "mainEntityOfPage": "https://phoenixdatasolutions.github.io/HomeHub/immich-photo-frame.html", "author": {"@type": "Organization", "name": "Phoenix Solutions", "url": "https://github.com/phoenixDatasolutions"}, "publisher": {"@type": "Organization", "name": "Phoenix Solutions"}}, {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home Hub", "item": "https://phoenixdatasolutions.github.io/HomeHub/"}, {"@type": "ListItem", "position": 2, "name": "Immich photo frame"}]}]</script>
+</head>
+<body>
+<nav aria-label="Main"><a href="./">Home Hub</a><a href="./#download">Download</a><a href="https://github.com/phoenixDatasolutions/HomeHub">GitHub</a></nav>
+<main>
+<h1>An Immich photo frame for any screen at home</h1>
+<p>If your photos are in <a href="https://immich.app">Immich</a>, a spare tablet, phone or TV can show them all day. Home Hub reads them from your Immich server and shows them in any browser. It only reads: nothing in your library is changed.</p>
+<img src="frame.jpg" width="1200" height="540" alt="Photos from Immich side by side on a photo frame, with a large clock">
+<h2>Connect Home Hub to Immich</h2>
+<ol><li><a href="./#download">Install Home Hub</a>. On Windows it is a download without Docker. On a server, there is a Docker setup.</li>
+<li>In Immich, open <b>Account settings</b>, <b>API keys</b>, and make a key with only these permissions: <code>asset.read</code>, <code>asset.view</code> and <code>album.read</code>.</li>
+<li>In Home Hub, open <b>Settings</b>, switch on <b>Immich</b>, and fill in the address of your server, such as <code>http://192.168.1.10:2283</code>, and the key.</li>
+<li>Choose what to show: your favourites, one album, or everything.</li>
+<li>Open the address of Home Hub on the spare screen, go to <b>Photo frame</b> and tap it for full screen.</li></ol>
+<h2>What it does with your photos</h2>
+<ul><li>Photos of the same moment are put side by side, so portrait photos fill a wide screen.</li>
+<li>Photos of this day in the last 15 years come by more often, with "3 years ago today" on them.</li>
+<li>Screenshots are left out. You can switch that off.</li>
+<li>Photos from a folder and photos sent from a phone can be mixed in.</li></ul>
+<h2>Home Hub, ImmichFrame or Immich Kiosk?</h2>
+<p><a href="https://github.com/immichFrame/ImmichFrame">ImmichFrame</a> and <a href="https://github.com/damongolding/immich-kiosk">Immich Kiosk</a> are made only for Immich. If a slideshow from Immich is all you want, look at them first.</p>
+<p>Home Hub makes sense when the same screen should do more: <a href="old-phone-bedside-clock.html">a bedside clock</a>, music, timers, a shopping list and a calendar. It also suits you if some photos are in a folder, or if you want to run it on a Windows PC without Docker. For now, videos and Live Photos play from a folder, not yet from Immich.</p>
+<h2>If no photos appear</h2>
+<ul><li>Check that the computer with Home Hub can open the address of Immich in its own browser.</li>
+<li>Check that the API key has the three permissions above.</li>
+<li>With favourites chosen, mark a few photos as favourite in Immich.</li>
+<li>With one album chosen, type its name as it is in Immich.</li></ul>
+<h2>Get Home Hub</h2>
+<p>Free and open source, for Windows, macOS, Linux and Docker. No account.</p>
+<p><a class="button" href="./#download">Download Home Hub</a></p>
+<h2>More guides</h2>
+<ul><li><a href="old-tablet-photo-frame.html">Old tablet as a photo frame</a></li><li><a href="old-phone-bedside-clock.html">Old phone as a bedside clock</a></li></ul>
+</main>
+<footer><span>Home Hub by Phoenix Solutions, MIT licence. Updated 25 December 2026.</span><a href="https://github.com/phoenixDatasolutions/HomeHub">Source code</a><a href="https://github.com/phoenixDatasolutions/HomeHub/issues">Report a problem</a></footer>
+</body>
+</html>
