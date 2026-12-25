@@ -2,7 +2,7 @@
 
 Turn an old tablet, phone, TV or laptop into a **digital photo frame**, music player and home screen. It is free, runs on your own computer, needs no account or subscription, and you can build on it.
 
-**[Website and download](https://phoenixdatasolutions.github.io/HomeHub/)**
+**[Website and download](https://phoenixdatasolutions.github.io/HomeHub/)** | **[How to use it, with pictures](https://phoenixdatasolutions.github.io/HomeHub/how-to-use.html)**
 
 ![A photo frame with a wooden boathouse on a mountain lake, and a large clock over the photo](docs/frame.jpg)
 
