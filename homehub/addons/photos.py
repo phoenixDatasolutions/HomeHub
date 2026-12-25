@@ -42,14 +42,18 @@ def look_at(path):
 
 class Photos(PhotoSource):
     id = "photos"
-    name = "Photos on this computer"
+    name = "Your photos"
     about = "Shows the pictures in a folder, and lets anyone at home add photos from their phone."
     page = "photos.html"
+    short = "From your phone, or from a folder"
     settings = [Setting("folder", "Extra folder with photos", "folder", help="For example D:\\Pictures or /home/me/Pictures. Subfolders count too. "
                                                                    "Nothing in it is ever changed."),
                 Setting("videos", "Show videos too, without sound", "toggle", True),
                 Setting("skip_shots", "Leave out screenshots", "toggle", True),
                 Setting("live", "Live Photos move for a moment", "toggle", True)]
+
+    def summary(self):
+        return self.card()["value"]
 
     def start(self):
         self.found, self.unread, self.shots, self.run = {}, 0, 0, object()

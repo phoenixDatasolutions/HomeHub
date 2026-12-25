@@ -113,6 +113,20 @@ For videos, give the entry `"video": seconds` and return the path of an MP4 or M
 
 Base the class on `MusicSource`. `search(text)` returns tracks, `open_link(link)` turns a pasted link into one.
 
+Your source gets a line on the music page by itself, with its switch and its settings. These make the line more useful, and all of them are optional:
+
+```python
+icon = "disc"                                           # one of the icons in homehub/web/hub.js
+short = "Songs, albums and playlists"                   # a few words under the name
+sites = (("My service", "https://music.example.com"),)  # buttons that open the place where people find a link
+hosts = ("music.example.com",)                          # a pasted link from here offers to switch your source on
+
+def summary(self):                                      # what the line says while it is on
+    return "12 songs"
+```
+
+A `PhotoSource` gets the same line on the page with the photos.
+
 If the browser can play an address by itself, you are done:
 
 ```python

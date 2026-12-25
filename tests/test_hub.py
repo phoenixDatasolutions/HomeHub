@@ -499,15 +499,42 @@ def test_a_closed_screen_is_noticed_at_once(hub, web):
     until(lambda: not hub.screens(), 5)
 
 
+def wait_for(q, kind, seconds=5):
+    """The next event of this kind. Add-ons work in the background and send events of their own at any time, so skip those."""
+    end = time.time() + seconds
+    while True:
+        event, data = q.get(timeout=max(.01, end - time.time()))
+        if event == kind:
+            return data
+
+
 def test_live_events(hub, web):
     q = hub.connect("a", "A", "frame")
-    while not q.empty():
-        q.get()
+    hub.emit("photos", {})              # as when the first look through the photo folder ends just now
     web("POST", "/api/frame/step", {"by": 1})
-    event = q.get(timeout=2)
-    while event[0] == "photos":         # the first look through the photo folder may end just now
-        event = q.get(timeout=2)
-    assert event == ("step", {"by": 1})
+    assert wait_for(q, "step") == {"by": 1}
+
+
+def test_where_the_data_is(hub, web, monkeypatch):
+    """Only somebody who sits at the computer gets to see and open the folder."""
+    opened = []
+    monkeypatch.setattr(os, "startfile", opened.append, raising=False)
+    assert web("GET", "/api/settings").data["folder"] == hub.dir
+    assert web("POST", "/api/folder", {}).status == (200 if os.name == "nt" else 403) and opened == [hub.dir] * (os.name == "nt")
+    hub.device = object()               # in the Android app nobody can open it
+    assert web("GET", "/api/settings").data["folder"] == ""
+
+
+def test_sources(hub, web):
+    hub.save_addon("immich", on=True, settings={"address": "http://127.0.0.1:9", "key": "very-secret"})
+    r = web("GET", "/api/sources?kind=photos")
+    assert {s["id"] for s in r.data} == {"photos", "immich", "included"} and "very-secret" not in json.dumps(r.data)
+    music = {s["id"]: s for s in web("GET", "/api/sources?kind=music").data}
+    assert set(music) == {"music_folder", "radio", "spotify", "youtube"} and not music["youtube"]["on"] and "music.youtube.com" in music["youtube"]["hosts"]
+    web("POST", "/api/addons/radio/add", {"name": "Jazz", "url": "http://127.0.0.1:9/a"})
+    assert next(s["text"] for s in web("GET", "/api/sources?kind=music").data if s["id"] == "radio") == "1 station"
+    assert [t["source"] for t in web("GET", "/api/music/search?q=&source=radio").data] == ["radio"] and web("GET", "/api/music/search?q=&source=music_folder").data == []
+    assert web("GET", "/api/sources?kind=nonsense").status == 404 and web("GET", "/api/sources").status == 404
 
 
 def test_numbers_have_limits_and_plain_messages(web, hub):
@@ -571,9 +598,10 @@ def test_screen_controls(web, hub):
     q = hub.connect("a", "A", "frame")
     while not q.empty():
         q.get()
+    hub.emit("status", {})              # as when an add-on that looks after the devices reports just now
     assert web("POST", "/api/screens", {"brightness": 40, "paused": True}).status == 200
-    event, data = q.get(timeout=2)
-    assert event == "screens" and data["brightness"] == 40 and data["paused"]
+    data = wait_for(q, "screens")
+    assert data["brightness"] == 40 and data["paused"]
     assert web("GET", "/api/frame").data["screens"]["brightness"] == 40
     assert Hub(hub.dir).lights.brightness == 40                             # survives a restart
     web("POST", "/api/screens", {"brightness": 0})

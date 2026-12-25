@@ -31,9 +31,10 @@ def kind_of(start):
 
 class MusicFolder(MusicSource):
     id = "music_folder"
-    name = "Music on this computer"
+    name = "Your songs"
     about = "Plays the music files in a folder, and songs you add from your phone. Works without internet and without an account."
     page = "music_folder.html"
+    short = "Songs of your own"
     settings = [Setting("folder", "Folder with music", "folder", help="Leave empty to use only the folder 'music' inside the data folder.")]
 
     def start(self):
@@ -49,6 +50,10 @@ class MusicFolder(MusicSource):
         if closed(self.hub, folder, any(not f["added"] for f in self.files.values())):
             return "Android does not let the app read the folder with music. Use Choose music instead."
         return "The folder with music cannot be found" if folder and not os.path.isdir(folder) else ""
+
+    def summary(self):
+        n = len(self.files)
+        return self.trouble() or (f"{n} song" + "s" * (n != 1) if n else "No songs yet")
 
     def scan(self):
         files, art = {}, {}

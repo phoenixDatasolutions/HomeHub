@@ -18,6 +18,8 @@ const PATHS = {
   photo: 'M3 6h18v13H3zM3 16l5-5 4 4 3-3 6 5M16 9.5h.01', music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z',
   weather: 'M12 3v2M4.6 5.6 6 7M3 13h2M19.4 5.6 18 7M8 13a4 4 0 1 1 7.6-1.7M9 20a3.5 3.5 0 0 1 0-7h.5a4 4 0 0 1 7.6 1.2A3 3 0 0 1 17 20z',
   list: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2', clock: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M5 3 2 6M19 3l3 3',
+  radio: 'M4 9h16v11H4zM8 9l9-5M9 17a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM15 13h2M15 16h2', disc: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
   tune: 'M4 7h8.500M17.500 7H20M4 17h2.500M11.500 17H20M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   print: 'M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z', phone: 'M7 2h10v20H7zM11 19h2', house: 'M3 11 12 4l9 7M6 9v11h12V9', play: 'M7 4v16l13-8z', pause: 'M8 5v14M16 5v14',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z', sound: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
@@ -45,6 +47,14 @@ async function ask(path) {
 }
 export const get = path => ask(path).catch(offline).then(read);
 export const post = (path, body = {}) => fetch(path, {method: 'POST', headers: {'X-Hub': '1'}, body: body instanceof Blob ? body : JSON.stringify(body)}).catch(offline).then(read);
+
+/** Send files one after the other. `to` makes the address for a file, `say` shows how far it is. */
+export async function sendFiles(files, to, say) {
+  let done = 0, bad = ''; window.busy = true;           // the Android app stays on this page until then
+  try { for (const [i, f] of [...files].entries()) { say(`Sending ${i + 1} of ${files.length}`); try { await post(to(f), f); done++; } catch (x) { bad = f.name + ': ' + x.message; } } }
+  finally { window.busy = false; say(''); }
+  return {done, bad};
+}
 
 let toastTimer;
 export function toast(text) {

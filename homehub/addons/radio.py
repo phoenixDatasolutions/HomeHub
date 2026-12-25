@@ -10,6 +10,11 @@ class Radio(MusicSource):
     name = "Internet radio"
     about = "Keep a list of radio stations and play them like any song."
     page = "radio.html"
+    icon, short = "radio", "Stations from all over the world"
+
+    def summary(self):
+        n = len(self.stations())
+        return f"{n} station" + "s" * (n != 1) if n else "No stations yet"
 
     def stations(self):
         return self.data.get("stations", [])

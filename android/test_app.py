@@ -10,6 +10,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from xml.etree import ElementTree
 
 REAL = "--real" in sys.argv
 UPDATE = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--update=")), None)
@@ -60,20 +61,43 @@ def listens():
     return [line.split()[1].split(":")[0] for line in adb("shell", "cat /proc/net/tcp").splitlines()[1:] if line.split()[1].endswith(":1F9A") and line.split()[3] == "0A"]
 
 
-def got_it():
-    """Close the tip of Android about the whole screen. It lies over the app and catches the first touch."""
+def clear():
+    """Close what Android laid over the app and what would catch the next touch: its tip about the whole screen, or the news that another app does not answer."""
     adb("shell", "uiautomator", "dump", "/data/local/tmp/window.xml", check=False)
-    m = re.search(r'text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("shell", "cat", "/data/local/tmp/window.xml", check=False) or "")
-    if m:
-        l, t, r, b = map(int, m.groups())
+    try:
+        nodes = [n.attrib for n in ElementTree.fromstring(adb("shell", "cat", "/data/local/tmp/window.xml", check=False)).iter("node")]
+    except ElementTree.ParseError:
+        return
+    button = next((n for n in nodes if n["text"] == "Got it" or n["resource-id"] in ("android:id/aerr_wait", "android:id/aerr_close")), None)
+    if button:
+        words = " / ".join(n["text"] for n in nodes if n["text"])
+        assert "Home Hub" not in words or button["text"] == "Got it", f"Android says: {words}"
+        print(f"         closed a message of Android: {words}", flush=True)
+        l, t, r, b = map(int, re.findall(r"\d+", button["bounds"]))
         adb("shell", "input", "tap", str((l + r) // 2), str((t + b) // 2))
         time.sleep(1)
+
+
+def healthy():
+    """The messages about apps that stop or hang are hidden, so look for our own in the log."""
+    log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "HomeHub:E", "ActivityManager:E")
+    assert "FATAL" not in log and f"ANR in {APP}" not in log, log[-3000:]
+
+
+def gone():
+    """What adb says about a phone that is no longer there. Empty when it is."""
+    for _ in range(10):
+        r = subprocess.run(["adb", "get-state"], capture_output=True, timeout=60)
+        if r.stdout.strip() == b"device":
+            return ""
+        time.sleep(3)
+    return (r.stderr or r.stdout).decode(errors="replace").strip() or "no answer"
 
 
 def awake():
     if call("/api/addons/kiosk/status")["on"]:
         return True
-    got_it()
+    clear()
     adb("shell", "input", "tap", "200", "300")
     time.sleep(1)
     return call("/api/addons/kiosk/status")["on"]
@@ -102,6 +126,7 @@ try:
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
     if not REAL:
         adb("shell", "settings put secure immersive_mode_confirmations confirmed")        # the tip of Android about the whole screen catches the first tap
+        adb("shell", "settings put global hide_error_dialogs 1")                          # "Pixel Launcher isn't responding" does, too. Android before 9 does not know this, see clear()
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     adb("forward", "tcp:18090", "tcp:8090")
     started = time.time()
@@ -146,6 +171,8 @@ try:
     shot("4 home page")
     step("photos, photo frame, StandBy and home page")
 
+    if not REAL:
+        clear()
     call("/api/addons/kiosk/set", {"on": False})
     time.sleep(1.5)
     shot("5 screen off")
@@ -167,6 +194,7 @@ try:
     assert [t["label"] for t in call("/api/addons/timers/state")["timers"]] == ["Tea"]
     step("it keeps running behind other apps")
 
+    healthy()
     if UPDATE:
         adb("install", "-r", UPDATE)
         adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
@@ -191,10 +219,12 @@ try:
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     time.sleep(15)
     shot("6 after a restart")
-    log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "HomeHub:E")
-    assert "FATAL" not in log, log[-3000:]
+    healthy()
     print("Everything works", flush=True)
 except Exception:
+    if away := gone():
+        print(f"::error::The phone is gone (adb: {away}). That says nothing about the app. When it was a virtual phone, start this job again.", flush=True)
+        raise
     try:
         shot("problem")
         print(adb("logcat", "-d", "-t", "400", "python.stdout:V", "python.stderr:V", "AndroidRuntime:E", "HomeHub:V", "chromium:W", "*:S")[-9000:])

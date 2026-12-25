@@ -150,6 +150,14 @@ class Addon:
 class PhotoSource(Addon):
     """Gives photos to the photo frame."""
     filler = False      # only shown while no other add-on has photos
+    kind, icon = "photos", "photo"
+    short = ""          # a few words for its line on the page with photos
+    sites, hosts = (), ()
+
+    def summary(self):
+        """What its line on the page with photos says while it is on."""
+        n = len(self.photos())
+        return f"{n} photo" + "s" * (n != 1)
 
     def waiting(self):
         """True while photos are on their way, so that nothing else is shown in their place for a moment."""
@@ -178,6 +186,14 @@ class MusicSource(Addon):
      "play": {"type": "audio", "url": "..."}}                        plain sound the browser can play
      "play": {"type": "script", "src": "...", ...}}                  your own player, see docs/ADDONS.md
     """
+    kind, icon = "music", "music"
+    short = ""          # a few words for its line on the music page, such as "Songs and playlists"
+    sites = ()          # where people find a link to paste: (("Spotify", "https://open.spotify.com"),)
+    hosts = ()          # links from these addresses are for this add-on, so the page can offer to switch it on
+
+    def summary(self):
+        """What its line on the music page says while it is on, such as "3 stations"."""
+        return ""
 
     def search(self, text):
         """Tracks that fit the text. An empty text means: something to start with."""

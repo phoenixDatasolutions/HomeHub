@@ -14,6 +14,7 @@ class Included(PhotoSource):
     name = "Included photos"
     about = "Planes and landscapes that come with Home Hub. They show until you have photos of your own. Click the name to see who took them."
     page = "included.html"
+    icon, short = "sun", "Planes and landscapes"
     settings = [Setting("mix", "Show them next to my own photos too", "toggle", False)]
 
     def start(self):

@@ -2,7 +2,7 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
-## 0.8.0, 25 December 2026
+## 1.0.0, 25 December 2026
 
 ### Added
 
@@ -11,6 +11,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Whole photos**: the photo frame and StandBy show photos without cutting off their edges, and choose photos that fill the screen together. Switch off "Show whole photos" in the settings to have them fill the screen as before.
 - **Included photos**: 24 photos of planes and landscapes, so that a new photo frame is never empty. They make room as soon as there are photos of your own, or stay next to them if you like. All are free for every use (CC0), and a page in the settings names who took them.
 - **Your own songs**: choose music on your phone, and the hub keeps a copy. It plays on every screen and without internet.
+- **All your music in one place**: the music page shows every source in a line, with its switch. A tap opens what it needs right there: add songs or a station, open Spotify or YouTube Music, paste a link. A pasted link offers to switch its source on. The page with your photos works the same way, and also has the settings of the photo frame.
+- **Windows: updates never take your data along.** Photos, music and settings are now in `%LOCALAPPDATA%\HomeHub`, outside the program folder. A folder `data` from an older version, next to the program or in a version beside it, is copied once and every file is compared. The original is never changed or deleted. When there are two sets of data, the hub asks which one to use, never mixes them, and keeps the other.
 - **Android app: a version that updates.** It is signed with a key of its own, so the next versions install over it and keep your photos and settings.
 
 ### Fixed
@@ -29,7 +31,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Changed
 
-- The music page says how to play something from YouTube or Spotify, and where to switch it on.
+- The settings page has the add-ons in groups: music, photos and the rest. On the computer the hub runs on, it also says where your data is.
+- When nothing can play yet, the music page offers to play on the device in your hand.
 - Settings save themselves when you change them, and the settings of an add-on open with a tap. Addresses, folders and keys still have a Save button.
 - The Android app follows the light and dark theme of the phone.
 - Android app: the start page says that a phone with a PIN starts the hub after you have unlocked it once.

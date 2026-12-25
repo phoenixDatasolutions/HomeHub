@@ -16,7 +16,9 @@ def read_link(link):
 class Spotify(MusicSource):
     id = "spotify"
     name = "Spotify"
-    about = "Paste a link to a song, album or playlist from Spotify. Whole songs need a browser that is signed in to Spotify."
+    about = "Songs, albums and playlists from Spotify, with Spotify's own player. Whole songs need a browser that is signed in to Spotify. Without that, a part of each song plays."
+    icon, short = "disc", "Songs, albums and playlists"
+    sites, hosts = (("Spotify", "https://open.spotify.com"),), ("open.spotify.com",)
     enabled = False
 
     def open_link(self, link):

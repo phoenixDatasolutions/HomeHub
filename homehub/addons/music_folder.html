@@ -1,20 +1,19 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your music</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your songs</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
-<h1>Your music</h1>
+<h1>Your songs</h1>
 <p class="soft">Choose songs on this device. The hub keeps a copy, so they play on every screen and without internet.</p>
 <section class="card"><div class="line"><label class="button main">Choose music<input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav" multiple hidden></label><button id="play" hidden>Play them all</button><span id="busy" role="status"></span></div>
 <p id="wrong" class="soft" hidden></p>
 <ul id="mine" class="rows"></ul></section>
 <p><a class="button" href="/music">Open the music page</a></p>
 </main><script type="module">
-import {$, h, get, post, icon, act, bar, toast} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, toast, sendFiles} from '/web/hub.js';
 bar();
 const api = '/api/addons/music_folder/';
 $('#files').onchange = act(async e => {
-  const files = [...e.target.files]; let done = 0, bad = ''; window.busy = true;      // the Android app stays on this page until then
-  for (const [i, f] of files.entries()) { $('#busy').textContent = `Sending ${i + 1} of ${files.length}`; try { await post(api + 'add?name=' + encodeURIComponent(f.name), f); done++; } catch (x) { bad = f.name + ': ' + x.message; } }
-  window.busy = false; e.target.value = ''; $('#busy').textContent = ''; toast(bad || (done === 1 ? 'Song added' : done + ' songs added')); await load();
+  const {done, bad} = await sendFiles(e.target.files, f => api + 'add?name=' + encodeURIComponent(f.name), t => { $('#busy').textContent = t; });
+  e.target.value = ''; toast(bad || (done === 1 ? 'Song added' : done + ' songs added')); await load();
 });
 $('#play').onclick = act(async () => { await post('/api/music/play', {tracks: (await get(api + 'mine')).tracks.map(t => ({...t, source: 'music_folder'}))}); location.href = '/music'; });
 async function load() {

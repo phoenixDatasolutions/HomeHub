@@ -301,7 +301,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def get_api_settings(self, req):
         here = re.sub(r":\d+$", "", req.headers.get("Host") or "") in ("localhost", "127.0.0.1", "[::1]", "")
         shared = not here or self.hub.listens not in ("127.0.0.1", "::1")      # by another name it did get here, so that works
-        return dict(self.hub.describe(), address=self.hub_address(req) if shared else "", backups=self.hub.backups.list())
+        return dict(self.hub.describe(), address=self.hub_address(req) if shared else "", backups=self.hub.backups.list(),
+                    folder=self.hub.dir if ipaddress.ip_address(req.client).is_loopback and not self.hub.device else "")       # nobody else needs to know it
+
+    def post_api_folder(self, req):
+        """Open the folder with the data, on the computer the hub runs on and only for somebody who sits there."""
+        if os.name != "nt" or not ipaddress.ip_address(req.client).is_loopback:
+            raise HubError("Only on the computer the hub runs on", 403)
+        os.startfile(self.hub.dir)
 
     def post_api_settings(self, req):
         self.hub.save_hub_settings(req.json())
@@ -334,7 +341,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.hub.music.state()
 
     def get_api_music_search(self, req):
-        return self.hub.search_music(req.query.get("q", "").strip()[:500])
+        return self.hub.search_music(req.query.get("q", "").strip()[:500], req.query.get("source", ""))
+
+    def get_api_sources(self, req):
+        return self.hub.sources(req.query.get("kind"))
 
     def post_api_music_report(self, req):
         self.numbers(self.hub.music.report, req.json())

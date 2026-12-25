@@ -7,17 +7,23 @@
 <div class="line"><label class="button main">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple hidden></label><span id="busy" role="status"></span></div>
 <ul id="mine"></ul></section>
 <section class="card"><div id="show"></div>
-<p style="margin-top:18px"><a class="button" href="/frame">Open the photo frame here</a></p></section>
+<p style="margin-top:18px"><a class="button" href="/frame">Open the photo frame here</a></p>
+<details id="how"><summary>How photos are shown</summary></details></section>
+<section class="card"><h2>Where the photos come from</h2><ul id="sources"></ul></section>
 </main><script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, bar, listen, toast, controls} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, listen, toast, controls, sendFiles} from '/web/hub.js';
+import {sources} from '/web/sources.js';
+import {group} from '/web/forms.js';
 bar();
 const api = '/api/addons/photos/', hub = controls();
 Controls.mount($('#show'), 'photos', {size: 'page'});
-listen({open: () => hub.start({kiosk: false, timers: false}).catch(e => toast(e.message)), ...hub.events});
+const from = sources($('#sources'), 'photos', {order: ['photos', 'immich', 'included'], fixed: ['photos'], rooms: {included: s => [h('p', {class: 'soft'}, s.about), h('div', {}, h('a', {class: 'button', href: s.page}, 'See them all'))]}});
+const again = () => from.again().catch(e => toast(e.message));
+$('#how summary').append(icon('fold')); get('/api/settings').then(d => $('#how').append(group('Photo frame', d.hub, v => post('/api/settings', v)))).catch(() => {});
+listen({open: () => { hub.start({kiosk: false, timers: false}).catch(e => toast(e.message)); again(); }, cards: again, ...hub.events});
 $('#files').onchange = act(async e => {
-  const files = [...e.target.files]; let done = 0, bad = ''; window.busy = true;      // the Android app stays on this page until then
-  for (const f of files) { $('#busy').textContent = `Sending ${done + 1} of ${files.length}`; try { await post(api + 'add', f); } catch (x) { bad = f.name + ': ' + x.message; } done++; }
-  window.busy = false; e.target.value = ''; $('#busy').textContent = ''; toast(bad || (done === 1 ? 'Photo added' : done + ' photos added')); await load();
+  const {done, bad} = await sendFiles(e.target.files, () => api + 'add', t => { $('#busy').textContent = t; });
+  e.target.value = ''; toast(bad || (done === 1 ? 'Photo added' : done + ' photos added')); await load();
 });
 async function load() {
   $('#mine').replaceChildren(...(await get(api + 'mine')).map(p => { const b = h('button', {'aria-label': 'Remove this photo'}, icon('cross')); b.onclick = act(async () => {

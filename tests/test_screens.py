@@ -163,18 +163,73 @@ def test_colors_can_be_chosen(look, place):
     assert p.go(place.url + "/settings").js("document.documentElement.dataset.theme || ''") == ""
 
 
-def test_the_music_page_says_how_to_use_youtube(look, place):
+def test_every_source_of_music_is_on_the_music_page(look, place):
+    """On, off, set up and played right there, without a way through the settings."""
     p = look("/music", "hub phone upright")
-    p.until("!document.querySelector('#links').hidden")
-    assert p.js("document.querySelector('#links a').getAttribute('href')") == "/settings#youtube" and "switch it on" in p.js("document.querySelector('#links').innerText")
-    s = look("/settings#youtube", "hub phone upright")
-    s.until("(r => r && r.top >= 0 && r.bottom < innerHeight)(document.querySelector('#youtube input[role=switch]')?.getBoundingClientRect())")       # the switch is on the screen, without looking for it
-    place.save_addon("youtube", on=True)
+    p.until("document.querySelectorAll('.source').length === 4")
+    assert p.js("[...document.querySelectorAll('.source')].map(e => e.id)") == ["music_folder", "radio", "spotify", "youtube"]
+    assert p.js("[...document.querySelectorAll('.source [role=switch]')].map(e => e.checked)") == [True, True, False, False]
     try:
-        p.go(place.url + "/music").until("!document.querySelector('#links').hidden")
-        assert p.js("document.querySelector('#links').innerText") == "To play something from YouTube, paste its link here."
+        p.js("document.querySelector('#spotify [role=switch]').click()")
+        p.until("document.querySelector('#spotify .room form')")                 # it opens by itself, and shows what to do next
+        assert place.is_on(place.addons["spotify"])
+        assert p.js("document.querySelector('#spotify .room a').href") == "https://open.spotify.com/"
+        p.js("(i => { i.value = 'half a link'; i.focus(); })(document.querySelector('#spotify .room input'))")
+        place.emit("cards", {})
+        p.js("new Promise(r => setTimeout(r, 500))")
+        assert p.js("document.querySelector('#spotify .room input').value") == "half a link", "news from the hub must not wipe what somebody types"
+        p.no_sideways()
+        p.js("document.querySelector('#spotify [role=switch]').click()")
+        p.until("document.querySelector('#spotify .room').hidden && document.querySelector('#spotify').classList.contains('off')")
+        assert not place.is_on(place.addons["spotify"])
     finally:
+        place.save_addon("spotify", on=False)
+
+
+def test_radio_stations_live_on_the_music_page(look, place):
+    p = look("/music", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 4")
+    p.js("document.querySelector('#radio .name').click()")
+    p.until("document.querySelector('#radio .room form')")
+    p.fill("#radio input[name=name]", "Jazz at Night")
+    p.fill("#radio input[name=url]", "http://127.0.0.1:9/jazz")
+    p.click("Add station")
+    p.until("document.querySelector('#radio .room .rows').innerText.includes('Jazz at Night') && document.querySelector('#radio .name').innerText.includes('1 station')")
+    p.js("document.querySelector('#radio [aria-label=\"Remove Jazz at Night\"]').click()")
+    p.until("document.querySelector('#radio .name').innerText.includes('No stations yet')")
+    assert place.addons["radio"].stations() == []
+
+
+def test_a_link_can_switch_its_source_on(look, place, monkeypatch):
+    monkeypatch.setitem(type(place.addons["youtube"]).open_link.__globals__, "fetch_json", lambda url: {"title": "A song from a link", "author_name": "Somebody"})
+    p = look("/music", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 4")
+    try:
+        p.fill("#q", "https://music.youtube.com/watch?v=abcdefghijk")
+        p.click("Search")
+        p.until("document.querySelector('#found').innerText.includes('YouTube Music, and that is switched off')")
+        assert not place.is_on(place.addons["youtube"]), "never without a tap"
+        p.click("Switch on and play")
+        p.until("document.querySelector('#queue').innerText.includes('A song from a link') && document.querySelector('#results').hidden")
+        assert place.is_on(place.addons["youtube"])
+        p.until("!document.querySelector('#here').hidden")                       # no photo frame is open, so this device is offered
+    finally:
+        place.music.command("clear", {})
         place.save_addon("youtube", on=False)
+
+
+def test_photos_have_their_sources_on_their_page(look, place):
+    p = look("/a/photos", "hub phone upright")
+    p.until("document.querySelectorAll('.source').length === 3")
+    assert p.js("[...document.querySelectorAll('.source')].map(e => [e.id, !!e.querySelector('[role=switch]')])") == [["photos", False], ["immich", True], ["included", True]], "the page cannot switch itself off"
+    p.js("document.querySelector('#immich .name').click()")
+    p.click("Switch on")
+    try:
+        p.until("document.querySelector('#immich .room [name=address]') && document.querySelector('#immich .room details').open")       # it needs an address first, so that is open
+        p.until("document.querySelector('#immich .name .bad')")
+        p.no_sideways()
+    finally:
+        place.save_addon("immich", on=False)
 
 
 def test_settings_save_themselves(look, place):

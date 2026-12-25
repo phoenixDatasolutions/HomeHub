@@ -38,9 +38,10 @@ jobs:
           name: android
           path: HomeHub-android.apk
           if-no-files-found: error
-  release:
-    needs: android
+  windows:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,10 +51,39 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]" && python -m pytest
       - run: python tools/build_windows.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/HomeHub-windows.zip
+          if-no-files-found: error
+  update-windows:                       # nothing is released that would lose somebody's photos
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - uses: actions/download-artifact@v8
         with:
-          name: android
+          name: windows
+      - run: python -m pip install Pillow && python tests/update_windows.py HomeHub-windows.zip
+  release:
+    needs: [android, windows, update-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
           path: dist
+          merge-multiple: true
       - run: cd dist && sha256sum HomeHub-windows.zip HomeHub-android.apk > SHA256SUMS.txt
       - run: gh release create "$TAG" dist/HomeHub-windows.zip dist/HomeHub-android.apk dist/SHA256SUMS.txt --title "Home Hub ${TAG#v}" --notes-file docs/release-notes.md
         env:

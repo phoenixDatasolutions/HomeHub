@@ -29,8 +29,10 @@ def read_link(link):
 
 class YouTube(MusicSource):
     id = "youtube"
-    name = "YouTube"
-    about = "Paste a link to a song, video or playlist from YouTube or YouTube Music and play it on the hub."
+    name = "YouTube Music"
+    about = "Songs, videos and playlists from YouTube Music and YouTube, with YouTube's own player. It shows adverts, unless the browser that plays it is signed in to an account without them."
+    icon, short = "play", "Songs, videos and playlists"
+    sites, hosts = (("YouTube Music", "https://music.youtube.com"), ("YouTube", "https://www.youtube.com")), HOSTS
     enabled = False
 
     def open_link(self, link):

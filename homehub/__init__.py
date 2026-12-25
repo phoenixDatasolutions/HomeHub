@@ -1,3 +1,3 @@
 """Home Hub: a photo frame, music player and home screen that you can build on."""
 
-__version__ = "0.8.0"
+__version__ = "1.0.0"

@@ -63,14 +63,14 @@ docker compose up -d
 
 **Another device cannot open it?** Both must be on the same Wi-Fi, not the guest network. On Windows, allow Home Hub (Python) through the firewall for private networks.
 
-**Update:** get the new version and put your old `data` folder next to it. With git, run `git pull`. The settings are backed up every day; put one back at the bottom of the settings page.
+**Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
 
 ## Options
 
 | Option | Meaning |
 |---|---|
 | `--port 8090` | Another port |
-| `--data folder` | Where settings, photos and your own add-ons are kept. The default is `data` |
+| `--data folder` | Where settings, photos, music and your own add-ons are kept. The default is `data`, and `%LOCALAPPDATA%\HomeHub` for the Windows download |
 | `--open` | Open the hub in the browser when it starts |
 | `--lock-settings` | Settings can only be changed on the computer itself |
 | `--only-this-computer` | Do not answer other devices |

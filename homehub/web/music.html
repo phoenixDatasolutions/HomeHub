@@ -2,28 +2,26 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Music</title>
 <link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
 <style>
-.hear{margin-bottom:14px}.where{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px;margin-top:18px}
-#box{margin:16px 0;max-width:100%}.rows .playing{color:var(--lamp)}.pick{background:none;color:inherit;font-weight:400;padding:0;text-align:left;justify-content:flex-start;border-radius:12px;min-height:48px;gap:12px}.pick:hover{background:none;color:var(--lamp)}
+.where{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:18px}#box{margin:16px 0;max-width:100%}
+.rows .playing{color:var(--lamp)}.pick{background:none;color:inherit;font-weight:400;padding:0;text-align:left;justify-content:flex-start;border-radius:12px;min-height:48px;gap:12px}.pick:hover{background:none;color:var(--lamp)}
+#find{flex-wrap:nowrap;margin-bottom:6px}#find input{min-width:0;flex:1 1 0}#results{margin-top:8px}
+@media(min-width:1000px){main{max-width:1160px;display:grid;grid-template:auto auto 1fr/minmax(0,1fr) minmax(0,1.05fr);gap:0 14px;align-items:start}h1{grid-column:1/-1}#from{grid-area:2/2/4/3}}
 </style></head><body><main>
-<h1 class="hear">Music</h1><section class="card"><div id="deck"></div>
+<h1>Music</h1>
+<section class="card" id="player"><div id="deck"></div>
 <div class="where"><label><span class="soft">Play on</span><select id="where"></select></label><label><span class="soft">Stop after</span><select id="sleep"></select></label></div>
+<button id="here" class="main" hidden style="margin-top:14px">Play on this device</button>
 <div id="box" hidden></div><button id="tap" class="main" hidden style="margin-top:14px">Tap to allow sound</button></section>
-<section class="card"><h2>Find music</h2><p id="own" hidden><a class="button" href="/a/music_folder">Your own songs</a></p><form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, artist, station, or paste a link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
-<p id="links" class="soft" style="margin:12px 0 0" hidden></p>
-<ul id="found" class="rows" style="margin-top:14px"></ul></section>
-<section id="up" class="card"><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></section>
+<section class="card" id="from"><h2>Find music</h2>
+<form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, station or link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
+<div id="results" hidden><ul id="found" class="rows"></ul><button id="back" style="margin-top:14px">Back to your music</button></div>
+<ul id="sources"></ul></section>
+<section id="up" class="card" hidden><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></section>
 </main><script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, bar, listen, clock, span, toast, screenId, controls} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, listen, clock, toast, screenId, controls, sendFiles} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
+import {sources} from '/web/sources.js';
 bar();
-fetch('/a/music_folder').then(r => { $('#own').hidden = !r.ok; }).catch(() => {});
-/* YouTube and Spotify have no search here. Say how to use them, because an empty search does not. */
-get('/api/settings').then(d => {
-  const both = d.addons.filter(a => ['youtube', 'spotify'].includes(a.id)), on = both.filter(a => a.on).map(a => a.name), first = both[0];
-  if (!first) return;
-  $('#links').replaceChildren(...(on.length ? [`To play something from ${on.join(' or ')}, paste its link here.`] : ['For YouTube or Spotify, ', h('a', {href: '/settings#' + (both.find(a => a.id === 'youtube') || first).id}, 'switch it on in the settings'), '. Then paste a link here.']));
-  $('#links').hidden = false;
-}).catch(() => {});
 const cmd = (c, b) => post('/api/music/' + c, b);
 const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
 const hub = controls(); Controls.mount($('#deck'), 'music', {size: 'page'});
@@ -34,21 +32,66 @@ function draw(s) {
     ...s.screens.filter(x => x.kind === 'frame').map(x => h('option', {value: x.id}, x.name)), h('option', {value: screenId}, 'This device'));
   w.value = s.speaker || '';
   $('#sleep').replaceChildren(h('option', {value: ''}, s.sleep_at ? 'Stops at ' + clock(new Date(s.sleep_at * 1000)) : 'Keep playing'), ...(s.sleep_at ? [h('option', {value: 0}, 'Keep playing')] : []), ...[15, 30, 45, 60, 90].map(m => h('option', {value: m}, m + ' minutes')));
+  $('#here').hidden = !(s.playing && s.queue.length && !s.speaker);            // nowhere to play yet, so offer the nearest place
   $('#up').hidden = !s.queue.length;
   $('#queue').replaceChildren(...s.queue.map((q, i) => h('li', {}, h('button', {class: 'pick grow' + (i === s.index ? ' playing' : ''), onclick: act(() => cmd('jump', {index: i}))}, h('span', {}, q.title, h('small', {}, q.artist))))));
   speaker.update(s);
 }
+$('#here').onclick = act(() => cmd('speaker', {id: screenId}));
 $('#clear').onclick = act(() => cmd('clear'));
 $('#sleep').onchange = act(e => e.target.value && cmd('sleep', {minutes: +e.target.value}));
 $('#where').onchange = act(e => e.target.value && cmd('speaker', {id: e.target.value}));
+
+/* ---- a list of songs: a tap plays from there, the plus puts one at the end of the list ---- */
+const search = (q, source = '') => get('/api/music/search?' + new URLSearchParams({q, source}));
+const songs = (list, more = () => null) => list.map((t, i) => h('li', {}, h('button', {class: 'pick grow', onclick: act(() => cmd('play', {tracks: list, index: i}))},
+  t.art && h('img', {src: t.art, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer'}), h('span', {}, t.title, t.artist && h('small', {}, t.artist))), more(t),
+  h('button', {class: 'bare', 'aria-label': 'Add ' + t.title + ' to the list', onclick: act(async () => { await cmd('add', {track: t}); toast('Added'); })}, icon('plus'))));
+
+/* ---- where the music comes from ---- */
+const rooms = {
+  music_folder(s, again) {
+    const list = h('ul', {class: 'rows'}), said = h('span', {role: 'status'}), all = h('button', {}, 'Shuffle all');
+    const load = act(async () => { const some = await search('', s.id); all.hidden = !some.length; list.replaceChildren(...songs(some.slice(0, 5))); });
+    all.onclick = act(async () => cmd('play', {tracks: await search('', s.id)}));
+    load();
+    return [h('div', {class: 'line'}, h('label', {class: 'button main'}, 'Add songs', h('input', {type: 'file', accept: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav', multiple: true, hidden: true, onchange: act(async e => {
+      const r = await sendFiles(e.target.files, f => '/api/addons/music_folder/add?name=' + encodeURIComponent(f.name), t => { said.textContent = t; });
+      e.target.value = ''; toast(r.bad || (r.done === 1 ? 'Song added' : r.done + ' songs added')); await load(); await again(); })})), all, h('a', {class: 'button', href: s.page}, 'Edit'), said), list];
+  },
+  radio(s, again) {
+    const list = h('ul', {class: 'rows'}), api = '/api/addons/radio/';
+    const load = act(async () => list.replaceChildren(...songs(await search('', s.id), t => h('button', {class: 'bare', 'aria-label': 'Remove ' + t.title, onclick: act(async () => { await post(api + 'remove', {id: t.id}); await load(); await again(); })}, icon('cross')))));
+    load();
+    return [list, h('form', {class: 'line', onsubmit: act(async e => { e.preventDefault(); const f = e.target; await post(api + 'add', {name: f.elements.name.value, url: f.elements.url.value}); f.reset(); await load(); await again(); })},
+      h('input', {name: 'name', placeholder: 'Name of the station', 'aria-label': 'Name of the station', required: true, maxLength: 80, autocomplete: 'off'}), h('input', {name: 'url', type: 'url', placeholder: 'Stream address, https://…', 'aria-label': 'Stream address', required: true, autocomplete: 'off'}), h('button', {class: 'main'}, 'Add station')),
+      h('p', {class: 'soft'}, 'You need the address of the stream itself. It often ends in .mp3 or .aac.')];
+  },
+};
+const from = sources($('#sources'), 'music', {order: ['music_folder', 'radio', 'spotify', 'youtube'], rooms, paste});
+
+/* ---- a link: play it, and offer to switch on where it comes from ---- */
+const owner = link => { try { const host = new URL(link).hostname; return from.all.find(s => s.hosts.includes(host)); } catch { return null; } };
+async function paste(link) {
+  const found = await search(link);
+  if (!found.length) throw new Error('This link cannot be played');
+  await cmd('play', {tracks: found});
+}
+const results = on => { $('#results').hidden = !on; $('#sources').hidden = on; };
 async function find(q) {
-  const found = await get('/api/music/search?q=' + encodeURIComponent(q));
-  $('#found').replaceChildren(...found.map((t, i) => h('li', {}, h('button', {class: 'pick grow', onclick: act(() => cmd('play', {tracks: found, index: i}))},
-    t.art && h('img', {src: t.art, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer'}), h('span', {}, t.title, h('small', {}, [t.artist, t.source_name].filter(Boolean).join(', ')))),
-    h('button', {class: 'bare', 'aria-label': 'Add ' + t.title + ' to the list', onclick: act(async () => { await cmd('add', {track: t}); toast('Added'); })}, icon('plus')))));
-  if (!found.length) $('#found').append(h('li', {}, h('span', {class: 'soft'}, q.includes('://') ? 'No add-on can play this link. Switch on YouTube or Spotify in the settings.' : q ? 'Nothing found.' : 'No music yet. Pick a folder with music in the settings, add a radio station, or switch on YouTube or Spotify.')));
+  if (!q) return results(false);
+  const s = q.includes('://') ? owner(q) : null;
+  if (s && !s.on) $('#found').replaceChildren(h('li', {}, h('span', {class: 'grow'}, `This link is from ${s.name}, and that is switched off.`), h('button', {class: 'main', onclick: act(async () => { await from.turn(s, true, false); await paste(q); $('#q').value = ''; results(false); })}, 'Switch on and play')));
+  else {
+    const found = await search(q);
+    $('#found').replaceChildren(...songs(found));
+    if (!found.length) $('#found').append(h('li', {}, h('span', {class: 'soft'}, q.includes('://') ? 'This link cannot be played. Links from Spotify, YouTube Music and YouTube work.' : 'Nothing found in your songs and stations. For Spotify and YouTube Music, paste a link.')));
+  }
+  results(true);
 }
 $('#find').onsubmit = act(async e => { e.preventDefault(); await find($('#q').value.trim()); });
-listen({music: draw, position: hub.events.position}, {kind: 'remote', name: 'Music page', id: screenId});
-find('').catch(e => toast(e.message));
+$('#q').oninput = e => { if (!e.target.value) results(false); };
+$('#back').onclick = () => { $('#q').value = ''; results(false); };
+const again = () => from.again().catch(e => toast(e.message));
+listen({open: again, cards: again, music: draw, position: hub.events.position}, {kind: 'remote', name: 'Music page', id: screenId});
 </script></body></html>

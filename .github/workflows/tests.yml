@@ -21,3 +21,16 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest
+  update-windows:                       # from the published 0.7.2 to this version, with photos, music, lists and settings
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install Pillow
+      - run: python tools/build_windows.py
+      - run: python tests/update_windows.py dist/HomeHub-windows.zip

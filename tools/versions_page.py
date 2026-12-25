@@ -64,7 +64,7 @@ def page():
 <main>
 <h1>All versions</h1>
 <p>Take the newest one: the older ones lack later repairs. Everything is free. Each release page has checksums, so you can check a file.</p>
-<p>The Android app is for Android 7 and newer. Open the file on the phone and allow your browser to install apps for this once. From 0.8.0 on, each version installs over the one before and keeps your photos and settings. The test version 0.7.2 is an app of its own: remove it when you have the new one.</p>
+<p>The Android app is for Android 7 and newer. Open the file on the phone and allow your browser to install apps for this once. From 1.0.0 on, each version installs over the one before and keeps your photos and settings. The test version 0.7.2 is an app of its own: remove it when you have the new one.</p>
 <p>On a computer, put your folder <code>data</code> next to the new version to keep your photos and settings. On a Mac, on Linux or with Docker, follow <a href="{REPO}#get-it">the guide</a>.</p>
 {chr(10).join(out)}
 </main>

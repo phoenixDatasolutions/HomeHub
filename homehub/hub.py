@@ -466,12 +466,23 @@ class Hub:
         saved = self.hub_settings()
         return {"hub": [s.public(saved[s.key]) for s in HUB_SETTINGS],
                 "addons": [{"id": a.id, "name": a.name, "about": a.about, "on": self.is_on(a),
-                            "page": "/a/" + a.id if a.page else "", "problem": self.problems.get(a.id, ""),
+                            "page": "/a/" + a.id if a.page else "", "problem": self.problems.get(a.id, ""), "kind": getattr(a, "kind", ""),
                             "settings": [s.public(self.addon_settings(a.id).get(s.key, s.default)) for s in a.settings]}
                            for a in self.addons.values()],
                 "broken": {k: v for k, v in self.problems.items() if k not in self.addons}}
 
     # -- photos and music from add-ons ----------------------------------------
+    def sources(self, kind):
+        """Everything that gives music or photos, on or off, with all that its line on the page needs. Secrets are left out."""
+        wanted = {"music": MusicSource, "photos": PhotoSource}.get(kind)
+        if not wanted:
+            raise HubError("Not found", 404)
+        return [{"id": a.id, "name": a.name, "about": a.about, "short": a.short, "icon": a.icon, "on": self.is_on(a), "problem": self.problems.get(a.id, ""),
+                 "text": (self._guard(a, a.summary, "") or "") if self.is_on(a) else "", "page": "/a/" + a.id if a.page else "",
+                 "sites": [{"name": n, "url": u} for n, u in a.sites], "hosts": list(a.hosts),
+                 "settings": [s.public(self.addon_settings(a.id).get(s.key, s.default)) for s in a.settings]}
+                for a in self.addons.values() if isinstance(a, wanted)]
+
     def photos(self, videos=False):
         own, filler, waiting = [], [], False
         for a in self.active(PhotoSource):
@@ -485,9 +496,11 @@ class Hub:
     def today(self):
         return [str(t)[:60] for a in self.active() for t in self._guard(a, a.today, []) or []][:3]
 
-    def search_music(self, text):
+    def search_music(self, text, only=""):
         out = []
         for a in self.active(MusicSource):
+            if only and a.id != only:
+                continue
             found = self._guard(a, lambda: a.open_link(text) if "://" in text else a.search(text))
             for t in ([found] if isinstance(found, dict) else found or []):
                 out.append(dict(t, source=a.id, source_name=a.name))
