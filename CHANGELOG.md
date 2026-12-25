@@ -2,6 +2,15 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## Not released yet
+
+### Added
+
+- **iPhone photos, videos and Live Photos** from the photo folder. HEIC photos are shown like any other, videos play now and then without sound, and Live Photos move for a moment. Each can be switched off in the settings. The Windows download has everything in it.
+- Photo add-ons can give videos with `video()`.
+
+### Fixed
+
 ## 0.3.0, 25 December 2026
 
 ### Added
@@ -12,8 +21,6 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **StandBy timers, stopwatch and alarms**: large while they run, and the running timer is also under every clock face. An alarm or a message covers the whole screen, also when it was black.
 - **Snooze**: "10 more minutes" next to Stop, in StandBy and on the photo frames.
 - **Music and battery in StandBy**: a card with the song, its picture and large buttons for previous, pause and next, and a battery ring that also fills the screen for a moment when the kiosk phone is put on its charger. The song that plays is under the clock as well.
-- **iPhone photos, videos and Live Photos** from the photo folder. HEIC photos are shown like any other, videos play now and then without sound, and Live Photos move for a moment. Each can be switched off in the settings. The Windows download has everything in it.
-- Photo add-ons can give videos with `video()`.
 
 ### Fixed
 
