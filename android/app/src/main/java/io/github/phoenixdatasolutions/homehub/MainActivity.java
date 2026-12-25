@@ -53,7 +53,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        MainActivity older = now;               // Android makes a second window when the hub becomes the home screen. One is enough: two would both play.
         now = this;
+        if (older != null && !older.isDestroyed()) { if (older.getTaskId() == getTaskId()) older.finish(); else older.finishAndRemoveTask(); }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
@@ -197,6 +199,8 @@ public class MainActivity extends Activity {
         picked = null;
     }
 
+    @Override protected void onResume() { super.onResume(); if (now != this) { now = this; if (web != null) light(); } }
+
     @Override protected void onDestroy() {
         if (now == this) now = null;
         if (web != null) { root.removeView(web); web.destroy(); web = null; }
@@ -231,8 +235,8 @@ public class MainActivity extends Activity {
             picked = done;
             Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
             String[] kinds = p.getAcceptTypes();
-            boolean photos = kinds != null && kinds.length > 0 && kinds[0].contains("image");
-            i.setType(photos ? "image/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+            boolean photos = kinds != null && kinds.length > 0 && kinds[0].contains("image"), music = kinds != null && kinds.length > 0 && kinds[0].contains("audio");
+            i.setType(photos ? "image/*" : music ? "audio/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
             try {
                 startActivityForResult(i, PICK);
             } catch (Exception e) {

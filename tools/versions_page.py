@@ -6,7 +6,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "https://github.com/phoenixDatasolutions/HomeHub"
 SITE = "https://phoenixdatasolutions.github.io/HomeHub/"
-APP_SINCE = (0, 7, 2)                   # the first version with the Android app
+TEST_APP = "0.7.2"                      # the only version that had a test version of the Android app
 BEFORE = [("0.1.1", "24 December 2026", ["Opens like an app from the home screen of an iPhone or iPad."]),
           ("0.1.0", "24 December 2026", ["The first version: photo frame, music, timers, lists, weather, kiosk phone and printer, with a Windows download and starters for Mac, Linux and Docker."])]
 
@@ -30,12 +30,12 @@ def versions():
 def page():
     every, out = versions(), []
     for i, (n, day, groups) in enumerate(every):
-        files, app = f"{REPO}/releases/download/v{n}", tuple(map(int, n.split("."))) >= APP_SINCE
+        files, app = f"{REPO}/releases/download/v{n}", n == TEST_APP or tuple(map(int, n.split("."))) > tuple(map(int, TEST_APP.split(".")))
         changes = "".join(f"<h3>{h}</h3><ul>{''.join(f'<li>{text(x)}</li>' for x in lines)}</ul>" for h, lines in groups if lines)
         out.append(f'''<section class="version" id="v{n}">
 <h2>{n}{' <small>newest</small>' if not i else ''}</h2>
 <p class="soft">{day}</p>
-<p class="files"><a class="button" href="{files}/HomeHub-windows.zip">Windows</a>{f'<a class="button" href="{files}/HomeHub-android-test.apk">Android, test version</a>' if app else ''}<a class="button quiet" href="{REPO}/archive/refs/tags/v{n}.zip">Mac and Linux</a><a class="button quiet" href="{REPO}/releases/tag/v{n}">Release page</a></p>
+<p class="files"><a class="button" href="{files}/HomeHub-windows.zip">Windows</a>{f'<a class="button" href="{files}/HomeHub-android{"-test" * (n == TEST_APP)}.apk">Android{", test version" * (n == TEST_APP)}</a>' if app else ''}<a class="button quiet" href="{REPO}/archive/refs/tags/v{n}.zip">Mac and Linux</a><a class="button quiet" href="{REPO}/releases/tag/v{n}">Release page</a></p>
 <details{' open' if not i else ''}><summary>What is new in {n}</summary>{changes}</details>
 </section>''')
     about = "Every version of Home Hub to download: the Android app, the Windows program and the files for Mac and Linux, with what changed in each."
@@ -64,7 +64,7 @@ def page():
 <main>
 <h1>All versions</h1>
 <p>Take the newest one: the older ones lack later repairs. Everything is free. Each release page has checksums, so you can check a file.</p>
-<p>The Android app is a <b>test version</b> for Android 7 and newer. Open the file on the phone and allow your browser to install apps for this once. A newer test version does not install over an older one: remove the old app first. That deletes the photos and settings inside the app, so keep your originals.</p>
+<p>The Android app is for Android 7 and newer. Open the file on the phone and allow your browser to install apps for this once. From 0.8.0 on, each version installs over the one before and keeps your photos and settings. The test version 0.7.2 is an app of its own: remove it when you have the new one.</p>
 <p>On a computer, put your folder <code>data</code> next to the new version to keep your photos and settings. On a Mac, on Linux or with Docker, follow <a href="{REPO}#get-it">the guide</a>.</p>
 {chr(10).join(out)}
 </main>

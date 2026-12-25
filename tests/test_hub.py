@@ -872,3 +872,73 @@ def test_versions_page_is_complete():
     assert m.versions()[0][0] == __version__ and len(m.versions()) >= 10
     with open(os.path.join(root, "docs", "versions.html"), encoding="utf-8") as f:
         assert f.read() == m.page()
+
+
+def test_included_photos_show_until_there_are_own_photos(web, hub):
+    def shown():
+        return [p["id"] for p in web("GET", "/api/frame").data["photos"]]
+
+    until(lambda: hub.addons["photos"].looked)
+    ids = shown()
+    assert len(ids) >= 20 and all(i.startswith("included/") for i in ids)
+    r = web("GET", f"/photo/{ids[0]}?w=400")
+    assert r.status == 200 and Image.open(io.BytesIO(r.data)).size[0] <= 400
+    who = web("GET", "/api/addons/included/credits").data
+    assert len(who) == len(ids) and all(c["licence"] == "CC0 1.0" and c["author"] and c["source"].startswith("https://commons.wikimedia.org/") for c in who)
+    folder = os.path.join(os.path.dirname(clips.__file__), "included")
+    assert {c["file"] for c in who} | {"credits.json"} == set(os.listdir(folder)), "every picture needs its credit"
+    assert web("POST", "/api/addons/photos/add", picture(40, 30)).status == 200
+    assert len(shown()) == 1 and shown()[0].startswith("photos/")
+    hub.save_addon("included", settings={"mix": True})
+    assert len(shown()) == len(ids) + 1
+    hub.save_addon("included", on=False)
+    assert len(shown()) == 1
+    mine = web("GET", "/api/addons/photos/mine").data
+    assert len(mine) == 1, "the included photos are not among my photos"
+
+
+def test_included_photos_never_take_the_place_of_photos_on_their_way(hub):
+    until(lambda: hub.addons["photos"].looked)
+    assert hub.photos()
+    hub.addons["photos"].looked = False
+    assert hub.photos() == []
+    hub.addons["photos"].looked = True
+    hub.save_addon("immich", on=True, settings={"address": "http://127.0.0.1:9", "key": "x"})
+    assert hub.photos() == []
+
+
+def test_add_and_remove_my_own_music(web, hub):
+    song = b"ID3\x04" + bytes(2000)
+    add = "/api/addons/music_folder/add?name="
+    assert web("POST", add + "Tina%20-%20My%20song.mp3", song).status == 200
+    assert web("POST", add + "..%2F..%2Fout%3Aside.MP3", song + b"1").status == 200
+    assert web("POST", add + "document%3A17", b"fLaC" + bytes(50)).status == 200         # Android does not always give the name
+    assert sorted(os.listdir(hub.path("music"))) == ["Tina - My song.mp3", "document 17.flac", "out side.mp3"]
+    assert "already" in web("POST", add + "Tina%20-%20My%20song.mp3", song).data["error"]
+    assert "not a music file" in web("POST", add + "virus.mp3", b"MZ" + bytes(90)).data["error"]
+    assert len(os.listdir(hub.path("music"))) == 3
+    mine = web("GET", "/api/addons/music_folder/mine").data
+    t = next(t for t in mine["tracks"] if t["title"] == "My song")
+    assert t["artist"] == "Tina" and mine["problem"] == ""
+    assert web("GET", t["play"]["url"]).data == song
+    assert web("POST", "/api/addons/music_folder/remove", {"id": t["id"]}).status == 200
+    assert "Tina - My song.mp3" not in os.listdir(hub.path("music"))
+
+
+def test_own_music_next_to_a_music_folder(web, hub, songs, tmp_path):
+    folder = tmp_path / "elsewhere"
+    folder.mkdir()
+    (folder / "Theirs.mp3").write_bytes(b"ID3" + bytes(99))
+    hub.save_addon("music_folder", settings={"folder": str(folder)})
+    m = hub.addons["music_folder"]
+    m.scan()
+    assert "Theirs" in {f["title"] for f in m.files.values()} and len(m.files) > 1
+    theirs = next(i for i, f in m.files.items() if f["title"] == "Theirs")
+    assert web("POST", "/api/addons/music_folder/remove", {"id": theirs}).status == 404 and (folder / "Theirs.mp3").exists()
+    hub.save_addon("music_folder", settings={"folder": str(tmp_path / "gone")})
+    assert "cannot be found" in web("GET", "/api/addons/music_folder/mine").data["problem"]
+    hub.device = object()               # in the Android app, where the folder only looks empty
+    try:
+        assert "Choose music" in m.trouble()
+    finally:
+        hub.device = None

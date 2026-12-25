@@ -137,11 +137,16 @@ public class Device implements SensorEventListener {
 
     private void open(String path) {
         if (!path.startsWith("/")) throw new IllegalArgumentException("Only pages of the hub can be opened");
+        window();
         on = true;
         ui.post(() -> { if (MainActivity.now != null) { MainActivity.now.light(); MainActivity.now.open(path); } });
     }
 
+    /** Better an answer than a silent nothing. */
+    private void window() { if (MainActivity.now == null) throw new IllegalStateException("Home Hub is not open on this phone. Open it there first."); }
+
     private void screen(Intent i) {
+        window();
         ui.post(() -> {
             try {
                 if (MainActivity.now != null) MainActivity.now.startActivity(i);
@@ -156,6 +161,7 @@ public class Device implements SensorEventListener {
     private boolean isHome() { return c.getPackageManager().getComponentEnabledSetting(alias()) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED; }
 
     private void home(boolean want) {
+        if (want) window();
         c.getPackageManager().setComponentEnabledSetting(alias(), want ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
         if (want) screen(new Intent(Settings.ACTION_HOME_SETTINGS));        // the person picks it there
     }

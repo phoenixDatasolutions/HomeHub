@@ -2,6 +2,24 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
 
+## 0.8.0, 25 December 2026
+
+### Added
+
+- **Included photos**: 24 photos of planes and landscapes, so that a new photo frame is never empty. They make room as soon as there are photos of your own, or stay next to them if you like. All are free for every use (CC0), and a page in the settings names who took them.
+- **Your own songs**: choose music on your phone, and the hub keeps a copy. It plays on every screen and without internet.
+- **Android app: a version that updates.** It is signed with a key of its own, so the next versions install over it and keep your photos and settings.
+
+### Fixed
+
+- Android app: after the hub had been the home screen of the phone, buttons such as "Photo frame" could do nothing.
+- Android app: a folder that Android keeps closed no longer looks like an empty one. The hub says so.
+
+### Changed
+
+- Android app: the start page says that a phone with a PIN starts the hub after you have unlocked it once.
+- The tests use less of the computer they run on, and stop by themselves when they hang.
+
 ## 0.7.2, 25 December 2026
 
 ### Added

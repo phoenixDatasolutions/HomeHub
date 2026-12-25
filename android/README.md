@@ -32,4 +32,4 @@ python test_app.py app/build/outputs/apk/debug/app-debug.apk          # add --re
 
 `tests/test_android_hub.py` tests the Python side without Android.
 
-The test version has its own name (`.test`), so it can be next to the real one. A release needs the key in `HOMEHUB_KEYSTORE` and `HOMEHUB_KEYSTORE_PASSWORD`. The key is never in the repository.
+`HomeHub-android.apk` of a release is signed with the key of the project. The test version has its own name (`.test`), so it can be next to the real one. A release needs the key in `HOMEHUB_KEYSTORE` and `HOMEHUB_KEYSTORE_PASSWORD`. The key is never in the repository.

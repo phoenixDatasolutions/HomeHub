@@ -13,6 +13,7 @@
 <p class="soft" id="about">This phone runs it and shows it. Nothing leaves the phone.</p>
 <div class="big">
   <button class="main" id="add"><span>Choose photos<small id="count">From this phone, for the photo frame</small></span></button>
+  <button id="songs"><span>Choose music<small>From this phone, also without internet</small></span></button>
   <button data-go="frame"><span>Photo frame<small>Photos, clock and weather</small></span></button>
   <button data-go="standby"><span>StandBy<small>A clock for next to the bed</small></span></button>
   <button data-go="home"><span>Home page<small>Music, timers, lists and more</small></span></button>
@@ -37,6 +38,7 @@
 <label><span>When the app opens, show</span><select id="start"><option value="welcome">This page</option><option value="frame">Photo frame</option><option value="standby">StandBy</option><option value="home">Home page</option></select></label>
 <label class="tick" style="margin-top:10px"><input type="checkbox" id="boot"><span>Start the hub again after the phone restarts</span></label>
 <label class="tick"><input type="checkbox" id="home"><span>Open the hub by itself after a restart, as the home screen of this phone</span></label>
+<p class="soft">If this phone has a PIN, the hub starts after you have unlocked it once. Until then no alarm rings.</p>
 <p id="saver" style="margin-top:10px"><button id="allow">Let it run in the background</button> <span class="soft">Android stops apps to save power. Allow this one, so that timers and your other devices keep working.</span></p>
 <h2>More</h2>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
@@ -59,13 +61,14 @@ async function load() {
   if ($('#code').dataset.url !== s.url + s.shared) { $('#code').dataset.url = s.url + s.shared; draw($('#code'), s.code, 'Code with the address of this hub'); }
   $('#step1').hidden = !s.here; $('#step2').textContent = s.here ? '2. Open the remote' : 'Open the remote'; if (s.here && !known) await wifi();
   $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#saver').hidden = !s.saver;
-  $('#count').textContent = s.photos ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone, for the photo frame';
+  $('#count').textContent = s.own ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone. Until then the included photos show.';
   $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
 }
 const set = o => act(async () => { await post(api + 'set', o()); });
 $('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { await load(); if (i > 3) break; } catch {} } });
 $('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true}));
 $('#add').onclick = () => { location.href = '/a/photos'; };
+$('#songs').onclick = () => { location.href = '/a/music_folder'; };
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = act(() => post(api + 'go', {page: b.dataset.go})));
 load(); setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 5000);
 </script></body></html>

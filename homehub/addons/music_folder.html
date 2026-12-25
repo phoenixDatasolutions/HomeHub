@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your music</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<h1>Your music</h1>
+<p class="soft">Choose songs on this device. The hub keeps a copy, so they play on every screen and without internet.</p>
+<div class="line"><label class="button main">Choose music<input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav" multiple hidden></label><button id="play" hidden>Play them all</button><span id="busy" role="status"></span></div>
+<p id="wrong" class="soft" hidden></p>
+<ul id="mine" class="rows" style="margin-top:20px"></ul>
+<p><a class="button" href="/music">Open the music page</a></p>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/music_folder/';
+$('#files').onchange = act(async e => {
+  const files = [...e.target.files]; let done = 0, bad = '';
+  for (const [i, f] of files.entries()) { $('#busy').textContent = `Sending ${i + 1} of ${files.length}`; try { await post(api + 'add?name=' + encodeURIComponent(f.name), f); done++; } catch (x) { bad = f.name + ': ' + x.message; } }
+  e.target.value = ''; $('#busy').textContent = ''; toast(bad || (done === 1 ? 'Song added' : done + ' songs added')); await load();
+});
+$('#play').onclick = act(async () => { await post('/api/music/play', {tracks: (await get(api + 'mine')).tracks.map(t => ({...t, source: 'music_folder'}))}); location.href = '/music'; });
+async function load() {
+  const s = await get(api + 'mine');
+  $('#wrong').textContent = s.problem; $('#wrong').hidden = !s.problem; $('#play').hidden = !s.tracks.length;
+  $('#mine').replaceChildren(...s.tracks.map(t => { const b = h('button', {'aria-label': 'Remove ' + t.title}, icon('cross')); b.onclick = act(async () => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.replaceChildren('Remove?'); return setTimeout(() => { delete b.dataset.sure; b.replaceChildren(icon('cross')); }, 3000); }
+    await post(api + 'remove', {id: t.id}); await load(); });
+    return h('li', {}, h('span', {class: 'grow'}, t.title, h('small', {}, t.artist)), b); }));
+}
+load().catch(e => toast(e.message));
+</script></body></html>

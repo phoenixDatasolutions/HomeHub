@@ -149,6 +149,11 @@ class Addon:
 
 class PhotoSource(Addon):
     """Gives photos to the photo frame."""
+    filler = False      # only shown while no other add-on has photos
+
+    def waiting(self):
+        """True while photos are on their way, so that nothing else is shown in their place for a moment."""
+        return False
 
     def photos(self):
         """A list of {"id": str, "ar": width/height, "taken": unix time or 0, "place": str}.

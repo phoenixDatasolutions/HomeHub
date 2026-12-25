@@ -8,13 +8,14 @@
 <h1 class="hear">Music</h1><div id="deck"></div>
 <div class="line"><label class="line" style="flex:1 1 260px"><span style="margin:0">Play on</span><select id="where"></select></label><label class="line" style="flex:1 1 200px"><span style="margin:0">Stop after</span><select id="sleep"></select></label></div>
 <div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
-<h2>Find music</h2><form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, artist, station, or paste a link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
+<h2>Find music</h2><p id="own" hidden><a class="button" href="/a/music_folder">Your own songs</a></p><form id="find" class="line" role="search"><input id="q" type="search" placeholder="Song, artist, station, or paste a link" aria-label="Song, artist, station or link" autocomplete="off"><button class="main">Search</button></form>
 <ul id="found" class="rows" style="margin-top:14px"></ul>
 <div id="up"><h2>Up next</h2><ul id="queue" class="rows"></ul><button id="clear" style="margin-top:14px">Clear the list</button></div>
 </main><script src="/web/controls.js"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, clock, span, toast, screenId, controls} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 bar();
+fetch('/a/music_folder').then(r => { $('#own').hidden = !r.ok; }).catch(() => {});
 const cmd = (c, b) => post('/api/music/' + c, b);
 const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
 const hub = controls(); Controls.mount($('#deck'), 'music', {size: 'page'});

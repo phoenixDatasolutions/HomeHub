@@ -42,8 +42,8 @@ class ThisPhone(Addon):
 
     @route("GET", "state")
     def state(self, req):
-        d, url = self.hub.device, self.address()
-        out = {"shared": d.get("shared"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "photos": len(self.hub.photos()), "code": "", "here": req.client in ("127.0.0.1", "::1")}
+        d, url, photos = self.hub.device, self.address(), self.hub.photos()
+        out = {"shared": d.get("shared"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
         if out["shared"] and out["online"]:
             out["code"] = drawing(url)
         return out

@@ -130,3 +130,8 @@ def find_cities(text):
     found = fetch_json("https://geocoding-api.open-meteo.com/v1/search?count=6&name=" + urllib.parse.quote(text)).get("results") or []
     return [{"name": c["name"], "region": c.get("country", ""), "zone": c["timezone"],
              "where": ", ".join(x for x in (c.get("admin1"), c.get("country")) if x)} for c in found if c.get("timezone")]
+
+
+def closed(hub, folder, found):
+    """In the Android app: is this a folder that Android keeps closed? It then looks empty, without any error."""
+    return bool(folder and not found and getattr(hub, "device", None))

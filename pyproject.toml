@@ -25,7 +25,7 @@ homehub = "homehub.__main__:main"
 packages = ["homehub", "homehub.addons", "homehub.web"]
 
 [tool.setuptools.package-data]
-homehub = ["web/*", "addons/*.html", "addons/*.js"]
+homehub = ["web/*", "included/*", "addons/*.html", "addons/*.js"]
 
 [tool.setuptools.dynamic]
 version = {attr = "homehub.__version__"}

@@ -469,12 +469,11 @@ class Hub:
 
     # -- photos and music from add-ons ----------------------------------------
     def photos(self, videos=False):
-        out = []
+        own, filler, waiting = [], [], False
         for a in self.active(PhotoSource):
-            for p in self._guard(a, a.photos, []) or []:
-                if videos or not p.get("video"):
-                    out.append(dict(p, id=a.id + "/" + p["id"]))
-        return on_this_day(out)
+            (filler if a.filler else own).extend(dict(p, id=a.id + "/" + p["id"]) for p in self._guard(a, a.photos, []) or [])
+            waiting = waiting or self._guard(a, a.waiting, False)
+        return on_this_day([p for p in own or ([] if waiting else filler) if videos or not p.get("video")])
 
     def clocks(self):
         return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]

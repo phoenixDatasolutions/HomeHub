@@ -13,7 +13,7 @@ from PIL import Image, ImageOps
 
 from homehub.addon import HubError, PhotoSource, Setting, route
 from homehub import clips, tools
-from homehub.tools import is_screenshot, thumbnail, years_back
+from homehub.tools import closed, is_screenshot, thumbnail, years_back
 
 KINDS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 IPHONE = (".heic", ".heif")
@@ -53,7 +53,7 @@ class Photos(PhotoSource):
 
     def start(self):
         self.found, self.unread, self.shots, self.run = {}, 0, 0, object()
-        self.known, self.busy = None, threading.Lock()
+        self.known, self.busy, self.looked = None, threading.Lock(), False
         threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
     def stop(self):
@@ -124,6 +124,7 @@ class Photos(PhotoSource):
                         self.hub.emit("photos", {})
         changed = {(k, v.get("clip")) for k, v in found.items()} != {(k, v.get("clip")) for k, v in self.found.items()}
         self.found, self.unread, self.shots = found, unread, shots
+        changed, self.looked = changed or not self.looked, True         # now it is sure that there are none, or not
         if fresh != known:
             self.known = fresh
             with open(self.index + ".tmp", "w", encoding="utf-8") as f:
@@ -131,6 +132,9 @@ class Photos(PhotoSource):
             os.replace(self.index + ".tmp", self.index)
         if changed:
             self.hub.emit("photos", {})
+
+    def waiting(self):
+        return not self.looked
 
     def photos(self):
         found, today = self.found, datetime.date.today()
@@ -150,6 +154,8 @@ class Photos(PhotoSource):
         return p.get("clip") or ("secs" in p and p["path"]) or None
 
     def trouble(self):
+        if closed(self.hub, self.setting("folder"), any(not v["path"].startswith(self.added) for v in self.found.values())):
+            return "Android does not let the app read the extra folder with photos. Use Choose photos instead."
         return "" if not self.unread else f"{self.unread} iPhone photo{'s' * (self.unread > 1)} cannot be shown yet. Install the free package once: python -m pip install pi-heif"
 
     def card(self):

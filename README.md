@@ -50,7 +50,7 @@ sh start.sh
 docker compose up -d
 ```
 
-**One Android phone and nothing else:** [download the app](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-android-test.apk). It is the hub and the screen at the same time. This is a test version: a newer one does not install over it. See [android](android/README.md).
+**One Android phone and nothing else:** [download the app](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-android.apk). It is the hub and the screen at the same time. See [android](android/README.md).
 
 ## First steps
 

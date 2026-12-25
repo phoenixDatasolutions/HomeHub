@@ -92,6 +92,9 @@ class Immich(PhotoSource):
                 break                       # another version of Immich, so do without
         return out
 
+    def waiting(self):
+        return bool(self.setting("address") and self.setting("key"))        # somebody wants their own photos here, also while Immich is away
+
     def photos(self):
         return [dict(v, id=k) for k, v in self.items.items()]
 
