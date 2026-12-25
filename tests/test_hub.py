@@ -504,7 +504,10 @@ def test_live_events(hub, web):
     while not q.empty():
         q.get()
     web("POST", "/api/frame/step", {"by": 1})
-    assert q.get(timeout=2) == ("step", {"by": 1})
+    event = q.get(timeout=2)
+    while event[0] == "photos":         # the first look through the photo folder may end just now
+        event = q.get(timeout=2)
+    assert event == ("step", {"by": 1})
 
 
 def test_numbers_have_limits_and_plain_messages(web, hub):
