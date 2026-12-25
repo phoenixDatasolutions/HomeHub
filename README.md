@@ -50,6 +50,8 @@ sh start.sh
 docker compose up -d
 ```
 
+**One Android phone and nothing else:** an app that is the hub and the screen at the same time is being tested. See [android](android/README.md).
+
 ## First steps
 
 1. The hub opens in the browser of that computer. In Docker, open port 8090 of the server.

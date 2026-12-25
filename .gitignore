@@ -9,3 +9,10 @@ dist/
 # Your settings, keys, photos, music and own add-ons. Never publish this folder.
 /data/
 .env
+
+# The Android app
+.gradle/
+local.properties
+*.keystore
+*.jks
+*.apk

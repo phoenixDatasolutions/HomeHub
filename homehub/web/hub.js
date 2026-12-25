@@ -100,7 +100,7 @@ export function listen(on, {kind = 'page', name = 'Screen', id = ''} = {}) {
     `cards` are those of /api/home, so that only add-ons that are switched on get asked. */
 export function controls() {
   const C = window.Controls, off = 'Night until ';
-  let M, L, phone = false, timers = false, names = {};
+  let M, L, own = 'Kiosk phone', phone = false, timers = false, names = {};
   const music = m => {
     M = m; const t = m.queue[m.index];
     C.push('music', {title: t?.title, text: t ? t.artist : 'Pick something on the music page', art: t?.art, playing: m.playing, pos: m.position, dur: m.duration, volume: m.volume, nothing: !t, still: !t,
@@ -118,8 +118,8 @@ export function controls() {
   const kiosk = async () => {
     if (!phone || document.hidden) return;
     try { const s = await get('/api/addons/kiosk/status');
-      C.push('phone', {name: 'Kiosk phone', title: s.battery == null ? 'Connected' : `Battery ${s.battery}%`, text: [s.battery != null && (s.charging ? 'charging' : 'not charging'), s.warm && `${Math.round(s.warm)} °C`].filter(Boolean).join(', '), light: s.brightness, volume: s.volume, follow: s.follow, on: s.on});
-    } catch (e) { C.push('phone', {name: 'Kiosk phone', title: 'Not connected', off: true, problem: e.message}); }
+      own = s.name; C.push('phone', {name: own, title: s.battery == null ? 'Connected' : `Battery ${s.battery}%`, text: [s.battery != null && (s.charging ? 'charging' : 'not charging'), s.warm && `${Math.round(s.warm)} °C`].filter(Boolean).join(', '), light: s.brightness, volume: s.volume, follow: s.follow, on: s.on});
+    } catch (e) { C.push('phone', {name: own, title: 'Not connected', off: true, problem: e.message}); }
   };
   const ways = {
     music: (w, v) => post('/api/music/' + w, w === 'volume' ? {volume: v} : w === 'seek' ? {position: v} : {}),

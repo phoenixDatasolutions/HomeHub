@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welcome</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css">
+<style>
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:24px 0}
+.big button{min-height:92px;border-radius:22px;padding:16px 20px;justify-content:flex-start;text-align:left;font-size:19px;font-weight:600}
+.big small{display:block;font-size:15px;font-weight:400;margin-top:3px;opacity:.8}
+.join{display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin:6px 0 14px}.join svg{width:190px;height:190px;border-radius:14px}.join b{font-size:21px;overflow-wrap:anywhere;user-select:all}
+</style></head><body><main>
+<h1 id="hello">Your hub is ready</h1>
+<p class="soft" id="about">This phone runs it and shows it. Nothing leaves the phone.</p>
+<div class="big">
+  <button class="main" id="add"><span>Choose photos<small id="count">From this phone, for the photo frame</small></span></button>
+  <button data-go="frame"><span>Photo frame<small>Photos, clock and weather</small></span></button>
+  <button data-go="standby"><span>StandBy<small>A clock for next to the bed</small></span></button>
+  <button data-go="home"><span>Home page<small>Music, timers, lists and more</small></span></button>
+</div>
+<h2>Your other devices</h2>
+<label class="tick"><input type="checkbox" id="shared"><span>Let the other devices on this Wi-Fi use the hub</span></label>
+<div class="join" id="join" hidden><div id="code"></div><div><b id="url"></b><p class="soft" style="margin-top:6px">Scan the code or type the address on the other device. Everybody on this Wi-Fi can then see the photos and use the controls, so switch it on only at home.</p></div></div>
+<p class="soft" id="offline" hidden>This phone is not on a Wi-Fi network.</p>
+<h2>Always on</h2>
+<label><span>When the app opens, show</span><select id="start"><option value="welcome">This page</option><option value="frame">Photo frame</option><option value="standby">StandBy</option><option value="home">Home page</option></select></label>
+<label class="tick" style="margin-top:10px"><input type="checkbox" id="boot"><span>Start the hub again after the phone restarts</span></label>
+<label class="tick"><input type="checkbox" id="home"><span>Open the hub by itself after a restart, as the home screen of this phone</span></label>
+<p id="saver" style="margin-top:10px"><button id="allow">Let it run in the background</button> <span class="soft">Android stops apps to save power. Allow this one, so that timers and your other devices keep working.</span></p>
+<h2>More</h2>
+<p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
+</main><script type="module">
+import {$, get, post, act, bar} from '/web/hub.js';
+bar(); const api = '/api/addons/thisphone/';
+async function load() {
+  const s = await get(api + 'state');
+  $('#shared').checked = s.shared; $('#join').hidden = !s.shared || !s.online; $('#offline').hidden = !s.shared || s.online; $('#url').textContent = s.url;
+  if ($('#code').dataset.url !== s.url + s.shared) { $('#code').dataset.url = s.url + s.shared; const d = new DOMParser().parseFromString(s.code || '<svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml').documentElement; d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Code with the address of this hub'); $('#code').replaceChildren(document.importNode(d, true)); }
+  $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#saver').hidden = !s.saver;
+  $('#count').textContent = s.photos ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone, for the photo frame';
+  $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
+}
+const set = o => act(async () => { await post(api + 'set', o()); });
+$('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { await load(); if (i > 3) break; } catch {} } });
+$('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true}));
+$('#add').onclick = () => { location.href = '/a/photos'; };
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = act(() => post(api + 'go', {page: b.dataset.go})));
+load(); setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 5000);
+</script></body></html>
