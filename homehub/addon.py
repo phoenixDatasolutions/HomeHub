@@ -29,15 +29,23 @@ class Setting:
     default: object = ""
     help: str = ""
     choices: list = field(default_factory=list)     # [[value, label], ...] for kind="choice"
+    low: float | None = None                        # limits for kind="number"
+    high: float | None = None
 
     def clean(self, value):
         """Turn what the browser sent into a value of the right type, or raise ValueError."""
         if self.kind == "toggle":
             return bool(value)
         if self.kind == "number":
-            number = float(value)
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"{self.label}: type a number")
             if number != number or abs(number) > 1e12:
                 raise ValueError(f"{self.label}: not a usable number")
+            if (self.low is not None and number < self.low) or (self.high is not None and number > self.high):
+                raise ValueError(f"{self.label}: " + (f"use {self.low} to {self.high}" if None not in (self.low, self.high)
+                                                      else f"use {self.low} or more" if self.high is None else f"use {self.high} or less"))
             return int(number) if number.is_integer() else number
         value = str(value).strip()
         if len(value) > 2000:

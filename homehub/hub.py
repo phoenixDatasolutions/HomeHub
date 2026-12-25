@@ -18,12 +18,12 @@ LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"
 HUB_SETTINGS = [
     Setting("home", "Name of your home", default="Home"),
     Setting("look", "Photo style", "choice", "mix", choices=LOOKS),
-    Setting("seconds", "Seconds per photo", "number", 14),
+    Setting("seconds", "Seconds per photo", "number", 14, low=4, high=3600),
     Setting("clock", "Clock on the photos", "toggle", True),
     Setting("captions", "Date and place on the photos", "toggle", True),
     Setting("night", "Dim the photos at night", "toggle", True),
-    Setting("night_from", "Dim from (hour)", "number", 22),
-    Setting("night_to", "Dim until (hour)", "number", 6),
+    Setting("night_from", "Dim from (hour)", "number", 22, low=0, high=23.75),
+    Setting("night_to", "Dim until (hour)", "number", 6, low=0, high=23.75),
 ]
 
 

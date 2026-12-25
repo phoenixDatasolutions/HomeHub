@@ -10,7 +10,7 @@ bar();
 function field(s) {
   if (s.kind === 'toggle') return h('label', {class: 'tick'}, h('input', {type: 'checkbox', name: s.key, checked: s.value}), h('span', {}, s.label));
   const input = s.kind === 'choice' ? h('select', {name: s.key}, s.choices.map(([v, l]) => h('option', {value: v, selected: v === s.value}, l)))
-    : h('input', {name: s.key, type: {number: 'number', secret: 'password'}[s.kind] || 'text', step: 'any', value: s.value, autocomplete: 'off', placeholder: s.filled ? 'Saved. Type a new one to change it' : ''});
+    : h('input', {name: s.key, type: {number: 'number', secret: 'password'}[s.kind] || 'text', step: 'any', min: s.low, max: s.high, value: s.value, autocomplete: 'off', placeholder: s.filled ? 'Saved. Type a new one to change it' : ''});
   return h('label', {}, h('span', {}, s.label), input, s.help && h('small', {}, s.help));
 }
 const form = (list, save) => h('form', {onsubmit: act(async e => {

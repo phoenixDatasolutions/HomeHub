@@ -62,9 +62,15 @@ export const screenId = (() => {
 
 /** Hear about changes at once: listen({lists: load}). `open` runs after every (re)connect. */
 export function listen(on, {kind = 'page', name = 'Screen', id = ''} = {}) {
-  const s = new EventSource('/api/events?' + new URLSearchParams({kind, name, id}));
-  for (const [event, fn] of Object.entries(on)) s.addEventListener(event, event === 'open' ? () => fn() : e => fn(JSON.parse(e.data)));
+  let s;
+  const connect = () => {
+    s = new EventSource('/api/events?' + new URLSearchParams({kind, name, id}));
+    for (const [event, fn] of Object.entries(on)) s.addEventListener(event, event === 'open' ? () => fn() : e => fn(JSON.parse(e.data)));
+  };
+  connect();
+  // A browser keeps only six connections to one address. Tabs in the background let go of theirs, or the seventh tab would never load.
+  // Screens that show photos or make sound stay connected.
+  if (kind === 'page') document.addEventListener('visibilitychange', () => { s.close(); if (!document.hidden) connect(); });
   addEventListener('pagehide', () => s.close());
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-  return s;
 }

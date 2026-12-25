@@ -39,6 +39,8 @@ class Kiosk(Addon):
         s = self.seen
         if not isinstance(s, dict):
             return {"icon": "phone", "value": "Kiosk phone", "text": s or "Looking for the phone"}
+        if s["battery"] is None:
+            return {"icon": "phone", "value": "Kiosk phone", "text": "Connected"}
         return {"icon": "phone", "value": f"{s['battery']}%", "text": "Phone battery, " + ("charging" if s["charging"] else "not charging")}
 
     def look(self):

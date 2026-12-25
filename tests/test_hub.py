@@ -339,3 +339,19 @@ def test_live_events(hub, web):
         q.get()
     web("POST", "/api/frame/step", {"by": 1})
     assert q.get(timeout=2) == ("step", {"by": 1})
+
+
+def test_numbers_have_limits_and_plain_messages(web, hub):
+    for bad, said in (({"seconds": ""}, "type a number"), ({"seconds": -5}, "use 4 to 3600"), ({"night_from": 99}, "use 0 to 23.75")):
+        r = web("POST", "/api/settings", bad)
+        assert r.status == 400 and said in r.data["error"], bad
+    for path, body in (("volume", {"volume": "x"}), ("jump", {"index": "x"}), ("report", {"position": "x"})):
+        if path == "report":
+            body = dict(body, turn=hub.music.turn, speaker=hub.music.speaker)
+        assert web("POST", "/api/music/" + path, body).status == 400, path
+
+
+def test_kiosk_phone_that_does_not_know_its_battery(hub):
+    k = hub.addons["kiosk"]
+    k.seen, k.seen_at = {"battery": None, "charging": False}, time.time()
+    assert "None" not in json.dumps(k.card())

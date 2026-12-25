@@ -251,8 +251,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return fn(req)
         m = re.fullmatch(r"/api/music/(\w+)", p)
         if m and req.method == "POST":
-            return hub.music.command(m[1], req.json())
+            return self.numbers(hub.music.command, m[1], req.json())
         raise HubError("Not found", 404)
+
+    @staticmethod
+    def numbers(fn, *a):
+        """Run fn, and answer politely when the browser sent text where a number belongs."""
+        try:
+            return fn(*a)
+        except (TypeError, ValueError, OverflowError):
+            raise HubError("Could not read the request")
 
     @staticmethod
     def hub_address(req):
@@ -290,7 +298,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.hub.search_music(req.query.get("q", "").strip()[:500])
 
     def post_api_music_report(self, req):
-        self.hub.music.report(req.json())
+        self.numbers(self.hub.music.report, req.json())
 
     def events(self, req):
         """Server-sent events: how open pages hear about changes at once."""
@@ -316,6 +324,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128        # a page asks for many things at once; with the usual 5, some were refused
     # On Windows this option would let two hubs share one port without a word.
     allow_reuse_address = os.name != "nt"
 
