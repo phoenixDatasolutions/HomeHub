@@ -1,0 +1,36 @@
+# Changelog
+
+Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on the branch `hub-controls` and comes to `main` with each version.
+
+## 0.2.0, 25 December 2026
+
+### Added
+
+- **Controls on the home page** for every open photo frame: brightness, music volume, mute, pause, next and previous photo.
+- **Night button.** Night by hand ends by itself in the morning, and "no night" ends when the next night begins, so nothing stays dark all day.
+- Choose how dark the night is: slightly dim, dim, very dark or black.
+- **Kiosk phone:** see its values live, switch its screen off and on, let its brightness follow the room, and let it say something out loud.
+- **Light sensor:** photos on the kiosk phone stay bright at night while the lamps are on. Open the frame from the Kiosk phone page to use this.
+- The kiosk phone can turn its own screen light down at night and put it back in the morning. Off until you switch it on in the settings.
+- **Status:** open screens, disk space, the internet connection and any device you want to watch, such as a router or camera. The home page puts what needs attention at the top.
+- Add-ons can report trouble with `trouble()`. The kiosk phone does so when its battery is low, hot or it stops answering.
+- **Messages:** show "Dinner is ready" or your own text on every photo frame, from any device. An alarm that is ringing underneath comes back afterwards.
+- **Links:** your own buttons on the home page for the camera, the router or any other page.
+- **Sleep timer:** music fades out and stops after 15 to 90 minutes. The volume is back to normal next time.
+- **Backups:** settings, lists and keys are saved every day in `data/backups`, the last 14 are kept, and the settings page puts one back. Photos and music are not included.
+- **World clock** on the home page and the photo frames, starting with Ahmedabad, New York, Los Angeles and London. Search, add, remove and reorder up to eight cities in the settings. Summer time is always right, and it says when it is yesterday or tomorrow there.
+- Add-ons can put clocks on the photo frames with `clocks()`, and use a list of cities as a setting.
+- **Tests** page (switch it on in Settings): every feature with its tests, what failed and why, pictures of the screens, and a simulator that shows any page at the size of a phone, tablet, photo frame, computer or TV.
+- `python tools/run_tests.py` runs all tests in parts at the same time. New tests use the pages in a real browser, with a pretend phone.
+
+### Fixed
+
+- Pages that load on several devices at once no longer lose parts of themselves. The hub refused connections when more than five arrived together.
+- A seventh open tab in one browser no longer hangs. Tabs in the background let go of their connection.
+- Number settings have limits, so the night can no longer start at hour 99, and an empty field gives a clear message.
+- Text in place of a number no longer gives "Something went wrong".
+- The kiosk phone no longer shows "None%" when it does not know its battery.
+- The song bar on the photo frame no longer covers the clock on narrow screens.
+- The kiosk phone no longer stays dark when automatic brightness comes back in the morning.
+- Status also warns when the storage of the kiosk phone is almost full.
+- The photo frame was a few pixels wider than the screen, which showed as a light line at the edge of touch screens.

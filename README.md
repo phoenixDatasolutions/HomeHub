@@ -8,12 +8,16 @@ Turn a spare phone, tablet, TV or old laptop into a photo frame, music player an
 
 ## What it does
 
-- **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The photos dim at night. The clock takes its colour from the photo and changes corners to spare the screen.
+- **Photo frame** that fills the whole screen. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
 - **Music** from a folder, internet radio, or a pasted YouTube, YouTube Music or Spotify link. Pick a song on your phone, hear it on the hub.
+- **One home page for every screen:** brightness, volume, night, pause, next and previous photo, from any phone. The photos dim at night by themselves.
 - **Photos** from a folder, from [Immich](https://immich.app), or sent from any phone at home.
 - **Timers, alarms, lists and weather** for the whole house.
+- **World clock** with your own cities, on the home page and the photo frames.
+- **Messages** such as "Dinner is ready" on every photo frame, and your own **links** on the home page.
+- **Status:** see at once when a device stops answering, the disk is full or the kiosk phone runs low.
 - **Printer:** send a PDF or picture from any device.
-- **Kiosk phone:** control an Android screen that runs [FreeKiosk](https://github.com/RushB-fr/freekiosk).
+- **Kiosk phone:** control an Android screen that runs [FreeKiosk](https://github.com/RushB-fr/freekiosk). Its light sensor can keep the photos bright while the lamps are on.
 
 The photo frame and the music player are the core. The photo and music sources and everything else are add-ons: switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
 
@@ -50,7 +54,7 @@ docker compose up -d
 
 **Another device cannot open it?** Both must be on the same Wi-Fi, not the guest network. On Windows, allow Home Hub (Python) through the firewall for private networks.
 
-**Update:** get the new version and put your old `data` folder next to it. With git, run `git pull`.
+**Update:** get the new version and put your old `data` folder next to it. With git, run `git pull`. The settings are backed up every day; put one back at the bottom of the settings page.
 
 ## Options
 

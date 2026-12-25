@@ -15,6 +15,7 @@ import traceback
 import urllib.parse
 
 from .addon import HubError, PhotoSource
+from .tools import find_cities
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 PAGES = {"/": "home.html", "/frame": "frame.html", "/music": "music.html", "/settings": "settings.html"}
@@ -212,7 +213,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # Other web sites cannot send this header, so they cannot press buttons in the hub.
             if self.headers.get("X-Hub") != "1":
                 raise HubError("Missing the X-Hub header", 403)
-            if self.locked and p in ("/api/settings", "/api/addon") and not ipaddress.ip_address(self.client_address[0]).is_loopback:
+            if self.locked and p in ("/api/settings", "/api/addon", "/api/backup") and not ipaddress.ip_address(self.client_address[0]).is_loopback:
                 raise HubError("The settings can only be changed on the computer the hub runs on", 403)
         elif p in PAGES:
             return self.web_file(WEB, PAGES[p])
@@ -251,8 +252,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return fn(req)
         m = re.fullmatch(r"/api/music/(\w+)", p)
         if m and req.method == "POST":
-            return hub.music.command(m[1], req.json())
+            return self.numbers(hub.music.command, m[1], req.json())
         raise HubError("Not found", 404)
+
+    @staticmethod
+    def numbers(fn, *a):
+        """Run fn, and answer politely when the browser sent text where a number belongs."""
+        try:
+            return fn(*a)
+        except (TypeError, ValueError, OverflowError):
+            raise HubError("Could not read the request")
 
     @staticmethod
     def hub_address(req):
@@ -265,20 +274,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return f"http://{name}" + ("" if port == "80" else ":" + port)
 
     def get_api_home(self, req):
-        return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "now": time.time()}
+        return {"settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 
     def get_api_settings(self, req):
-        return dict(self.hub.describe(), address=self.hub_address(req))
+        return dict(self.hub.describe(), address=self.hub_address(req), backups=self.hub.backups.list())
 
     def post_api_settings(self, req):
         self.hub.save_hub_settings(req.json())
+
+    def post_api_backup(self, req):
+        """Without a name: make a backup now. With a name: put that one back."""
+        name = req.json().get("restore")
+        return {"made": self.hub.backups.make()} if name is None else self.hub.backups.restore(str(name))
 
     def post_api_addon(self, req):
         b = req.json()
         self.hub.save_addon(str(b.get("id")), b.get("on"), b.get("settings"))
 
+    def get_api_cities(self, req):
+        text = req.query.get("q", "").strip()[:80]
+        if len(text) < 2:
+            raise HubError("Type the name of a city")
+        return find_cities(text)
+
     def get_api_frame(self, req):
-        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "notice": self.hub.notice}
+        return {"settings": self.hub.hub_settings(), "photos": self.hub.photos(), "clocks": self.hub.clocks(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+
+    def post_api_screens(self, req):
+        self.numbers(self.hub.lights.command, req.json())
 
     def post_api_frame_step(self, req):
         self.hub.emit("step", {"by": -1 if req.json().get("by") == -1 else 1})
@@ -290,7 +313,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.hub.search_music(req.query.get("q", "").strip()[:500])
 
     def post_api_music_report(self, req):
-        self.hub.music.report(req.json())
+        self.numbers(self.hub.music.report, req.json())
 
     def events(self, req):
         """Server-sent events: how open pages hear about changes at once."""
@@ -316,6 +339,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128        # a page asks for many things at once; with the usual 5, some were refused
     # On Windows this option would let two hubs share one port without a word.
     allow_reuse_address = os.name != "nt"
 

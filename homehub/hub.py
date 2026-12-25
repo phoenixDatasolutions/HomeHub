@@ -12,18 +12,20 @@ import time
 import traceback
 
 from .addon import Addon, HubError, MusicSource, PhotoSource, Setting
+from .backup import Backups
 
 LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
 
 HUB_SETTINGS = [
     Setting("home", "Name of your home", default="Home"),
     Setting("look", "Photo style", "choice", "mix", choices=LOOKS),
-    Setting("seconds", "Seconds per photo", "number", 14),
+    Setting("seconds", "Seconds per photo", "number", 14, low=4, high=3600),
     Setting("clock", "Clock on the photos", "toggle", True),
     Setting("captions", "Date and place on the photos", "toggle", True),
     Setting("night", "Dim the photos at night", "toggle", True),
-    Setting("night_from", "Dim from (hour)", "number", 22),
-    Setting("night_to", "Dim until (hour)", "number", 6),
+    Setting("night_level", "How dark at night", "choice", "dim", choices=[["soft", "Slightly dim"], ["dim", "Dim"], ["dark", "Very dark"], ["black", "Black"]]),
+    Setting("night_from", "Dim from (hour)", "number", 22, low=0, high=23.75),
+    Setting("night_to", "Dim until (hour)", "number", 6, low=0, high=23.75),
 ]
 
 
@@ -65,6 +67,8 @@ class Music:
         self.hub, self.lock = hub, threading.RLock()
         self.queue, self.index, self.playing = [], 0, False
         self.volume = hub.config.get("volume", 60)
+        self.before = 0             # the volume before it was muted
+        self.sleep_at, self.fade = 0, 1
         self.position = self.duration = 0.0
         self.turn = 0               # goes up with every new song, so late reports about an old one are ignored
         self.seek = None
@@ -76,7 +80,7 @@ class Music:
         with self.lock:
             return {"queue": self.queue, "index": self.index, "playing": self.playing, "volume": self.volume,
                     "position": self.position, "duration": self.duration, "turn": self.turn, "seek": self.seek,
-                    "speaker": self.speaker, "error": self.error, "screens": self.hub.screens()}
+                    "speaker": self.speaker, "error": self.error, "sleep_at": self.sleep_at, "screens": self.hub.screens()}
 
     def tell(self):
         self.hub.emit("music", self.state())
@@ -126,15 +130,43 @@ class Music:
             elif name == "volume":
                 self.volume = max(0, min(100, int(body.get("volume", 60))))
                 self.hub.config.set("volume", self.volume)
+            elif name == "mute":
+                if self.volume:
+                    self.before, self.volume = self.volume, 0
+                else:
+                    self.volume = self.before or 60
+                self.hub.config.set("volume", self.volume)
+            elif name == "sleep":
+                minutes = max(0, min(600, int(body.get("minutes", 0))))
+                self.sleep_at = time.time() + minutes * 60 if minutes else 0
             elif name == "speaker":
                 if body.get("id") not in [s["id"] for s in self.hub.screens()]:
                     raise HubError("That screen is not open any more")
                 self.speaker = body["id"]
             elif name == "clear":
                 self.queue, self.index, self.playing, self.position, self.duration = [], 0, False, 0.0, 0.0
-                self.turn += 1
+                self.turn, self.sleep_at = self.turn + 1, 0
             else:
                 raise HubError("Not possible right now", 409)
+        self.tell()
+
+    def doze(self):
+        """Sleep timer: fade out, stop, and put the volume back for next time."""
+        with self.lock:
+            if not self.sleep_at or time.time() < self.sleep_at:
+                return
+            self.sleep_at, loud = 0, self.volume
+        for i in range(7, -1, -1):
+            with self.lock:
+                if not self.playing or self.volume != loud * (i + 1) // 8:
+                    break               # somebody is still awake and touched the controls
+                self.volume = loud * i // 8
+                if not i:
+                    self.playing, self.volume = False, loud
+            self.tell()
+            time.sleep(self.fade if i else 0)
+        else:
+            return
         self.tell()
 
     def step(self, by):
@@ -172,6 +204,77 @@ class Music:
         self.tell()
 
 
+class Screens:
+    """How bright the photo frames are, whether it is night, and whether the photos stand still."""
+
+    def __init__(self, hub):
+        self.hub, self.lock = hub, threading.RLock()
+        self.room = None            # from a screen with a light sensor: {"bright": bool, "own": it dims itself at night}
+        self.said = None
+        self.load()
+
+    def load(self):
+        saved = self.hub.config.get("screens", {})
+        self.brightness, self.paused = saved.get("brightness", 100), saved.get("paused", False)
+        self.choice, self.until = saved.get("choice"), saved.get("until", 0)    # night picked by hand: True, False or None
+
+    def planned(self, now):
+        s, t = self.hub.hub_settings(), time.localtime(now)
+        hour, a, b = t.tm_hour + t.tm_min / 60, s["night_from"], s["night_to"]
+        return bool(s["night"]) and (hour >= a or hour < b if a > b else a <= hour < b)
+
+    @staticmethod
+    def next_time(hour, now):
+        """The next moment the clock shows this hour. Correct on days when the clock changes too."""
+        t = time.localtime(now)
+        for day in (0, 1):
+            at = time.mktime((t.tm_year, t.tm_mon, t.tm_mday + day, int(hour), round(hour % 1 * 60), 0, 0, 0, -1))
+            if at > now:
+                return at
+        return now + 86400
+
+    def night(self, now=None):
+        now = now or time.time()
+        with self.lock:
+            if self.choice is not None and now >= self.until:
+                self.choice = None          # a choice by hand never lasts longer than one night
+            return self.planned(now) if self.choice is None else self.choice
+
+    def state(self):
+        with self.lock:
+            night = self.night()
+            return {"brightness": self.brightness, "paused": self.paused, "night": night, "by_hand": self.choice is not None,
+                    "until": self.until if self.choice is not None else 0, "level": self.hub.hub_settings()["night_level"], "room": self.room}
+
+    def command(self, body):
+        with self.lock:
+            if "brightness" in body:
+                self.brightness = max(10, min(100, int(body["brightness"])))
+            if "paused" in body:
+                self.paused = bool(body["paused"])
+            if "night" in body:
+                now, s = time.time(), self.hub.hub_settings()
+                self.choice = None if body["night"] is None or bool(body["night"]) == self.planned(now) else bool(body["night"])
+                # Night by hand ends in the morning. Day by hand ends when the coming night begins.
+                self.until = self.next_time(s["night_to"] if self.choice else s["night_from"], now)
+            self.hub.config.set("screens", {"brightness": self.brightness, "paused": self.paused, "choice": self.choice, "until": self.until})
+        self.tell()
+
+    def set_room(self, room):
+        if room != self.room:
+            self.room = room
+            self.tell()
+
+    def tell(self):
+        self.said = self.state()
+        self.hub.emit("screens", self.said)
+
+    def check(self):
+        """Tell the open pages when the night begins or ends."""
+        if self.state() != self.said:
+            self.tell()
+
+
 class Hub:
     def __init__(self, data_dir):
         self.dir = os.path.abspath(data_dir)
@@ -181,7 +284,9 @@ class Hub:
         self.addons: dict[str, Addon] = {}
         self.problems: dict[str, str] = {}
         self.music = Music(self)
-        self.notice = None
+        self.lights = Screens(self)
+        self.backups = Backups(self)
+        self.notices = {}               # one for each add-on, the newest last
 
     # -- storage and settings ------------------------------------------------
     def store(self, name):
@@ -224,6 +329,7 @@ class Hub:
         except (TypeError, ValueError) as e:
             raise HubError(str(e))
         self.emit("settings", self.hub_settings())
+        self.lights.tell()
 
     def save_addon(self, id, on=None, settings=None):
         addon = self.addons.get(id)
@@ -250,6 +356,28 @@ class Hub:
         self.emit("cards", {})
         self.emit("photos", {})
 
+    def replace(self, files):
+        """Take over the settings from a backup. Data the backup does not know about stays."""
+        with self._lock:
+            for addon in self.active():
+                self._guard(addon, addon.stop)
+            for name, values in files.items():
+                store = self.store(name)
+                with store.lock:
+                    store.values = values
+                    store.save()
+            with self.lights.lock:
+                self.lights.load()
+            self.music.volume = self.config.get("volume", 60)
+            self.problems = {k: v for k, v in self.problems.items() if k not in self.addons}
+            for addon in self.active():
+                self._guard(addon, addon.start)
+        self.emit("settings", self.hub_settings())
+        self.lights.tell()
+        self.music.tell()
+        self.emit("cards", {})
+        self.emit("photos", {})
+
     # -- add-ons -------------------------------------------------------------
     def load_addons(self):
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "addons")
@@ -269,6 +397,16 @@ class Hub:
         for addon in self.addons.values():
             if self.is_on(addon):
                 self._guard(addon, addon.start)
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def watch(self):
+        while True:
+            for job in (self.lights.check, self.music.doze, self.backups.daily):
+                try:
+                    job()
+                except Exception:
+                    traceback.print_exc()
+            time.sleep(5)
 
     def _load(self, module_name, path):
         spec = importlib.util.spec_from_file_location(module_name, path)
@@ -308,7 +446,7 @@ class Hub:
             card = self._guard(a, a.card)
             if card:
                 out.append(dict(card, id=a.id, name=a.name, page="/a/" + a.id if a.page else ""))
-        return out
+        return sorted(out, key=lambda c: not c.get("urgent"))
 
     def describe(self):
         """Everything the settings page needs. Secrets are left out."""
@@ -327,6 +465,9 @@ class Hub:
             for p in self._guard(a, a.photos, []) or []:
                 out.append(dict(p, id=a.id + "/" + p["id"]))
         return out
+
+    def clocks(self):
+        return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]
 
     def search_music(self, text):
         out = []
@@ -354,15 +495,23 @@ class Hub:
                 "art": art if re.match(r"https?://|/(?!/)", art) else "", "source": source.id, "play": play}
 
     # -- something everyone should see -------------------------------------------
+    @property
+    def notice(self):
+        with self._lock:
+            return list(self.notices.values())[-1] if self.notices else None
+
     def show_notice(self, addon, title, text="", sound=False, button="OK", post="", body=None):
         """Show a message over the photos on every screen, with one button that calls the add-on's route `post`."""
-        self.notice = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}}
+        with self._lock:
+            self.notices.pop(addon.id, None)
+            self.notices[addon.id] = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}}
         self.emit("notice", self.notice)
 
     def hide_notice(self, addon):
-        if self.notice and self.notice["addon"] == addon.id:
-            self.notice = None
-            self.emit("notice", None)
+        with self._lock:
+            gone = self.notices.pop(addon.id, None)
+        if gone:
+            self.emit("notice", self.notice)        # another one may be waiting underneath
 
     # -- screens that are open now --------------------------------------------
     def connect(self, id, name, kind):

@@ -12,23 +12,29 @@
 .part>.icon{color:var(--lamp);margin-top:7px}
 .part h2{margin:0;font-weight:400;font-size:27px;line-height:1.3;letter-spacing:-.01em;overflow-wrap:anywhere}.part h2 a{text-decoration:none}.part h2 a:hover{text-decoration:underline;text-underline-offset:5px}
 .part p{color:var(--soft);margin:0}.part .rows{margin-top:10px}.part .rows>li{min-height:44px;padding:2px 0}.part .line{margin-top:12px}
+.pult{padding:12px 0 20px;border-bottom:1px solid var(--line)}.pult label{display:grid;grid-template-columns:26px 1fr 48px;gap:18px;align-items:center;min-height:46px}.pult label>.icon,.pult label>button{color:var(--lamp)}.pult output{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+.pult .line{margin-top:10px}.pult p{color:var(--soft);margin:10px 0 0}
+.part .there{font-size:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .part .rows button{min-height:36px;padding:4px 14px}
 @media(min-width:900px){.split{grid-template-columns:1.15fr 1fr}.window{position:sticky;top:20px;height:calc(100vh - 110px)}.part:first-child{padding-top:4px}}
 </style></head><body>
-<div class="split"><a class="window" href="/frame" aria-label="Open the photo frame"><img alt=""><img alt=""><div class="now"><b id="time"></b><span id="date"></span></div></a><div id="parts"></div></div>
+<div class="split"><a class="window" href="/frame" aria-label="Open the photo frame"><img alt=""><img alt=""><div class="now"><b id="time"></b><span id="date"></span></div></a><div><section class="pult" aria-label="Photo frames"><label><span class="icon" id="i-light"></span><input type="range" id="light" min="10" max="100" aria-label="Brightness of the photo frames"><output id="lightv"></output></label>
+<label><span class="icon" id="i-sound"></span><input type="range" id="loud" min="0" max="100" aria-label="Volume of the music"><output id="loudv"></output></label>
+<div class="line"><button id="back" aria-label="Previous photo"></button><button id="hold"></button><button id="on" aria-label="Next photo"></button><button id="night" aria-pressed="false"></button><button id="mute" aria-pressed="false">Mute</button></div><p id="says"></p></section><div id="parts"></div></div></div>
 <script type="module">
-import {$, h, get, post, icon, act, bar, listen, clock, span, toast} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, listen, clock, span, there, dayName, apart, toast} from '/web/hub.js';
 bar();
 let later = 0;                                  // the hub's clock minus ours, for the timers
 const tick = () => { $('#time').textContent = clock(); $('#date').textContent = new Date().toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
-  document.querySelectorAll('[data-until]').forEach(e => { e.textContent = span(e.dataset.until - Date.now() / 1000 - later); }); };
+  document.querySelectorAll('[data-until]').forEach(e => { e.textContent = span(e.dataset.until - Date.now() / 1000 - later); });
+  document.querySelectorAll('[data-zone]').forEach(e => { const t = there(e.dataset.zone); e.textContent = t ? t.time : 'Unknown'; e.parentNode.querySelector('small').textContent = [e.dataset.note, t && dayName(t), t && apart(t)].filter(Boolean).join(', '); }); };
 
 function part(c) {
-  const button = a => h('button', {onclick: act(async () => { await post(`/api/addons/${c.id}/${a.post}`, a.body); cards(); })}, a.label), to = c.link || c.page;
+  const button = a => a.href ? /^(https?:\/\/|\/(?!\/))/i.test(a.href) && h('a', {class: 'button', href: a.href, target: a.href[0] === '/' ? null : '_blank', rel: 'noopener noreferrer'}, a.label) : h('button', {onclick: act(async () => { await post(`/api/addons/${c.id}/${a.post}`, a.body); cards(); })}, a.label), to = c.link || c.page;
   return h('section', {class: 'part'}, icon(c.icon), h('div', {},
     h('h2', {}, to ? h('a', {href: to}, c.value) : c.value), c.text && h('p', {}, c.text),
-    !!c.rows?.length && h('ul', {class: 'rows'}, c.rows.map(r => h('li', {}, h('span', {class: 'grow'}, r.text, r.note && h('small', {}, r.note)),
-      r.until ? h('span', {'data-until': r.until}) : r.value && h('span', {}, r.value), r.action && button(r.action)))),
+    !!c.rows?.length && h('ul', {class: 'rows'}, c.rows.map(r => h('li', {}, h('span', {class: 'grow'}, r.text, (r.note || r.zone) && h('small', {}, r.note)),
+      r.zone ? h('span', {class: 'there', 'data-zone': r.zone, 'data-note': r.note || ''}) : r.until ? h('span', {'data-until': r.until}) : r.value && h('span', {}, r.value), r.action && button(r.action)))),
     !!c.actions?.length && h('div', {class: 'line'}, c.actions.map(button))));
 }
 function music(s) {
@@ -37,9 +43,28 @@ function music(s) {
     t && h('div', {class: 'line'}, [['prev', 'Previous song'], [s.playing ? 'pause' : 'resume', s.playing ? 'Pause' : 'Play'], ['next', 'Next song']].map(([c, label]) =>
       h('button', {'aria-label': label, onclick: act(() => post('/api/music/' + c))}, icon(c === 'resume' ? 'play' : c))))));
 }
+/* ---- brightness, volume and the photos on every frame ---- */
+let L, touched = 0;                             // while a finger is on a slider, news from the hub does not move it
+$('#i-light').replaceWith(icon('sun')); $('#i-sound').replaceWith(icon('sound')); $('#back').append(icon('prev')); $('#on').append(icon('next'));
+const slide = (id, v) => { if (Date.now() > touched) $('#' + id).value = v; $('#' + id + 'v').textContent = $('#' + id).value + '%'; };
+function pult() {
+  if (!L || !M) return;
+  slide('light', L.brightness); slide('loud', M.volume);
+  $('#hold').replaceChildren(icon(L.paused ? 'play' : 'pause'), L.paused ? 'Resume photos' : 'Pause photos');
+  $('#night').replaceChildren(icon('moon'), 'Night'); $('#night').setAttribute('aria-pressed', L.night); $('#mute').setAttribute('aria-pressed', !M.volume);
+  const n = M.screens.filter(s => s.kind === 'frame').length, at = L.until && clock(new Date(L.until * 1000));
+  $('#says').textContent = [n ? (n === 1 ? '1 photo frame is open' : n + ' photo frames are open') : 'No photo frame is open', at && (L.night ? `Night until ${at}` : `No night dimming until ${at}`)].filter(Boolean).join('. ') + '.';
+}
+const lights = b => post('/api/screens', b);
+let wait;                                       // follow the finger, but do not send every step
+const drag = (id, send) => { const e = $('#' + id); e.oninput = () => { touched = Date.now() + 1500; $('#' + id + 'v').textContent = e.value + '%'; clearTimeout(wait); wait = setTimeout(act(() => send(+e.value)), 120); }; };
+drag('light', brightness => lights({brightness})); drag('loud', volume => post('/api/music/volume', {volume}));
+$('#hold').onclick = act(() => lights({paused: !L.paused})); $('#night').onclick = act(() => lights({night: !L.night})); $('#mute').onclick = act(() => post('/api/music/mute'));
+$('#back').onclick = act(() => post('/api/frame/step', {by: -1})); $('#on').onclick = act(() => post('/api/frame/step', {by: 1}));
+
 let M, C = [];
 const draw = () => { if (M) $('#parts').replaceChildren(music(M), ...C.map(part)); tick(); };
-const cards = async () => { try { const d = await get('/api/home'); C = d.cards; later = d.now - Date.now() / 1000; document.title = d.settings.home; draw(); } catch (e) { toast(e.message); } };
+const cards = async () => { try { const d = await get('/api/home'); C = d.cards; L = d.screens; later = d.now - Date.now() / 1000; document.title = d.settings.home; draw(); pult(); } catch (e) { toast(e.message); } };
 
 let photos = [], n = 0;
 function show() {
@@ -49,6 +74,6 @@ function show() {
   next.src = '/photo/' + photos[n++ % photos.length].id + '?w=1200';
 }
 const load = async () => { photos = (await get('/api/frame')).photos.sort(() => Math.random() - .5).slice(0, 60); show(); };
-listen({open: () => { cards(); load().catch(() => {}); }, cards, photos: () => load().catch(() => {}), music: s => { M = s; draw(); }});
+listen({open: () => { cards(); load().catch(() => {}); }, cards, photos: () => load().catch(() => {}), music: s => { M = s; draw(); pult(); }, screens: l => { L = l; pult(); }});
 setInterval(tick, 1000); setInterval(show, 20000); setInterval(cards, 60000); tick();
 </script></body></html>

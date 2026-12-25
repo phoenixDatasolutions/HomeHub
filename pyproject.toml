@@ -28,4 +28,4 @@ version = {attr = "homehub.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "tests"]

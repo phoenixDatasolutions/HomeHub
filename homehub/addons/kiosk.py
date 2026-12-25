@@ -6,49 +6,131 @@ from homehub.addon import Addon, HubError, Setting, route
 from homehub.server import Handler
 from homehub.tools import fetch_json
 
+NIGHT = {"soft": 35, "dim": 15, "dark": 5, "black": 1}     # the phone's own light, for each choice of "How dark at night"
+LOW = 25
+
 
 class Kiosk(Addon):
     id = "kiosk"
     name = "Kiosk phone"
-    about = "Controls a phone or tablet with the free app FreeKiosk: battery, brightness, volume, and opening the photo frame on it."
+    about = "Controls a phone or tablet with the free app FreeKiosk: battery, brightness, volume, screen, and opening the photo frame on it."
     page = "kiosk.html"
     enabled = False
     settings = [Setting("address", "Address of the phone", "address", help="For example http://192.168.1.30:8080. Switch on the REST API in FreeKiosk first."),
-                Setting("key", "API key", "secret", help="Only when you have set one in FreeKiosk.")]
+                Setting("key", "API key", "secret", help="Only when you have set one in FreeKiosk."),
+                Setting("sensor", "Stay bright while the lamps are on", "toggle", True),
+                Setting("own_light", "Turn down the phone's own screen light at night", "toggle", False)]
 
     def start(self):
-        self.seen, self.seen_at = None, 0.0
+        self.seen, self.lux, self.bright, self.run = None, [], False, object()
+        if self.setting("address"):
+            threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
+
+    def stop(self):
+        self.run = None
+        self.hub.lights.set_room(None)
 
     def ask(self, path, body=None):
         if not self.setting("address"):
             raise HubError("Fill in the address of the phone in the settings")
         key = self.setting("key")
         d = fetch_json(self.setting("address").rstrip("/") + path, body, {"X-Api-Key": key} if key else {}, 6)
-        return d.get("data", d)
+        d = d.get("data", d) if isinstance(d, dict) else None
+        if not isinstance(d, dict):
+            raise HubError("This address does not answer like FreeKiosk", 502)
+        return d
 
     def status(self):
         d = self.ask("/api/status")
         battery, screen = d.get("battery") or {}, d.get("screen") or {}
         return {"battery": battery.get("level"), "charging": bool(battery.get("charging")), "warm": battery.get("temperature"),
-                "brightness": screen.get("brightness"), "volume": (d.get("audio") or {}).get("volume")}
+                "brightness": screen.get("brightness"), "on": screen.get("on") is not False, "volume": (d.get("audio") or {}).get("volume"),
+                "follow": bool((d.get("autoBrightness") or {}).get("enabled")), "lux": (d.get("sensors") or {}).get("light"),
+                "storage": (d.get("storage") or {}).get("usedPercent")}
 
-    def card(self):
-        if time.time() - self.seen_at > 30:             # the home page asks often, the phone need not answer each time
-            self.seen_at = time.time()
-            threading.Thread(target=self.look, daemon=True).start()
-        s = self.seen
-        if not isinstance(s, dict):
-            return {"icon": "phone", "value": "Kiosk phone", "text": s or "Looking for the phone"}
-        return {"icon": "phone", "value": f"{s['battery']}%", "text": "Phone battery, " + ("charging" if s["charging"] else "not charging")}
+    # -- in the background -----------------------------------------------------
+    def watch(self, run):
+        while self.run is run:
+            self.look(run)
+            night = self.hub.lights.night()
+            for _ in range(10):
+                time.sleep(1)
+                if self.run is not run:
+                    return
+                if self.hub.lights.night() != night:        # do not wait when somebody pressed Night
+                    break
 
-    def look(self):
+    def look(self, run=None):
         try:
             seen = self.status()
+            if run and self.run is not run:
+                return
+            self.feel(seen["lux"])
+            self.night(seen)
         except HubError as e:
+            if run and self.run is not run:
+                return                  # the settings changed meanwhile, so this is about the old address
             seen = str(e)
-        changed, self.seen = seen != self.seen, seen
-        if changed:
+            self.hub.lights.set_room(None)
+        shown = self.card()
+        self.seen = seen
+        if self.card() != shown:
             self.hub.emit("cards", {})
+
+    def feel(self, lux):
+        """Is the room lit? The middle of three readings, so that a passing shadow changes nothing."""
+        if not self.setting("sensor") or not isinstance(lux, (int, float)):
+            self.lux, self.bright = [], False
+        else:
+            self.lux = (self.lux + [lux])[-3:]
+            middle = sorted(self.lux)[len(self.lux) // 2]
+            self.bright = middle > 15 if self.bright else middle > 40
+        self.hub.lights.set_room({"bright": self.bright, "own": bool(self.setting("own_light"))})
+
+    def night(self, seen):
+        """Turn the phone's own light down for the night, and in the morning put it back as it was."""
+        s, before = self.hub.lights.state(), self.data.get("before")
+        dark = self.setting("own_light") and s["night"] and (s["by_hand"] or not self.bright)
+        if dark and not before:
+            self.data.set("before", {"brightness": seen["brightness"], "follow": seen["follow"], "night": NIGHT[s["level"]]})
+            self.light(NIGHT[s["level"]], seen["follow"])
+        elif before and not dark:
+            self.data.set("before", None)
+            if seen["brightness"] == before["night"]:       # otherwise somebody chose another brightness, so leave it
+                if before["follow"]:
+                    self.follow(before["brightness"])
+                elif before["brightness"] is not None:
+                    self.light(before["brightness"], False)
+
+    def follow(self, start=None):
+        """The phone keeps its last brightness until the light changes, so never start from a dark one."""
+        self.ask("/api/brightness", {"value": start if start and start > 10 else 45})
+        self.ask("/api/autoBrightness/enable", {"min": 10, "max": 100})
+
+    def light(self, value, follow):
+        if follow:                      # or the phone would change it right back
+            self.ask("/api/autoBrightness/disable", {})
+        self.ask("/api/brightness", {"value": value})
+
+    # -- pages -----------------------------------------------------------------
+    def card(self):
+        s = self.seen
+        if not isinstance(s, dict):
+            return {"icon": "phone", "value": "Kiosk phone", "text": s or ("Looking for the phone" if self.setting("address") else "Fill in its address in the settings")}
+        if s["battery"] is None:
+            return {"icon": "phone", "value": "Kiosk phone", "text": "Connected"}
+        return {"icon": "phone", "value": f"{s['battery']}%", "text": "Phone battery, " + (
+            "charging" if s["charging"] else "low. Put it on its charger." if s["battery"] <= LOW else "not charging")}
+
+    def trouble(self):
+        s = self.seen
+        if not isinstance(s, dict):
+            return s or ""
+        if s["battery"] is not None and s["battery"] <= LOW and not s["charging"]:
+            return f"battery at {s['battery']}%, not charging"
+        if (s["warm"] or 0) >= 46:
+            return "the battery is hot"
+        return f"storage is {s['storage']}% full" if (s["storage"] or 0) >= 90 else ""
 
     @route("GET", "status")
     def get_status(self, req):
@@ -56,11 +138,26 @@ class Kiosk(Addon):
 
     @route("POST", "set")
     def set(self, req):
-        for what, value in req.json().items():
-            if what not in ("brightness", "volume") or not isinstance(value, int) or not 0 <= value <= 100:
-                raise HubError("Not possible")
-            self.ask("/api/" + what, {"value": value})
+        b = req.json()
+        for what in ("brightness", "volume"):
+            if what in b and (type(b[what]) is not int or not 0 <= b[what] <= 100):
+                raise HubError("Use a number from 0 to 100")
+        if "volume" in b:
+            self.ask("/api/volume", {"value": b["volume"]})
+        if "brightness" in b:
+            self.light(b["brightness"], self.status()["follow"])
+        if "follow" in b:
+            self.follow() if b["follow"] else self.ask("/api/autoBrightness/disable", {})
+        if "on" in b:
+            self.ask("/api/screen/" + ("on" if b["on"] else "off"), {})
+
+    @route("POST", "say")
+    def say(self, req):
+        text = str(req.json().get("text", "")).strip()[:300]
+        if not text:
+            raise HubError("Type something first")
+        self.ask("/api/tts", {"text": text})
 
     @route("POST", "frame")
     def frame(self, req):
-        self.ask("/api/url", {"url": Handler.hub_address(req) + "/frame?name=Kiosk%20phone"})
+        self.ask("/api/url", {"url": Handler.hub_address(req) + "/frame?name=Kiosk%20phone&light=phone"})

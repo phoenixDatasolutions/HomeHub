@@ -247,7 +247,7 @@ def test_only_real_tracks(hub, songs):
             hub.music.command("play", {"tracks": [dict(songs[0], play=play)]})
 
 
-def test_links():
+def test_music_links():
     from homehub.addons.spotify import read_link as spotify
     from homehub.addons.youtube import read_link as youtube
     assert youtube("https://music.youtube.com/watch?v=abcdefghijk&si=x") == ("video", "abcdefghijk")
@@ -339,3 +339,325 @@ def test_live_events(hub, web):
         q.get()
     web("POST", "/api/frame/step", {"by": 1})
     assert q.get(timeout=2) == ("step", {"by": 1})
+
+
+def test_numbers_have_limits_and_plain_messages(web, hub):
+    for bad, said in (({"seconds": ""}, "type a number"), ({"seconds": -5}, "use 4 to 3600"), ({"night_from": 99}, "use 0 to 23.75")):
+        r = web("POST", "/api/settings", bad)
+        assert r.status == 400 and said in r.data["error"], bad
+    for path, body in (("volume", {"volume": "x"}), ("jump", {"index": "x"}), ("report", {"position": "x"})):
+        if path == "report":
+            body = dict(body, turn=hub.music.turn, speaker=hub.music.speaker)
+        assert web("POST", "/api/music/" + path, body).status == 400, path
+
+
+def test_kiosk_phone_that_does_not_know_its_battery(hub):
+    k = hub.addons["kiosk"]
+    k.seen, k.seen_at = {"battery": None, "charging": False}, time.time()
+    assert "None" not in json.dumps(k.card())
+
+
+def at(hour, minute=0, day=10):
+    return time.mktime((2024, 1, day, hour, minute, 0, 0, 0, -1))
+
+
+def test_night_by_the_clock(hub):
+    n = hub.lights.night
+    assert [n(at(h)) for h in (21, 22, 23, 0, 5, 6, 12)] == [False, True, True, True, True, False, False]
+    hub.save_hub_settings({"night_from": 1.5, "night_to": 8})
+    assert [n(at(*t)) for t in ((1, 0), (1, 30), (7, 59), (8, 0), (23, 0))] == [False, True, True, False, False]
+    hub.save_hub_settings({"night": False})
+    assert not n(at(3))
+
+
+def test_night_by_hand_ends_by_itself(hub, monkeypatch):
+    clock = [at(20)]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    s = hub.lights
+    s.command({"night": True})
+    assert s.night() and s.state()["until"] == at(6, day=11)
+    clock[0] = at(6, 1, 11)
+    assert not s.night() and not s.state()["by_hand"]       # the morning came: bright again
+    clock[0] = at(4, 43, 11)
+    s.command({"night": True})
+    assert s.state()["until"] == 0                          # it was night already, so nothing to remember
+    s.command({"night": False})
+    assert not s.night() and s.state()["until"] == at(22, day=11)
+    clock[0] = at(22, 1, 11)
+    assert s.night()
+
+
+def test_screen_controls(web, hub):
+    q = hub.connect("a", "A", "frame")
+    while not q.empty():
+        q.get()
+    assert web("POST", "/api/screens", {"brightness": 40, "paused": True}).status == 200
+    event, data = q.get(timeout=2)
+    assert event == "screens" and data["brightness"] == 40 and data["paused"]
+    assert web("GET", "/api/frame").data["screens"]["brightness"] == 40
+    assert Hub(hub.dir).lights.brightness == 40                             # survives a restart
+    web("POST", "/api/screens", {"brightness": 0})
+    assert hub.lights.brightness == 10                                      # never so dark that nobody finds it again
+    assert web("POST", "/api/screens", {"brightness": "x"}).status == 400
+
+
+def test_mute_brings_the_volume_back(web, hub):
+    web("POST", "/api/music/volume", {"volume": 35})
+    web("POST", "/api/music/mute", {})
+    assert hub.music.volume == 0
+    web("POST", "/api/music/mute", {})
+    assert hub.music.volume == 35
+
+
+@pytest.fixture
+def phone(hub):
+    """A stand-in for FreeKiosk."""
+    import http.server
+    s = {"battery": {"level": 64, "charging": True}, "screen": {"on": True, "brightness": 70}, "audio": {"volume": 40},
+         "sensors": {"light": 2}, "autoBrightness": {"enabled": False}}
+    asked = []
+
+    class Phone(http.server.BaseHTTPRequestHandler):
+        def answer(self):
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            if self.path != "/api/status":
+                asked.append((self.path, body))
+            if self.path == "/api/brightness":
+                s["screen"]["brightness"] = body["value"]
+            if self.path.startswith("/api/autoBrightness/"):
+                s["autoBrightness"]["enabled"] = self.path.endswith("enable")
+            out = json.dumps({"success": True, "data": s}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+        do_GET = do_POST = answer
+
+        def log_message(self, *a):
+            pass
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Phone)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    k = hub.addons["kiosk"]
+    k.watch = lambda run: None                  # the tests look when they want to
+    hub.save_hub_settings({"night": False})
+    hub.save_addon("kiosk", on=True, settings={"address": f"http://127.0.0.1:{server.server_address[1]}"})
+    yield k, s, asked
+    server.shutdown()
+
+
+def test_phone_light_goes_down_at_night_and_comes_back(hub, phone):
+    k, s, asked = phone
+    k.look()
+    assert not asked                            # off until somebody switches it on in the settings
+    hub.save_addon("kiosk", settings={"own_light": True})
+    hub.save_hub_settings({"night_level": "dark"})
+    s["autoBrightness"]["enabled"] = True
+    hub.lights.command({"night": True})
+    k.look()
+    assert s["screen"]["brightness"] == 5 and not s["autoBrightness"]["enabled"]
+    k.look()
+    assert len(asked) == 2                      # once is enough
+    hub.lights.command({"night": False})
+    k.look()
+    assert s["autoBrightness"]["enabled"] and s["screen"]["brightness"] == 70       # not still at the 5 of the night
+    # A brightness somebody picked during the night is left alone.
+    s["autoBrightness"]["enabled"] = False
+    hub.lights.command({"night": True})
+    k.look()
+    s["screen"]["brightness"] = 50
+    hub.lights.command({"night": False})
+    k.look()
+    assert s["screen"]["brightness"] == 50
+
+
+def test_light_sensor(hub, phone):
+    k, s, _ = phone
+    for lux, bright in ((2, False), (2, False), (200, False), (200, True), (3, True), (200, True), (3, False), (30, False)):
+        s["sensors"]["light"] = lux
+        k.look()
+        assert hub.lights.room["bright"] is bright, lux
+    s["sensors"] = {}
+    k.look()
+    assert not hub.lights.room["bright"]
+
+
+def test_phone_buttons(web, hub, phone):
+    k, s, asked = phone
+    s["autoBrightness"]["enabled"] = True
+    assert web("POST", "/api/addons/kiosk/set", {"brightness": 30}).status == 200
+    assert asked == [("/api/autoBrightness/disable", {}), ("/api/brightness", {"value": 30})]
+    for bad in (101, -1, "5", True, None):
+        assert web("POST", "/api/addons/kiosk/set", {"brightness": bad}).status == 400
+    web("POST", "/api/addons/kiosk/set", {"on": False})
+    web("POST", "/api/addons/kiosk/say", {"text": " Hello "})
+    assert asked[-2:] == [("/api/screen/off", {}), ("/api/tts", {"text": "Hello"})]
+    s["battery"] = {"level": 12, "charging": False}
+    k.look()
+    assert "charger" in k.card()["text"]
+
+
+def test_status_watches_devices(web, hub):
+    import socket
+
+    from homehub.addons.status import read_address
+    assert read_address("nas.local:5000") == ("nas.local", 5000) and read_address("https://x.lan/a") == ("x.lan", 443) and read_address("192.168.1.1") == ("192.168.1.1", 0)
+    for bad in ("", "a b", "x:99999", "http://"):
+        with pytest.raises(HubError):
+            read_address(bad)
+    s, api = hub.addons["status"], "/api/addons/status/"
+    listener = socket.create_server(("127.0.0.1", 0))
+    assert web("POST", api + "add", {"name": "Door", "address": "127.0.0.1:%d" % listener.getsockname()[1]}).status == 200
+    assert web("GET", api + "all").data["devices"][0]["up"] is True and s.troubles() == []
+    listener.close()
+    s.check()
+    assert s.troubles() == []                   # one missed answer is not news
+    s.check()
+    assert s.troubles() == ["Door does not answer"] and "attention" in s.card()["value"]
+    assert [e["up"] for e in web("GET", api + "all").data["events"]] == [False]
+    web("POST", api + "remove", {"id": s.devices()[0]["id"]})
+    assert s.troubles() == []
+
+
+def test_status_collects_trouble(hub, phone):
+    k, s, _ = phone
+    s["battery"] = {"level": 12, "charging": False}
+    k.look()
+    assert hub.addons["status"].troubles() == ["Kiosk phone: battery at 12%, not charging"]
+    s["battery"], s["storage"] = {"level": 90, "charging": True}, {"usedPercent": 93}
+    k.look()
+    assert hub.addons["status"].troubles() == ["Kiosk phone: storage is 93% full"]
+
+
+def test_messages(web, hub):
+    api = "/api/addons/messages/"
+    assert web("POST", api + "send", {"text": "Hello"}).status == 400           # nobody would see it
+    hub.connect("tv", "TV", "frame")
+    web("POST", api + "send", {"text": " Dinner  is\nready "})
+    assert hub.notice["title"] == "Dinner is ready" and hub.addons["messages"].card()["actions"][0]["post"] == "seen"
+    web("POST", api + "phrases", {"phrases": ["A", "A", " ", "B"]})
+    assert web("GET", api + "state").data["phrases"] == ["A", "B"]
+    web("POST", api + "seen", {})
+    assert hub.notice is None
+
+
+def test_a_message_does_not_silence_an_alarm(hub):
+    timers, messages = hub.addons["timers"], hub.addons["messages"]
+    timers.ring("Up")
+    hub.show_notice(messages, "Hello")
+    assert hub.notice["title"] == "Hello"
+    messages.seen(None)
+    assert hub.notice["title"] == "Up"
+
+
+def test_links(web, hub):
+    api = "/api/addons/links/"
+    web("POST", api + "add", {"name": "Camera", "url": "192.168.1.9:8080/live"})
+    web("POST", api + "add", {"name": "", "url": "https://example.com/a?b=c"})
+    assert hub.addons["links"].card()["actions"] == [{"label": "Camera", "href": "http://192.168.1.9:8080/live"}, {"label": "example.com", "href": "https://example.com/a?b=c"}]
+    for bad in ("", "javascript://x/%0aalert(1)", "file:///etc/passwd", "http://", "a b"):
+        assert web("POST", api + "add", {"name": "x", "url": bad}).status == 400, bad
+    web("POST", api + "up", {"id": web("GET", api + "list").data[1]["id"]})
+    assert [x["name"] for x in web("GET", api + "list").data] == ["example.com", "Camera"]
+    web("POST", api + "remove", {"id": web("GET", api + "list").data[0]["id"]})
+    assert len(web("GET", api + "list").data) == 1
+
+
+def test_sleep_timer(hub, songs):
+    hub.connect("tv", "TV", "frame")
+    m, heard = hub.music, []
+    m.fade, tell = 0, m.tell
+    m.tell = lambda: (heard.append(m.volume), tell())
+    m.command("volume", {"volume": 50})
+    m.command("play", {"tracks": songs})
+    m.command("sleep", {"minutes": 30})
+    m.doze()
+    assert m.playing and m.state()["sleep_at"] > time.time() + 1700
+    m.sleep_at = time.time() - 1
+    del heard[:]
+    m.doze()
+    assert not m.playing and m.volume == 50 and heard[:-1] == [43, 37, 31, 25, 18, 12, 6] and m.sleep_at == 0
+    # Whoever turns it up again while it fades wants to go on listening.
+    m.command("resume", {})
+    m.sleep_at = time.time() - 1
+    m.tell = lambda: (tell(), setattr(m, "volume", 80) if m.volume == 31 else None)
+    m.doze()
+    assert m.playing and m.volume == 80
+
+
+def test_backup_and_restore(web, hub):
+    web("POST", "/api/settings", {"home": "Old name"})
+    web("POST", "/api/music/volume", {"volume": 33})
+    web("POST", "/api/addons/links/add", {"name": "Camera", "url": "10.0.0.2"})
+    assert web("POST", "/api/backup", {}).data["made"] and not web("POST", "/api/backup", {}).data["made"]
+    old = web("GET", "/api/settings").data["backups"][0]["name"]
+    web("POST", "/api/settings", {"home": "New name"})
+    web("POST", "/api/screens", {"brightness": 20})
+    web("POST", "/api/addon", {"id": "links", "on": False})
+    web("POST", "/api/addons/messages/phrases", {"phrases": ["Added later"]})
+    assert web("POST", "/api/backup", {"restore": old}).status == 200
+    assert hub.hub_settings()["home"] == "Old name" and hub.music.volume == 33 and hub.lights.brightness == 100
+    assert hub.is_on(hub.addons["links"]) and hub.addons["links"].links()[0]["name"] == "Camera"
+    assert hub.addons["messages"].phrases() == ["Added later"]              # not in the backup, so it stays
+    assert Hub(hub.dir).hub_settings()["home"] == "Old name"
+    names = [b["name"] for b in web("GET", "/api/settings").data["backups"]]
+    assert len(names) == 2                                                  # the settings of just before were kept
+    web("POST", "/api/backup", {"restore": names[0]})
+    assert hub.hub_settings()["home"] == "New name" and hub.lights.brightness == 20
+    for bad in ("../hub.json", "x.zip", "", 5):
+        assert web("POST", "/api/backup", {"restore": bad}).status == 404
+
+
+def test_backups_are_daily_and_limited(tmp_path, monkeypatch):
+    hub = Hub(tmp_path / "data")                # without its background thread, so the clock here is the only one
+    clock, b = [at(12)], hub.backups
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    hub.config.set("n", -1)
+    b.daily()
+    first = b.names()
+    assert first
+    hub.config.set("n", 0)
+    clock[0] += 7200
+    b.daily()
+    assert b.names() == first                   # less than a day ago
+    for i in range(1, 20):
+        clock[0] += 90000
+        hub.config.set("n", i)
+        b.daily()
+    assert len(b.names()) == 14 and b.names()[0] > first[0]
+    folder = hub.path("backups")
+    with open(os.path.join(folder, b.names()[0]), "wb") as f:
+        f.write(b"broken")
+    with pytest.raises(HubError):
+        b.restore(b.names()[0])
+    assert hub.config.get("n") == 19 and b.make()
+
+
+def test_world_clock(web, hub):
+    names = lambda: [c["name"] for c in web("GET", "/api/frame").data["clocks"]]
+    save = lambda **s: web("POST", "/api/addon", {"id": "clocks", "settings": s})
+    assert names() == ["Ahmedabad", "New York", "Los Angeles", "London"]
+    cities = web("GET", "/api/frame").data["clocks"]
+    assert save(cities=[cities[3], cities[0], {"name": " Tokyo ", "zone": "Asia/Tokyo", "extra": 1}]).status == 200
+    assert names() == ["London", "Ahmedabad", "Tokyo"]
+    assert [r["zone"] for r in hub.addons["clocks"].card()["rows"]] == ["Europe/London", "Asia/Kolkata", "Asia/Tokyo"]
+    for bad in ("x", [1], [{"name": "A"}], [{"name": "", "zone": "Asia/Tokyo"}], [{"name": "A", "zone": "../x"}], [cities[0]] * 9):
+        assert save(cities=bad).status == 400, bad
+    assert names() == ["London", "Ahmedabad", "Tokyo"]
+    save(frame=False)
+    assert names() == [] and len(hub.addons["clocks"].card()["rows"]) == 3
+    save(frame=True, cities=[])
+    assert names() == [] and hub.addons["clocks"].card()["text"]
+    save(cities=None)
+    assert names()[0] == "Ahmedabad"
+    web("POST", "/api/addon", {"id": "clocks", "on": False})
+    assert names() == []
+
+
+def test_find_a_city(web, monkeypatch):
+    import homehub.tools
+    asked = []
+    monkeypatch.setattr(homehub.tools, "fetch_json", lambda url: asked.append(url) or {"results": [
+        {"name": "Surat", "timezone": "Asia/Kolkata", "country": "India", "admin1": "Gujarat"}, {"name": "Nowhere"}]})
+    assert web("GET", "/api/cities?q=S%C3%BBrat%26count%3D99").data == [{"name": "Surat", "region": "India", "zone": "Asia/Kolkata", "where": "Gujarat, India"}]
+    assert asked[0].endswith("name=S%C3%BBrat%26count%3D99")
+    assert web("GET", "/api/cities?q=").status == 400

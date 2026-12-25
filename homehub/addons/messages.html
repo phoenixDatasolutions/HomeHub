@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Messages</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<h1>Messages</h1><p id="state" class="soft" role="status"></p>
+<form id="send" class="line"><input name="text" placeholder="Dinner is ready" aria-label="Message" maxlength="140" autocomplete="off" required style="flex:3 1 240px"><button class="main">Show it</button><button type="button" id="keep">Keep for later</button></form>
+<button id="off" style="margin-top:14px" hidden>Take it off the screens</button>
+<h2>Ready to send</h2><ul id="phrases" class="rows"></ul><p class="soft" style="margin-top:12px">The first three are on the home page.</p>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, span, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/messages/', input = $('#send').elements.text;
+let S;
+const send = act(async text => { await post(api + 'send', {text}); toast('Shown on the photo frames'); });
+const keep = phrases => post(api + 'phrases', {phrases});
+async function load() {
+  S = await get(api + 'state');
+  $('#state').textContent = S.shown ? 'On the screens now: ' + S.shown.text : S.frames ? `Goes to ${S.frames} open photo frame${S.frames > 1 ? 's' : ''}.` : 'No photo frame is open.';
+  $('#off').hidden = !S.shown;
+  $('#phrases').replaceChildren(...S.phrases.map(p => h('li', {}, h('span', {class: 'grow'}, p), h('button', {onclick: () => send(p)}, 'Show it'),
+    h('button', {class: 'bare', 'aria-label': 'Remove ' + p, onclick: act(() => keep(S.phrases.filter(x => x !== p)))}, icon('cross')))));
+}
+$('#send').onsubmit = act(async e => { e.preventDefault(); await post(api + 'send', {text: input.value}); input.value = ''; toast('Shown on the photo frames'); });
+$('#keep').onclick = act(async () => { if (!input.value.trim()) return input.focus(); await keep([input.value, ...S.phrases]); input.value = ''; });
+$('#off').onclick = act(() => post(api + 'seen'));
+const again = () => load().catch(e => toast(e.message));
+listen({open: again, messages: again, music: again});
+</script></body></html>

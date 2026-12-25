@@ -1,0 +1,185 @@
+"""The pages in a real browser, on screens of every size, with a pretend phone. Skipped when this computer has no Chrome, Edge or Chromium."""
+import io
+import json
+import threading
+
+import pytest
+from PIL import Image
+
+from browser import SIZES, Browser, find_browser
+from fake_phone import FakePhone
+from homehub.hub import Hub
+from homehub.server import make_server
+
+pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
+PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
+         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "radio": "/a/radio", "tests": "/a/tests"}
+
+
+def scene(w, h, n):
+    """A made-up landscape, so that the pictures on the test page look like photos."""
+    sky, land = Image.linear_gradient("L").resize((w, h)), Image.radial_gradient("L").resize((w * 2, h)).crop((w // 2 * (n % 3), 0, w // 2 * (n % 3) + w, h))
+    out = io.BytesIO()
+    Image.merge("RGB", (sky.point(lambda v: 90 + v // 2), land.point(lambda v: 210 - v // 2), sky.point(lambda v: 230 - v // 2 - n * 9))).save(out, "JPEG", exif=dated(2020 + n))
+    return out.getvalue()
+
+
+def dated(year):
+    exif = Image.Exif()
+    exif[306] = f"{year}:05:10 12:00:00"
+    return exif
+
+
+@pytest.fixture(scope="module")
+def browser():
+    b = Browser()
+    yield b
+    b.close()
+
+
+@pytest.fixture(scope="module")
+def place(tmp_path_factory):
+    """A hub with photos and a pretend phone. Nothing of it is real."""
+    phone, hub = FakePhone(), Hub(tmp_path_factory.mktemp("hub"))
+    hub.load_addons()
+    server = make_server(hub, "127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    hub.url, hub.phone = f"http://127.0.0.1:{server.server_address[1]}", phone
+    hub.save_hub_settings({"night": False})
+    hub.save_addon("kiosk", on=True, settings={"address": phone.address})
+    hub.save_addon("tests", on=True)
+    for i, size in enumerate([(1600, 1000), (900, 1400), (1500, 1100), (1000, 1500), (1700, 1000), (900, 1300)]):
+        path = f"{hub.dir}/photo.jpg"
+        with open(path, "wb") as f:
+            f.write(scene(*size, i))
+        send(hub, "/api/addons/photos/add", open(path, "rb").read())
+    yield hub
+    for a in hub.active():
+        a.stop()
+    server.shutdown()
+    phone.close()
+
+
+def send(hub, path, body=None):
+    import urllib.request
+    data = body if isinstance(body, bytes) else json.dumps(body or {}).encode()
+    with urllib.request.urlopen(urllib.request.Request(hub.url + path, data, {"X-Hub": "1"}), timeout=10) as r:
+        return r.read()
+
+
+@pytest.fixture
+def look(browser, place):
+    """look('/', 'hub phone') opens a page. At the end no script and no request may have failed."""
+    pages = []
+    place.phone.reset()
+
+    def look(path, size="hub phone", **options):
+        p = browser.page(size, **options).go(place.url + path)
+        pages.append(p)
+        return p
+    yield look
+    for p in pages:
+        errors = list(p.errors)
+        p.close()
+        assert not errors
+
+
+def at(hour, minute):
+    """The page thinks it is 25 December 2026, at this time in London."""
+    return "{ const D = Date, off = D.UTC(2026, 11, 25, %d, %d) - D.now(); window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])) } static now() { return D.now() + off } } }" % (hour, minute)
+
+
+@pytest.mark.parametrize("size", ["hub phone", "small phone", "computer"])
+@pytest.mark.parametrize("name", PAGES)
+def test_page_fits(look, name, size):
+    p = look(PAGES[name], size)
+    p.until("document.body.innerText.trim().length > 20")
+    p.js("new Promise(r => setTimeout(r, 400))")
+    p.no_sideways()
+    if size == "hub phone":
+        p.shot(f"{name} on the {size}")
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_frame_fits(look, size):
+    p = look("/frame", size, zone="Asia/Kolkata", start=at(7, 28))     # 12:58, the widest time there is
+    p.until("[...document.querySelectorAll('#stage img')].some(i => i.complete && i.naturalWidth > 100)")
+    p.until("document.querySelector('#world').children.length === 4")
+    p.fits("#time", "#date", "#world")
+    p.no_sideways()
+    small = p.js("Math.min(...[...document.querySelectorAll('#world *')].filter(e => !e.children.length && e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
+    assert small >= 12
+    p.shot(f"photo frame on the {size}")
+
+
+def test_world_clock_shows_the_right_times(look):
+    p = look("/frame", zone="Asia/Kolkata", start=at(7, 30))
+    text = p.until("document.querySelector('#world').children.length === 4 && document.querySelector('#world').innerText").replace("\u202f", " ")
+    for time_there in ("1:00 PM", "2:30 AM", "11:30 PM", "7:30 AM"):
+        assert time_there in text
+    assert "yesterday" in text
+
+
+def test_home_controls_reach_the_phone_and_the_frames(look, place):
+    home, frame = look("/", "small phone"), look("/frame")
+    home.until("document.querySelector('#hold').innerText.trim() === 'Pause photos'")
+    home.click("#hold")
+    home.until("document.querySelector('#hold').innerText.trim() === 'Resume photos'")
+    assert place.lights.state()["paused"]
+    home.click("#hold")
+    home.until("document.querySelector('#hold').innerText.trim() === 'Pause photos'")
+    home.fill("#light", "35")
+    home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 35)")
+    home.fill("#light", "100")
+    home.until("fetch('/api/home').then(r => r.json()).then(d => d.screens.brightness === 100)")
+    frame.until("document.querySelector('#time').innerText")
+
+
+def test_night_button_dims_the_frame(look, place):
+    home, frame = look("/", "small phone"), look("/frame")
+    frame.until("document.querySelector('#time').innerText")
+    home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'false'")
+    home.click("#night")
+    home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'true'")
+    assert place.lights.state()["night"]
+    frame.until("+getComputedStyle(document.querySelector('#night')).opacity > .3", 8)
+    home.click("#night")
+    home.until("document.querySelector('#night').getAttribute('aria-pressed') === 'false'")
+    frame.until("+getComputedStyle(document.querySelector('#night')).opacity < .05", 8)
+
+
+def test_message_shows_on_the_frame_and_goes_away(look, place):
+    frame = look("/frame", "photo frame")
+    frame.until("document.querySelector('#time').innerText")
+    send(place, "/api/addons/messages/send", {"text": "Dinner is ready"})
+    frame.until("document.body.innerText.includes('Dinner is ready')")
+    frame.shot("a message on the photo frame")
+    frame.click("OK")
+    frame.until("!document.body.innerText.includes('Dinner is ready')")
+
+
+def test_timer_rings_on_the_frame(look, place):
+    frame = look("/frame")
+    frame.until("document.querySelector('#time').innerText")
+    send(place, "/api/addons/timers/timer", {"seconds": 2, "label": "Tea"})
+    frame.until("document.body.innerText.includes('Tea')", 8)
+    frame.shot("a timer on the hub phone")
+    send(place, "/api/addons/timers/quiet")
+
+
+def test_test_page_shows_results(look, place):
+    import os
+    folder = os.path.join(place.dir, "tests")
+    os.makedirs(folder, exist_ok=True)
+    one = {"id": "a", "name": "Night ends", "ok": False, "skipped": False, "time": .1, "why": "it did not"}
+    with open(os.path.join(folder, "results.json"), "w") as f:
+        json.dump({"finished": 1, "took": 5, "version": "", "good": False, "total": 1, "failed": 1, "skipped": 0, "lost": 0, "missing": ["Alarms"], "trouble": [], "shots": [],
+                   "features": [{"name": "Night mode", "tests": [one]}, {"name": "Alarms", "tests": []}]}, f)
+    p = look("/a/tests", "computer")
+    p.until("document.querySelector('#title').innerText === '1 test of 1 failed'")
+    assert "it did not" in p.text("#features") and "No test yet" in p.text("#features")
+    p.click("Tablet")
+    p.until("document.querySelector('iframe').width === '1280'")
+    p.no_sideways()
+    p.shot("the test page")
+    os.remove(os.path.join(folder, "results.json"))

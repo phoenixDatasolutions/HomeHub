@@ -26,10 +26,13 @@ class Hello(Addon):
 |---|---|
 | `value` | The large text |
 | `text` | A line below it |
-| `icon` | `photo` `music` `weather` `list` `clock` `print` `phone` `house` |
-| `rows` | A list of `{"text", "note", "value", "until", "action"}`. `until` is a unix time and becomes a countdown |
-| `actions` | Buttons: `{"label": "Lamp on", "post": "switch", "body": {"on": true}}` calls your route `switch` |
+| `icon` | `photo` `music` `weather` `list` `clock` `print` `phone` `house` `chat` `link` `globe` `sun` `moon` `sound` |
+| `rows` | A list of `{"text", "note", "value", "until", "zone", "action"}`. `until` is a unix time and becomes a countdown. `zone`, such as `Europe/London`, becomes the time there |
+| `actions` | Buttons: `{"label": "Lamp on", "post": "switch", "body": {"on": true}}` calls your route `switch`. `{"label": "Camera", "href": "http://…"}` opens a page |
+| `urgent` | `True` moves the card to the top |
 | `link` | Where the title leads, when you have no `page` |
+
+When something needs attention, such as an empty battery, return one short sentence from `trouble()`. The Status add-on collects them.
 
 Call `self.hub.emit("cards", {})` when something changed, and every open home page updates.
 
@@ -39,7 +42,7 @@ Call `self.hub.emit("cards", {})` when something changed, and every open home pa
 settings = [Setting("address", "Address", "address"), Setting("token", "Access token", "secret"), Setting("loud", "Make noise", "toggle", True)]
 ```
 
-The settings page makes the form. Read a value with `self.setting("address")`. Kinds: `text`, `address`, `folder`, `secret`, `number`, `toggle`, `choice`. Use `address` for a server a `secret` belongs to: when it changes, the secret is forgotten and cannot leak to another server. Never make the path of a program a setting. After a change the hub calls `stop()` and `start()`. Raise `HubError("Fill in the address")` in `start()` to tell the person what is missing.
+The settings page makes the form. Read a value with `self.setting("address")`. Kinds: `text`, `address`, `folder`, `secret`, `number`, `toggle`, `choice`, `cities` (a list of `{"name", "region", "zone"}` that people can search, sort and remove). Use `address` for a server a `secret` belongs to: when it changes, the secret is forgotten and cannot leak to another server. Never make the path of a program a setting. After a change the hub calls `stop()` and `start()`. Raise `HubError("Fill in the address")` in `start()` to tell the person what is missing.
 
 Keep your own data with `self.data.get(key, default)` and `self.data.set(key, value)`. For files, `self.hub.path("cache", "myaddon")` gives you a folder.
 
@@ -76,7 +79,11 @@ self.hub.show_notice(self, "Doorbell", "Someone is at the front door", sound=Tru
 self.hub.hide_notice(self)
 ```
 
-This covers the photos on every photo frame until someone presses the button.
+This covers the photos on every photo frame until someone presses the button. Its route must call `hide_notice`. When two add-ons show something, the older one comes back after the newer one is gone.
+
+## Clocks on the photo frames
+
+Return `[{"name": "London", "zone": "Europe/London"}]` from `clocks()`. See [clocks.py](../homehub/addons/clocks.py).
 
 ## Photos
 

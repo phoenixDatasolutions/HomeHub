@@ -4,7 +4,7 @@
 <style>
 :root{--edge:clamp(16px,2.6vmin,40px)}
 body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-webkit-user-select:none}
-#stage,.scene,.tile,.tile img,#shade,#night{position:absolute;inset:0}
+#stage,.scene,.tile,.tile img,#shade,#night{position:absolute;inset:0}#stage{overflow:hidden}
 .scene{display:flex;gap:3px;opacity:0;transition:opacity 1.8s;background:#000}.scene.on{opacity:1}.tall{flex-direction:column}
 .tile{position:relative;inset:auto;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
 .tile img{width:100%;height:100%;object-fit:cover;object-position:50% 32%}
@@ -15,31 +15,36 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 .cinema .tile img{will-change:transform}
 .film .track{display:flex;gap:3px;height:100%;will-change:transform}.film .tile{flex:none;height:100%}
 #shade{background:linear-gradient(transparent 58%,#000a),linear-gradient(#0006,transparent 16%)}
-#clock{position:absolute;left:var(--edge);bottom:calc(var(--edge) - 4px);color:var(--glow,#fff);text-shadow:0 1px 14px #0009;transition:color 2s}
-#clock b{display:block;font-weight:200;font-size:clamp(58px,17vmin,190px);line-height:.95;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#clock span{font-size:clamp(16px,3.2vmin,34px)}
-.other #clock{left:auto;right:var(--edge);text-align:right}
-#corner{position:absolute;right:var(--edge);bottom:var(--edge);display:grid;gap:10px;justify-items:end;max-width:min(46vw,420px)}.other #corner{right:auto;left:var(--edge);justify-items:start}
+/* The clock and the song share the lower edge. When both do not fit next to each other, the song goes above the clock. */
+#foot{position:absolute;inset:auto var(--edge) var(--edge);display:flex;flex-wrap:wrap-reverse;justify-content:space-between;align-items:flex-start;gap:14px 24px;pointer-events:none}.other #foot{flex-direction:row-reverse}#corner>*{pointer-events:auto}
+#clock{max-width:100%;margin-bottom:-4px;color:var(--glow,#fff);text-shadow:0 1px 14px #0009;transition:color 2s}
+#here b{display:block;font-weight:200;font-size:clamp(58px,17vmin,190px);line-height:.95;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#here span{font-size:clamp(16px,3.2vmin,34px)}
+.other #clock{text-align:right}
+#world{display:grid;grid-template-columns:repeat(var(--n),auto);justify-content:start;gap:clamp(6px,1.6vmin,18px) clamp(20px,4.4vmin,56px);margin-top:clamp(8px,1.8vmin,20px)}.other #world{justify-content:end}
+#world b{display:block;font-weight:400;font-size:clamp(22px,5.4vmin,58px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#world span{display:block;font-size:clamp(14px,2.7vmin,28px);line-height:1.25}
+@media(orientation:portrait){#world{grid-template-columns:repeat(2,auto)}}
+#corner{display:grid;gap:10px;justify-items:end;max-width:min(100%,420px)}.other #corner{justify-items:start}
 #song{display:flex;align-items:center;gap:4px;max-width:100%;background:#0e2a2ce6;border-radius:4px 4px 18px 4px;overflow:hidden}
 #song img{width:64px;height:64px;object-fit:cover}#song div{padding:0 6px 0 12px;min-width:0}#song b,#song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#song b{font-weight:600}#song small{color:#a5c2bb}
 #song button{color:#fff}#box{border-radius:10px;overflow:hidden;background:#000}
-#night{background:#000;opacity:0;transition:opacity 4s;pointer-events:none}.dark #night{opacity:.62}
+#night{background:#000;opacity:0;transition:opacity 1.2s;pointer-events:none}
 #menu{position:absolute;inset:auto 0 0;padding:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#0e2a2cf2;color:#edf4f0;--raised:#1f4a4a;--ink:#fff;transform:translateY(105%);visibility:hidden;transition:.25s}.menu #menu{transform:none;visibility:visible}
 #notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0e2a2cf5;color:#edf4f0}
 #notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#notice .main{background:#f4b57c;color:#2b1503;font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
 #empty{position:absolute;inset:0;background:linear-gradient(160deg,#17494a,#7c5b45 65%,#f0a868);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
 </style></head><body>
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
-<div id="stage"></div><div id="shade"></div><div id="clock"><b id="time"></b><span id="date"></span></div>
+<div id="stage"></div><div id="shade"></div><div id="foot"><div id="clock"><div id="here"><b id="time"></b><span id="date"></span></div><div id="world" hidden></div></div>
 <div id="corner"><div id="box" hidden></div><button id="tap" class="main" hidden>Tap to allow sound</button>
-<div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div>
+<div id="song" hidden><img id="art" alt="" referrerpolicy="no-referrer"><div><b id="title"></b><small id="artist"></small></div><button id="play" class="bare"></button><button id="next" class="bare" aria-label="Next song"></button></div></div></div>
 <div id="night"></div>
 <div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
 <div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button></div>
 <script type="module">
-import {$, h, get, post, icon, act, listen, clock, screenId, toast} from '/web/hub.js';
+import {$, h, get, post, icon, act, listen, clock, there, dayName, screenId, toast} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-let S = {}, photos = new Map(), deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
+let S = {}, L = {}, photos = new Map(), deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
 
 /* ---- which photos go together ----
    A group is as many photos as fill the screen: next to each other on a wide screen, above each other on a tall one. */
@@ -134,10 +139,12 @@ function film(first, me) {
     const w = t.offsetWidth + 3;
     const middle = [...track.children].find((x, i, a) => a.slice(0, i + 1).reduce((s, y) => s + y.offsetWidth, 0) > innerWidth / 2); if (middle) tint(middle.querySelector('img'));
     moving = track.animate([{transform: 'none'}, {transform: `translate3d(${-w}px,0,0)`}], {duration: w / speed * 1000});
+    if (L.paused) moving.pause();
     moving.onfinish = () => { t.remove(); roll(); fill(); };
   };
   el.stop = () => { over = true; moving?.cancel(); };
-  el.skip = () => { if (!moving) return; moving.updatePlaybackRate(14); setTimeout(() => moving?.updatePlaybackRate(1), 900); };
+  el.hold = on => { if (moving) on ? moving.pause() : moving.play(); };
+  el.skip = () => { if (!moving) return; moving.updatePlaybackRate(14); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (L.paused) moving?.pause(); }, 900); };
   put(el);
   fill(first).then(() => { if (me !== turn) return; roll(); });
 }
@@ -162,14 +169,28 @@ function step(by) {
 
 /* ---- clock, night and the corner that keeps moving so that nothing burns into the screen ---- */
 function tick() {
-  const d = new Date(), hr = d.getHours(), a = S.night_from, b = S.night_to;
+  const d = new Date();
   $('#time').textContent = clock(d); $('#date').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
-  document.body.classList.toggle('dark', !!S.night && (a > b ? hr >= a || hr < b : hr >= a && hr < b));
+  document.querySelectorAll('#world div').forEach(e => { const t = there(e.dataset.zone); e.firstChild.textContent = t ? t.time : '?'; e.lastChild.textContent = [e.dataset.name, t && dayName(t)].filter(Boolean).join(', '); });
   document.body.classList.toggle('other', Math.floor(Date.now() / 1200000) % 2 === 1);
   const film = scene?.classList.contains('film');
-  if (photos.size && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
+  if (photos.size && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
 }
-function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#clock').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
+function settings(s) { const other = S.look && S.look !== s.look; S = s; $('#here').hidden = !s.clock; tick(); if (other) { ahead = null; step(1); } }
+
+function world(list) {
+  $('#world').hidden = !list.length; $('#world').style.setProperty('--n', list.length > 5 ? Math.ceil(list.length / 2) : list.length || 1);
+  $('#world').replaceChildren(...list.map(c => h('div', {'data-zone': c.zone, 'data-name': c.name}, h('b'), h('span')))); tick();
+}
+
+/* The hub decides when it is night. A phone with a light sensor (opened with ?light=phone) stays bright while the lamps are on. */
+const DARK = {soft: .35, dim: .62, dark: .85, black: 1};
+function lights(l) {
+  const was = L.paused, room = Q.get('light') === 'phone' && l.room; L = l;
+  const night = l.night && !(room && ((room.own && l.level !== 'black') || (room.bright && !l.by_hand)));
+  $('#night').style.opacity = 1 - l.brightness / 100 * (1 - (night ? DARK[l.level] : 0));
+  if (was !== undefined && was !== l.paused) { scene?.hold?.(l.paused); if (!l.paused) shownAt = Date.now(); }
+}
 
 /* ---- music ---- */
 const speaker = new Speaker({id: screenId, box: $('#box'), blocked: fn => { $('#tap').hidden = !fn; $('#tap').onclick = fn; }});
@@ -192,7 +213,7 @@ function notice(n) {
   clearInterval(chime); $('#notice').hidden = !n;
   if (!n) return;
   $('#nt').textContent = n.title; $('#nx').textContent = n.text; $('#nb').textContent = n.button;
-  $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); notice(null); });
+  $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); else notice(null); });
   if (n.sound) { ding(); chime = setInterval(ding, 2500); }
 }
 
@@ -209,9 +230,9 @@ async function load() {
   const d = await get('/api/frame'), before = photos.size;
   photos = new Map(d.photos.map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   $('#empty').hidden = photos.size > 0; $('#addr').textContent = location.host + '/a/photos';
-  settings(d.settings); notice(d.notice);
+  world(d.clocks); lights(d.screens); settings(d.settings); notice(d.notice);
   if (!photos.size) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);
 }
-listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, music, notice, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
+listen({open: () => load().catch(e => toast(e.message)), photos: () => load().catch(() => {}), settings, screens: lights, music, notice, step: b => step(b.by)}, {kind: 'frame', name: Q.get('name') || 'Photo frame', id: screenId});
 setInterval(tick, 1000);
 </script></body></html>
