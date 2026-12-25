@@ -1,0 +1,232 @@
+"""The screens of this hub: other phones and tablets with the Home Hub app that show it and can be controlled from here.
+How they join and how the messages are signed is in homehub/link.py. The other side is homehub/screen.py."""
+import ipaddress
+import os
+import threading
+import time
+
+from homehub import link
+from homehub.addon import Addon, HubError, route
+from homehub.hub import Store
+from homehub.server import lan_address
+from homehub.tools import qr_code
+
+GOOD_FOR, WAIT, GONE, MOST = 600, 25, 45, 30        # seconds a code works, a screen waits, until it counts as gone; how many screens
+PATH = "/api/addons/screens/"
+DO = {"light": lambda v: link.whole(v) is not None, "volume": lambda v: link.whole(v) is not None, "follow": lambda v: isinstance(v, bool),
+      "on": lambda v: isinstance(v, bool), "page": lambda v: v in link.PAGES, "reload": lambda v: v is True, "find": lambda v: v is True}
+
+
+def own_device(req):
+    ip = ipaddress.ip_address(req.client)
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_loopback
+
+
+class Screens(Addon):
+    id = "screens"
+    name = "Screens"
+    about = "Other phones and tablets with the Home Hub app show this hub, and you control them from here."
+    page = "screens.html"
+
+    def start(self):
+        self.change, self.live = threading.Condition(), {}         # live: what is known about a screen while the hub runs
+        self.code, self.joining, self.wrong = None, {}, []
+        self.keep = Store(os.path.join(self.hub.path("screens"), "screens.keys"))       # not a .json file, so it is in no backup
+
+    def stop(self):
+        with self.change:
+            self.live.clear()
+            self.change.notify_all()
+
+    def known(self):
+        return self.keep.get("screens", [])
+
+    def one(self, id):
+        return next((s for s in self.known() if s["id"] == id), None)
+
+    def there(self, id):
+        return time.monotonic() - self.live.get(id, {}).get("seen", -1e9) < GONE
+
+    def public(self, s):
+        return {"id": s["id"], "name": s["name"], "there": self.there(s["id"]), "state": self.live.get(s["id"], {}).get("state") or {}}
+
+    def card(self):
+        all = self.known()
+        if not all:
+            return None
+        n = sum(self.there(s["id"]) for s in all)
+        return {"icon": "phone", "value": f"{n} of {len(all)} on" if n < len(all) else f"{n} screen{'s' * (n != 1)} on", "text": ", ".join(s["name"] for s in all if not self.there(s["id"])) + " not reachable" if n < len(all) else "All connected"}
+
+    def trouble(self):
+        low = [s["name"] for s in self.known() if self.there(s["id"]) for x in [self.live[s["id"]]["state"]] if (x.get("battery") or 100) <= 15 and not x.get("charging")]
+        return f"{low[0]}: the battery is low" if low else ""
+
+    def tell(self):
+        self.hub.emit("devices", {})
+        self.hub.emit("cards", {})
+
+    # -- for the pages ---------------------------------------------------------
+    @route("GET", "list")
+    def list(self, req):
+        return {"screens": [self.public(s) for s in self.known()], "here": own_device(req), "port": req.port}
+
+    @route("POST", "code")
+    def new_code(self, req):
+        """Only on the hub's own device: anywhere else the secret would go over the network."""
+        if not own_device(req):
+            raise HubError("Open this page on the device the hub runs on, to add a screen", 403)
+        if len(self.known()) >= MOST:
+            raise HubError(f"A hub can have {MOST} screens")
+        address = lan_address()
+        if address.startswith("127."):
+            raise HubError("This device is not in your Wi-Fi right now")
+        if self.hub.listens == "127.0.0.1":
+            raise HubError("Let your other devices use this hub first", 409)
+        secret = link.new_secret()
+        with self.change:
+            self.code = {"id": link.name_of(secret), "secret": secret, "until": time.monotonic() + GOOD_FOR}
+        return {"code": qr_code(link.write_code(f"http://{address}:{req.port}", self.hub.hub_settings()["home"], secret)), "seconds": GOOD_FOR}
+
+    @route("POST", "no-code")
+    def no_code(self, req):
+        if own_device(req):
+            self.code = None
+
+    @route("POST", "name")
+    def rename(self, req):
+        b = req.json()
+        self.edit(str(b.get("id")), name=link.tidy(b.get("name"), "Screen"))
+
+    def edit(self, id, **new):
+        with self.change:
+            if not self.one(id):
+                raise HubError("This screen was removed", 404)
+            self.keep.set("screens", [dict(s, **new) if s["id"] == id else s for s in self.known()])
+        self.tell()
+
+    @route("POST", "remove")
+    def remove(self, req):
+        id = str(req.json().get("id"))
+        with self.change:
+            self.keep.set("screens", [s for s in self.known() if s["id"] != id])
+            self.live.pop(id, None)
+            self.change.notify_all()
+        self.tell()
+
+    @route("POST", "set")
+    def set(self, req):
+        """{"id": one screen, or "all", "light": 40}"""
+        b = req.json()
+        id, do = b.pop("id", None), b
+        if not do or any(k not in DO or not DO[k](v) for k, v in do.items()):
+            raise HubError("A screen cannot do that")
+        with self.change:
+            to = [s for s in self.known() if id in ("all", s["id"])]
+            if not to:
+                raise HubError("There is no such screen", 404)
+            on = [s for s in to if self.there(s["id"])]
+            if not on:
+                raise HubError(f"{to[0]['name']} does not answer" if len(to) == 1 else "No screen answers", 409)
+            for s in on:
+                self.live[s["id"]]["do"].update(do)
+                self.live[s["id"]]["state"].update({k: v for k, v in do.items() if k in ("light", "volume", "follow", "on", "page")})
+            self.change.notify_all()
+        self.tell()
+        return {"done": [s["name"] for s in on], "gone": [s["name"] for s in to if s not in on]}
+
+    # -- for the screens -------------------------------------------------------
+    @route("POST", "join")
+    def join(self, req):
+        sealed = req.json(4 * link.LIMIT)
+        b = link.look(sealed)
+        with self.change:
+            now, c = time.monotonic(), self.code
+            self.wrong = [t for t in self.wrong if now - t < 60]
+            if len(self.wrong) >= 10:
+                raise HubError("Too many tries. Wait a minute.", 429)
+            if not c or now > c["until"] or b.get("code") != c["id"]:
+                self.wrong.append(now)
+                raise HubError("This code is used or too old. Make a new one on the main hub.", link.UNKNOWN)
+            try:
+                b = link.unseal(link.key(c["secret"], "join", "up"), "up", PATH + "join", sealed)
+            except link.Forged:
+                self.wrong.append(now)
+                raise
+            self.code, mine, id = None, link.number(), link.number()[:12]
+            self.joining = {id: {"id": id, "name": link.tidy(b.get("name"), "Screen"), "key": link.key(c["secret"], "for good", id, str(b.get("random")), mine).hex()}}
+        return link.seal(link.key(c["secret"], "join", "down"), "down", PATH + "join", {"screen": id, "random": mine, "yours": b.get("random"), "hub": self.hub.hub_settings()["home"]})
+
+    @route("POST", "hello")
+    def hello(self, req):
+        """Each time a screen connects, both sides send a new random number and make keys for this connection."""
+        sealed = req.json(4 * link.LIMIT)
+        id = str(link.look(sealed).get("screen"))
+        with self.change:
+            s = self.one(id) or self.joining.get(id)
+            if not s:
+                raise HubError("This hub does not know this screen any more", link.UNKNOWN)
+            k = bytes.fromhex(s["key"])
+            b, mine = link.unseal(link.key(k, "up"), "up", PATH + "hello", sealed), link.number()
+            talk = link.key(k, "talk", str(b.get("random")), mine)
+            live = self.live.setdefault(id, {"fresh": [], "talk": None, "state": {}, "do": {}, "sent": None, "seen": -1e9})
+            # It counts when the first message with the new keys comes. A repeated old "hello" changes nothing.
+            live["fresh"] = live["fresh"][-4:] + [{"id": link.number(), "up": link.key(talk, "up"), "down": link.key(talk, "down"), "n": 0}]
+            return link.seal(link.key(k, "down"), "down", PATH + "hello", {"yours": b.get("random"), "random": mine, "talk": live["fresh"][-1]["id"]})
+
+    @route("POST", "wait")
+    def wait(self, req):
+        sealed = req.json(4 * link.LIMIT)
+        look, joined = link.look(sealed), False
+        with self.change:
+            id, live = str(look.get("screen")), self.live.get(str(look.get("screen")))
+            if not self.one(id) and id not in self.joining:
+                raise HubError("This hub does not know this screen any more", link.UNKNOWN)
+            talk = next((t for t in (live["fresh"] + [live["talk"]] if live else []) if t and t["id"] == look.get("talk")), None)
+            if not talk:
+                raise HubError("Say hello first", 409)
+            b = link.unseal(talk["up"], "up", PATH + "wait", sealed)
+            if type(b.get("n")) is not int or b["n"] <= talk["n"]:
+                raise link.Forged()                     # somebody sent an old message again
+            talk["n"] = n = b["n"]
+            if id in self.joining:
+                self.keep.set("screens", self.known() + [self.joining.pop(id)])
+                joined = True
+            was = (self.there(id), live["state"])
+            live["talk"], live["fresh"] = talk, []
+            if live["sent"] and b.get("got") == live["sent"][0]:
+                live["sent"] = None
+            elif live["sent"]:                          # the last answer was lost on the way
+                live["do"], live["sent"] = {**live["sent"][1], **live["do"]}, None
+            live["state"] = {**clean(b.get("state")), **{k: v for k, v in live["do"].items() if k in ("light", "volume", "follow", "on", "page")}}
+            live["seen"] = time.monotonic()
+            news = was != (True, live["state"])
+        if joined:
+            self.hub.emit("joined", {"id": id, "name": self.one(id)["name"]})
+        if news:
+            self.tell()
+        end = time.monotonic() + min(WAIT, max(0, link.whole(b.get("wait"), 0, WAIT) or 0))
+        while True:
+            with self.change:
+                if self.live.get(id) is not live or not self.one(id):
+                    raise HubError("This hub does not know this screen any more", link.UNKNOWN)
+                if live["talk"] is not talk or talk["n"] != n:
+                    raise HubError("There is a newer connection", 409)
+                left = end - time.monotonic()
+                live["seen"] = time.monotonic()
+                if live["do"] or left <= 0:
+                    do, live["do"] = live["do"], {}
+                    if do:
+                        live["sent"] = (link.number(), do)
+                    return link.seal(talk["down"], "down", PATH + "wait", {"n": n, "do": do, "id": live["sent"][0] if do else None})
+                self.change.wait(min(left, 2))
+            if req.left():
+                raise ConnectionError
+
+
+def clean(state):
+    """What a screen says about itself. Only what is expected, and nothing that could surprise a page."""
+    s = state if isinstance(state, dict) else {}
+    out = {k: link.whole(s.get(k)) for k in ("battery", "light", "volume", "wifi", "storage")}
+    out.update({k: s[k] if isinstance(s.get(k), bool) else None for k in ("charging", "follow", "on")})
+    out.update({"page": s.get("page") if s.get("page") in link.PAGES else None, "warm": link.whole(s.get("warm"), -40, 120), "model": link.tidy(s.get("model")), "version": link.tidy(s.get("version")), "android": link.tidy(s.get("android"))})
+    return {k: v for k, v in out.items() if v not in (None, "")}

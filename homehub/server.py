@@ -35,6 +35,7 @@ class Request:
     def __init__(self, handler, path, query):
         self._handler, self.path, self.query = handler, path, query
         self.method, self.headers, self.client = handler.command, handler.headers, handler.client_address[0]
+        self.port, self.left = handler.server.server_address[1], handler.left
 
     @property
     def length(self):
