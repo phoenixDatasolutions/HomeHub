@@ -26,7 +26,7 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 
 The photo frame and the music player are the core. The photo and music sources and everything else are add-ons: switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
 
-![The home page with lists and timers](docs/home.jpg)
+![The home page with the controls for music and photos](docs/home.jpg)
 
 ![Six StandBy screens for the bedside](docs/standby.jpg)
 

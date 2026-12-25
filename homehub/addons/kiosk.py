@@ -105,7 +105,7 @@ class Kiosk(Addon):
     def night(self, seen):
         """Turn the phone's own light down for the night, and in the morning put it back as it was."""
         s, before = self.hub.lights.state(), self.data.get("before")
-        bed = next((a for a in self.hub.active() if a.id == "standby"), None)
+        bed = next((a for a in self.hub.active() if a.id == "standby" and hasattr(a, "bed")), None)      # it may still be starting
         rise = bed.dawn("phone") if bed else None
         if rise is not None:                                    # the sunrise before an alarm
             want = max(5, round(100 * rise))
