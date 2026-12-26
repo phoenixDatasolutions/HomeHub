@@ -97,7 +97,10 @@ def clear():
 def healthy():
     """The messages about apps that stop or hang are hidden, so look for our own in the log."""
     log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "HomeHub:E", "ActivityManager:E")
-    assert "FATAL" not in log and f"ANR in {APP}" not in log, log[-3000:]
+    assert f"Process: {APP}" not in log and f"ANR in {APP}" not in log, log[-3000:]          # Android names the app in every crash
+    other = [line for line in log.splitlines() if "FATAL" in line or "Process: " in line]
+    if other:
+        print("Another program stopped, not Home Hub (uiautomator, which reads the screen for this test, does that):", *other[:4], sep="\n  ", flush=True)
 
 
 def gone():
