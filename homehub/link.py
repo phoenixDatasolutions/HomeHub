@@ -16,7 +16,9 @@ from .addon import HubError
 VERSION = "1"
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"        # without 0, O, 1 and I
 LIMIT = 16_000                                      # characters in one message
+PICTURE = 600_000                                   # bytes in one picture of a camera
 PAGES = ("frame", "standby", "home")
+EYES = ("front", "back")
 UNKNOWN = 410                                       # the hub does not know this screen (any more)
 
 
@@ -75,6 +77,23 @@ def unseal(k, way, path, sealed):
     if not isinstance(given, str) or not hmac.compare_digest(sign(k, way, path, sealed["body"]).encode(), given.encode("utf-8", "replace")):
         raise Forged()
     return body
+
+
+def seal_picture(k, path, body, jpeg):
+    """A picture goes behind its signed line, which names its checksum."""
+    return json.dumps(seal(k, "up", path, dict(body, sha256=hashlib.sha256(jpeg).hexdigest()))).encode() + b"\n" + jpeg
+
+
+def split_picture(data):
+    head, _, jpeg = data.partition(b"\n")
+    try:
+        return json.loads(head), jpeg
+    except ValueError:
+        raise HubError("Could not read the picture")
+
+
+def right_picture(body, jpeg):
+    return jpeg.startswith(b"\xff\xd8") and hmac.compare_digest(str(body.get("sha256")).encode(), hashlib.sha256(jpeg).hexdigest().encode())
 
 
 def at_home(url):

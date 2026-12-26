@@ -20,6 +20,7 @@ class Device:
         from homehub.screen import Screen
         self.java, self.store, self.wifi = java, store, wifi
         self.defaults = {"shared": False, "start": "welcome", "boot": True, "page": "frame"}
+        self.refused = False
         self.screen = Screen(keys, self.tell, self.obey, self.turned)
 
     def ask(self, path, body=None):
@@ -44,6 +45,7 @@ class Device:
     def role(self):
         """After joining or leaving a main hub. The answer to this request goes out first."""
         run["hub"].only_run({"thisphone"} if self.screen.hub else None)
+        self.ask("/app/eyes/close")
         self.window()
         threading.Timer(.4, serve).start()
 
@@ -51,24 +53,43 @@ class Device:
         """The window of the app may open the pages of this main hub and of no other."""
         self.ask("/app/role", {"hub": self.screen.hub["url"] if self.screen.hub else ""})
 
+    # -- its camera: only for the main hub, and off until somebody switches it on at this device. This is kept next to the key, so it is in no backup.
+    def eyes(self):
+        e = self.ask("/app/eyes")
+        return {"on": bool(self.screen.hub and self.screen.store.get("eyes") and e.get("allowed")), "sides": e.get("sides") or [], "watched": bool(e.get("side")), "torch": e.get("torch"), "refused": self.refused}
+
+    def look(self, on):
+        self.refused = False
+        if on and not self.screen.hub:
+            from homehub.addon import HubError
+            raise HubError("Only a screen of a main hub can show its camera", 409)
+        if on and not self.ask("/app/eyes").get("allowed"):
+            self.ask("/app/eyes/ask")       # Android asks the person, and the answer comes to allowed()
+            return
+        self.screen.store.set("eyes", on)
+        if not on:
+            self.ask("/app/eyes/close")
+        self.screen.news()
+
     def tell(self):
         """How this device is, for the main hub."""
         from homehub.addon import HubError
         try:
-            s, more = self.ask("/api/status"), self.ask("/app/about")
+            s, more, eyes = self.ask("/api/status"), self.ask("/app/about"), self.eyes()
         except HubError:
             return {}
         part = lambda k: s.get(k) or {}
         page = {"/frame": "frame", "/a/standby": "standby", "/": "home"}.get(more.get("page"))
         return {"battery": part("battery").get("level"), "charging": part("battery").get("charging"), "warm": part("battery").get("temperature"), "light": part("screen").get("brightness"),
                 "on": part("screen").get("on"), "volume": part("audio").get("volume"), "follow": part("autoBrightness").get("enabled"), "storage": part("storage").get("usedPercent"),
-                "page": page, **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
+                "page": page, "eyes": eyes["sides"] if eyes["on"] else [], "watched": eyes["watched"], "torch": eyes["torch"], **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
 
     def obey(self, orders):
         from homehub.addon import HubError
         ways = {"light": lambda v: self.ask("/api/brightness", {"value": v}), "volume": lambda v: self.ask("/api/volume", {"value": v}),
                 "follow": lambda v: self.ask("/api/autoBrightness/" + ("enable" if v else "disable")), "on": lambda v: self.ask("/api/screen/" + ("on" if v else "off")),
-                "page": self.show, "reload": lambda v: self.ask("/app/reload"), "find": lambda v: self.ask("/app/find")}
+                "page": self.show, "reload": lambda v: self.ask("/app/reload"), "find": lambda v: self.ask("/app/find"),
+                "torch": lambda v: self.ask("/app/torch", {"on": v}), "camera": lambda v: self.eyes()["on"] and self.ask("/app/eyes/open", {"side": v, "hub": self.screen.hub["name"]})}
         for k, v in orders.items():
             try:
                 if k in ways:
@@ -164,6 +185,28 @@ def offer(text):
     except HubError as e:
         s.wrong = str(e)
     return "/a/thisphone"
+
+
+def allowed(yes):
+    """The person has answered Android's question about the camera."""
+    d = run["hub"].device
+    d.look(bool(yes))
+    d.refused = not yes
+
+
+def stop_eyes():
+    """Somebody pressed Stop on the sign over the picture."""
+    run["hub"].device.look(False)
+
+
+def picture(jpeg, side, turn):
+    """One picture of the camera. Tells whether to go on."""
+    d = run["hub"].device
+    try:
+        return bool(d.screen.hub and d.screen.store.get("eyes")) and d.screen.picture(bytes(jpeg), side, turn)
+    except Exception as e:                  # the main hub asks again when somebody still watches
+        print("A picture did not arrive:", type(e).__name__)
+        return False
 
 
 def network():

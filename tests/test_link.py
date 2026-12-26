@@ -2,6 +2,8 @@
 import json
 import threading
 import time
+import urllib.error
+import urllib.request
 
 import pytest
 
@@ -36,7 +38,6 @@ def until(what, s=6):
 @pytest.fixture
 def main(tmp_path, monkeypatch):
     """A main hub that other devices can open."""
-    monkeypatch.setattr("homehub.addons.screens.lan_address", lambda: "192.168.1.10", raising=False)
     h = Hub(tmp_path / "main")
     h.load_addons()
     import sys
@@ -266,6 +267,100 @@ def test_after_a_restart_of_the_hub_the_screen_comes_back(main, tablet, tmp_path
     assert main.backups.make()
     names = main.backups.read(main.backups.list()[0]["name"])
     assert not any("screens" in n or json.dumps(s.known()[0]["key"]).encode() in data for n, data in names.items()), "the keys are in no backup"
+
+
+JPEG = b"\xff\xd8" + b"pretend" * 50 + b"\xff\xd9"
+
+
+def test_the_camera_only_when_it_is_on_there(main, tablet):
+    """Off until somebody switches it on at the device. Then only while a page watches, and only the newest picture is there."""
+    id, s = joined(main, tablet), main.addons["screens"]
+    code_, said = ask(main, "watch", {"id": id, "side": "front"})
+    assert code_ == 403 and "at the device itself" in said["error"] and s.live[id].get("eye") is None and tablet.done == []
+    tablet.now["eyes"] = ["front"]
+    ask(main, "set", {"id": id, "on": True})
+    until(lambda: s.live[id]["state"]["eyes"] == ["front"])
+    assert ask(main, "watch", {"id": id, "side": "back"})[0] == 403
+    assert ask(main, "watch", {"id": id, "side": "front"})[0] == 200
+    until(lambda: {"camera": "front"} in tablet.done)
+    assert tablet.screen.picture(JPEG, "front", 90) is True
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(main.url + PATH + f"camera?id={id}", timeout=8)
+    assert e.value.code == 403, "another website could show it without the header"
+    look = lambda: urllib.request.urlopen(urllib.request.Request(main.url + PATH + f"camera?id={id}", headers={"X-Hub": "1"}), timeout=12)
+    with look() as r:
+        assert r.read() == JPEG and r.headers["X-Turn"] == "90" and r.headers["X-Number"] == "1" and r.headers["Cache-Control"] == "no-store"
+    assert tablet.screen.picture(JPEG, "back", 0) is False, "nobody asked for this one"
+    s.live[id]["eye"]["until"] = time.monotonic() - 1
+    assert tablet.screen.picture(JPEG, "front", 0) is False and "eye" not in s.live[id], "nobody watches any more, and the picture is gone"
+    with look() as r:
+        assert r.status == 204 and r.read() == b""
+    # Somebody still watches, but a picture was lost and the camera stopped: it is asked again.
+    ask(main, "watch", {"id": id, "side": "front"})
+    assert tablet.screen.picture(JPEG, "front", 0) is True
+    tablet.done.clear()
+    ask(main, "watch", {"id": id, "side": "front", "more": True})
+    assert "camera" not in s.live[id]["do"]
+    s.live[id]["eye"]["last"] -= 5
+    ask(main, "watch", {"id": id, "side": "front", "more": True})
+    until(lambda: {"camera": "front"} in tablet.done)
+    # Switched off at the device: the main hub knows it at once, and has no picture any more.
+    tablet.now["eyes"] = []
+    tablet.screen.news()
+    until(lambda: "eye" not in s.live[id], 3)
+    assert ask(main, "watch", {"id": id, "side": "front", "more": True})[0] == 403
+    tablet.now["eyes"] = ["front", "back"]
+    tablet.screen.news()
+    until(lambda: s.live[id]["state"]["eyes"] == ["front", "back"], 3)
+    assert ask(main, "watch", {"id": id, "side": "back"})[1]["side"] == "back"
+    assert ask(main, "watch", {"id": id, "side": "front", "more": True})[1]["side"] == "back", "who watched before follows"
+    assert ask(main, "watch", {"id": id, "side": "front"})[1]["side"] == "front"
+    ask(main, "watch", {"id": id, "side": None})
+    assert tablet.screen.picture(JPEG, "front", 0) is False
+    import os
+    assert not any(JPEG[:20] in open(os.path.join(d, f), "rb").read() for d, _, names in os.walk(main.dir) for f in names), "no picture is ever written to disk"
+
+
+def test_find_it_is_only_for_one(main, tablet):
+    id = joined(main, tablet)
+    assert ask(main, "set", {"id": "all", "find": True})[0] == 400 and ask(main, "set", {"id": id, "find": True, "torch": True})[0] == 200
+    until(lambda: {"find": True, "torch": True} in tablet.done)
+
+
+def test_the_camera_has_to_be_allowed_for_each_main_hub(main, tablet):
+    joined(main, tablet)
+    tablet.store.set("eyes", True)
+    tablet.screen.leave()
+    assert tablet.store.get("eyes") is False
+    tablet.store.set("eyes", True)
+    joined(main, tablet)
+    assert tablet.store.get("eyes") is False
+
+
+def test_a_forged_picture(main, tablet):
+    id, s = joined(main, tablet), main.addons["screens"]
+    tablet.now["eyes"] = ["front"]
+    ask(main, "set", {"id": id, "on": True})
+    until(lambda: s.live[id]["state"].get("eyes") == ["front"])
+    ask(main, "watch", {"id": id, "side": "front"})
+    h, talk, up, down = tablet.screen.line
+    good = link.seal_picture(up, PATH + "picture", {"screen": h["screen"], "talk": talk, "n": 5, "side": "front", "turn": 0}, JPEG)
+
+    def send(data):
+        import urllib.error
+        import urllib.request
+        try:
+            with urllib.request.urlopen(urllib.request.Request(main.url + PATH + "picture", data, {"X-Hub": "1"}), timeout=8) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code
+    assert send(good.replace(b"pretend", b"another", 1)) == 403, "another picture under the same signature"
+    good = link.seal_picture(up, PATH + "picture", {"screen": h["screen"], "talk": talk, "n": 6, "side": "front", "turn": 0}, JPEG)
+    assert send(good) == 200 and send(good) == 403, "the same one again"
+    assert send(link.seal_picture(link.number().encode(), PATH + "picture", {"screen": h["screen"], "talk": talk, "n": 7, "side": "front", "turn": 0}, JPEG)) == 403
+    assert send(b"no picture") == 400 and send(b"x" * 700_000) == 413
+    assert s.live[id]["eye"]["n"] == 1
 
 
 def test_a_code_from_a_message_or_a_web_page(tablet):

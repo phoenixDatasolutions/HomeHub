@@ -714,6 +714,48 @@ def test_the_page_with_all_screens(look, place, tablets, size):
 
 
 @pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_the_camera_on_the_page_of_the_screens(look, place, tablets, size):
+    """A picture that lies on its side is turned right, it is live, and closing or hiding the page ends it."""
+    import io
+    from PIL import Image
+    t, s, first = tablets[0], place.addons["screens"], "[data-screen='" + tablets[0].id + "'] "
+    out = io.BytesIO()
+    room = Image.new("RGB", (640, 480), "#3060c0")
+    room.paste("#f0c040", (0, 0, 120, 480))         # the left edge, which is at the top when it is turned 90 degrees to the right
+    room.save(out, "JPEG")
+    p = look("/a/screens", size)
+    p.until("document.querySelectorAll('#list .card').length === 2")
+    button = "[...document.querySelectorAll(\"" + first + "button\")].find(b => b.innerText === 'Camera')"
+    assert p.js(button + ".hidden") is True, "not switched on at the device"
+    t.now.update(eyes=["front", "back"], torch=False)
+    t.screen.news()
+    p.until("!" + button + ".hidden")
+    p.js(button + ".click()")
+    place_wait(lambda: {"camera": "back"} in t.done)
+    assert t.screen.picture(out.getvalue(), "back", 90) is True
+    p.until("document.querySelector(\"" + first + "canvas\").width === 480 && document.querySelector(\"" + first + "canvas\").height === 640")
+    top, middle = p.js("(c => [[240, 40], [240, 400]].map(([x, y]) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3)))(document.querySelector(\"" + first + "canvas\"))")
+    assert top[0] > 200 and top[2] < 110 and middle[2] > 150 and middle[0] < 90, (top, middle)
+    p.no_sideways()
+    p.shot(f"camera {size}")
+    n = s.live[t.id]["eye"]["n"]
+    assert t.screen.picture(out.getvalue(), "back", 0) is True and s.live[t.id]["eye"]["n"] == n + 1
+    p.until("document.querySelector(\"" + first + "canvas\").width === 640")
+    p.click(first + "[data-side=front]")
+    place_wait(lambda: {"camera": "front"} in t.done)
+    p.click(first + "[data-do=torch]")
+    place_wait(lambda: {"torch": True} in t.done)
+    p.js("[...document.querySelectorAll(\"" + first + "button\")].find(b => b.innerText === 'Close the camera').click()")
+    place_wait(lambda: "eye" not in s.live[t.id])
+    assert t.screen.picture(out.getvalue(), "front", 0) is False
+    p.js(button + ".click()")
+    place_wait(lambda: "eye" in s.live[t.id])
+    t.now["eyes"] = []
+    t.screen.news()
+    p.until("document.querySelector(\"" + first + ".eye\").hidden")
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
 def test_add_a_screen_with_the_code_on_the_page(look, place, tablets, size, tmp_path):
     from homehub import link
     from test_link import Tablet

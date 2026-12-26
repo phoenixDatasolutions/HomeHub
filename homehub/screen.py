@@ -22,7 +22,7 @@ class Screen:
         """store: a file of its own for the key. state(): how the device is. do(orders): carry them out. changed(): show something else."""
         self.store, self.state, self.do, self.changed, self.wait = store, state, do, changed, wait
         self.offer, self.wrong, self.run, self.ok, self.why = None, "", None, False, ""       # wrong: what is the matter with a code
-        self.again = threading.Event()
+        self.again, self.line, self.shots = threading.Event(), None, 0             # line: the keys of this connection
         self.web = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
     @property
@@ -48,6 +48,7 @@ class Screen:
         self.stop()
         self.offer = None
         k = link.key(s, "for good", str(b["screen"]), mine, str(b["random"])).hex()
+        self.store.set("eyes", False)           # its camera has to be allowed for each main hub
         self.store.set("hub", {"url": o["url"], "name": link.tidy(b.get("hub"), o["name"]), "screen": b["screen"], "me": link.tidy(name, "Screen"), "key": k})
         self.start()
 
@@ -55,6 +56,7 @@ class Screen:
         """Not a screen any more. Only the key is forgotten."""
         self.stop()
         self.offer, self.wrong = None, ""
+        self.store.set("eyes", False)
         self.store.set("hub", None)
 
     # -- staying connected -----------------------------------------------------
@@ -71,6 +73,13 @@ class Screen:
     def retry(self):
         """The network has changed, or somebody pressed Try again."""
         self.again.set()
+
+    def news(self):
+        """Something was changed here by hand. A new connection tells it at once, and the old one ends by itself."""
+        if self.run and self.ok:
+            self.run = object()
+            self.thread = threading.Thread(target=self.follow, args=(self.run,), daemon=True, name="screen")
+            self.thread.start()
 
     def now(self, run, ok, why=""):
         if self.run is run and (self.ok, self.why) != (ok, why):
@@ -92,6 +101,7 @@ class Screen:
                 self.now(run, False, "silent")
             if self.run is not run:
                 return
+            self.line = None
             self.again.clear()
             if self.again.wait(pause):
                 pause = 2
@@ -106,6 +116,9 @@ class Screen:
             raise link.Forged()                     # an old answer, sent again
         both = link.key(k, "talk", mine, str(b["random"]))
         up, down, n, got = link.key(both, "up"), link.key(both, "down"), 0, None
+        if self.run is not run:
+            return                                  # there is a newer connection already, and the pictures belong to that one
+        self.line = (h, b["talk"], up, down)
         while self.run is run:
             n += 1
             b2 = self.ask(h["url"], "wait", up, down, {"screen": h["screen"], "talk": b["talk"], "n": n, "got": got, "state": self.state(), "wait": 0 if n == 1 or got else self.wait})
@@ -118,8 +131,19 @@ class Screen:
             if isinstance(b2.get("do"), dict) and b2["do"]:
                 self.do(b2["do"])
 
-    def ask(self, url, what, up, down, body):
-        data = json.dumps(link.seal(up, "up", PATH + what, body)).encode()
+    def picture(self, jpeg, side, turn):
+        """One picture of the camera for the main hub. Tells whether somebody still watches."""
+        line = self.line
+        if not self.ok or not line or len(jpeg) > link.PICTURE:
+            return False
+        h, talk, up, down = line
+        self.shots += 1
+        n = self.shots
+        b = self.ask(h["url"], "picture", up, down, {"screen": h["screen"], "talk": talk, "n": n, "side": side, "turn": turn}, jpeg)
+        return b.get("n") == n and b.get("more") is True
+
+    def ask(self, url, what, up, down, body, jpeg=None):
+        data = json.dumps(link.seal(up, "up", PATH + what, body)).encode() if jpeg is None else link.seal_picture(up, PATH + what, body, jpeg)
         r = urllib.request.Request(url + PATH + what, data, {"X-Hub": "1", "Content-Type": "application/json"})
         try:
             with self.web.open(r, timeout=self.wait + 10 if what == "wait" else 8) as a:

@@ -55,6 +55,12 @@ class Request:
             raise HubError("Could not read the request")
         return body
 
+    def read(self, limit):
+        """A small upload that is kept in memory only."""
+        if not 0 < self.length <= limit:
+            raise HubError("Too much data", 413)
+        return self._handler.rfile.read(self.length)
+
     def save_to(self, path, limit):
         """Write an uploaded file to disk. Nothing is left behind when it is cut off."""
         if not 0 < self.length <= limit:

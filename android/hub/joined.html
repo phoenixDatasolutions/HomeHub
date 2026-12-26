@@ -20,7 +20,9 @@ main{max-width:560px;min-height:100vh;box-sizing:border-box;display:flex;flex-di
   <p id="more"></p><p class="at soft"></p>
   <div class="line"><button class="main" id="show">Show the hub</button><button id="again">Try again</button></div>
   <p class="soft" style="margin-top:26px">Photos, music, lists and settings of this device are still here.</p>
-  <button id="leave">Use this device as its own hub again</button>
+  <div id="eyes" hidden><label class="tick"><input type="checkbox" id="look"><span>&ldquo;<span class="hubname"></span>&rdquo; may look through the camera of this device<small>Off until you switch it on here. Everybody who can open that hub can then look. While somebody looks, this device says so on its screen, and you can stop it there. No picture is kept.</small></span></label>
+  <p id="refused" hidden>Android does not let Home Hub use the camera. Allow it in the settings of Android: Apps, Home Hub, Permissions, Camera.</p></div>
+  <button id="leave" style="margin-top:14px">Use this device as its own hub again</button>
 </section>
 </main><script type="module">
 import {$, h, get, post, act} from '/web/hub.js';
@@ -36,6 +38,7 @@ async function load() {
   $('#state').textContent = s.ok ? 'Connected to ' + s.hub.name : s.why === 'unknown' ? s.hub.name + ' does not know this screen any more' : 'Looking for ' + s.hub.name + ' \u2026';
   $('#more').textContent = s.ok ? 'This device is its screen \u201c' + s.hub.me + '\u201d.' : s.why === 'unknown' ? 'It was removed there. To join again, open Screens on the main hub, add a screen and scan the new code with the camera of this device.' : 'It must be switched on and in the same Wi-Fi. This device keeps trying.';
   $('#show').hidden = !s.ok; $('#again').hidden = s.ok;
+  $('#eyes').hidden = !s.eyes?.sides.length; if (s.eyes) { $('#look').checked = s.eyes.on; $('#refused').hidden = !s.eyes.refused; }
   if (s.ok && (wait || joined) && !left) { left = true; await post(api + 'go', {}); }
 }
 let joined = false;
@@ -44,6 +47,7 @@ $('#join').onsubmit = e => { e.preventDefault(); act(async () => { await post(ap
 async function again() { for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { await load(); if (left) return; } catch {} } }
 $('#no').onclick = $('#ok').onclick = act(async () => { await post(api + 'no', {}); await load(); });
 $('#show').onclick = act(() => post(api + 'go', {})); $('#again').onclick = act(async () => { await post(api + 'again', {}); await load(); });
+$('#look').onchange = act(async () => { await post(api + 'eyes', {on: $('#look').checked}); await load(); });
 $('#leave').onclick = act(async () => { if (!confirm('This device stops being a screen, and its own hub starts again with everything it had.')) return; await post(api + 'leave', {}); await again(); });
 load(); setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 2000);
 </script></body></html>

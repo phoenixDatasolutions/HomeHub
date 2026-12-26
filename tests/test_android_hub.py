@@ -29,6 +29,7 @@ class Android:
     """Answers like Device.java."""
     def __init__(self):
         self.asked, self.light, self.sound, self.follow, self.on = [], 80, 50, True, True
+        self.allowed, self.side, self.torch = False, "", False
 
     def canHeic(self):
         return False
@@ -45,6 +46,14 @@ class Android:
             self.sound = b["value"]
         elif path == "/app/about":
             return '{"model": "Pretend tablet", "android": "15", "version": "1.2.0", "wifi": 80, "page": "/frame"}'
+        elif path == "/app/eyes":
+            return json.dumps({"allowed": self.allowed, "sides": ["front", "back"], "side": self.side, "torch": self.torch})
+        elif path == "/app/eyes/open":
+            self.side = b["side"]
+        elif path == "/app/eyes/close":
+            self.side = ""
+        elif path == "/app/torch":
+            self.torch = b["on"]
         elif path == "/app/state":
             return '{"saver": true, "home": false}'
         elif path == "/api/tts":
@@ -400,7 +409,7 @@ def test_a_screen_of_another_hub_and_back(phone, main_hub):
         assert refused(role + "role", None, {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors"}) == 403
         assert refused(role + "leave", {}, {"Origin": "null"}) == 403
         # Orders from the main hub.
-        r = urllib.request.Request(main_hub.url + "/api/addons/screens/set", json.dumps({"id": "all", "light": 22, "volume": 33, "page": "standby", "find": True, "on": False}).encode(), {"X-Hub": "1"})
+        r = urllib.request.Request(main_hub.url + "/api/addons/screens/set", json.dumps({"id": screens.known()[0]["id"], "light": 22, "volume": 33, "page": "standby", "find": True, "on": False}).encode(), {"X-Hub": "1"})
         urllib.request.urlopen(r, timeout=5).close()
         until(lambda: java.light == 22 and java.sound == 33 and ("/api/screen/off", {}) in java.asked and ("/app/find", {}) in java.asked)
         assert ("/api/url", {"hub": main_hub.url, "url": "/a/standby?screen=" + screens.known()[0]["id"]}) in java.asked
@@ -420,6 +429,84 @@ def test_a_screen_of_another_hub_and_back(phone, main_hub):
         own.save_addon("youtube", on=False)
         timers.data.set("alarms", [])
         java.asked.clear()
+
+
+def test_the_camera_of_the_tablet(phone, main_hub):
+    """Off until somebody switches it on at the tablet and Android agrees. Stop on its screen ends it, and going back forgets it."""
+    from homehub import link
+    hub, java, where = phone
+    role, screens, jpeg = "/api/addons/thisphone/", main_hub.addons["screens"], b"\xff\xd8" + b"room" * 60
+
+    def main(what, body):
+        with urllib.request.urlopen(urllib.request.Request(main_hub.url + "/api/addons/screens/" + what, json.dumps(body).encode(), {"X-Hub": "1"}), timeout=5) as r:
+            return json.loads(r.read() or b"{}")
+    assert refused(role + "eyes", {"on": True}) == 409, "there is no main hub yet"
+    main("code", {})
+    try:
+        hub.offer(link.write_code(main_hub.url, "Our home", screens.code["secret"]))
+        old = hub.run["server"]
+        call(role + "join", {"name": "Kitchen"})
+        until(lambda: hub.run["server"] is not old and call(role + "role")["ok"] and call(role + "role").get("eyes"))
+        state = lambda: screens.public(screens.known()[0])["state"]
+        id = screens.known()[0]["id"]
+        until(lambda: state().get("torch") is False)
+        assert state()["eyes"] == [] and call(role + "role")["eyes"]["on"] is False
+        with pytest.raises(urllib.error.HTTPError):
+            main("watch", {"id": id, "side": "back"})
+        assert refused(role + "eyes", {"on": True}, {"X-Hub": "1", "Origin": main_hub.url}) == 403, "a page of the main hub cannot switch it on"
+        # Even an order that is really from the main hub opens nothing.
+        hub.run["hub"].device.obey({"camera": "back"})
+        assert java.side == ""
+        call(role + "eyes", {"on": True})
+        assert java.asked[-1][0] != "/app/eyes/open" and ("/app/eyes/ask", {}) in java.asked and not call(role + "role")["eyes"]["on"], "Android asks first"
+        hub.allowed(False)
+        assert call(role + "role")["eyes"]["refused"] and not call(role + "role")["eyes"]["on"]
+        java.allowed = True
+        hub.allowed(True)
+        assert call(role + "role")["eyes"] == {"on": True, "sides": ["front", "back"], "watched": False, "torch": False, "refused": False}
+        until(lambda: state()["eyes"] == ["front", "back"], 4)
+        assert hub.picture(jpeg, "back", 90) is False, "nobody looks, so nothing is sent on"
+        main("watch", {"id": id, "side": "back"})
+        until(lambda: java.side == "back")
+        assert ("/app/eyes/open", {"side": "back", "hub": call(role + "role")["hub"]["name"]}) in java.asked
+        assert hub.picture(jpeg, "back", 90) is True and screens.live[id]["eye"]["jpeg"] == jpeg
+        main("set", {"id": id, "torch": True})
+        until(lambda: java.torch)
+        hub.stop_eyes()                 # Stop on the sign
+        assert java.side == "" and hub.picture(jpeg, "back", 90) is False and not call(role + "role")["eyes"]["on"]
+        until(lambda: state()["eyes"] == [] and "eye" not in screens.live[id], 4)
+        call(role + "eyes", {"on": True})
+        old = hub.run["server"]
+        call(role + "leave", {})
+        until(lambda: hub.run["server"] is not old and call("/api/home")["cards"])
+        assert json.loads((where / "screen.json").read_text()) == {"eyes": False, "hub": None}
+        assert not any(b"roomroom" in open(os.path.join(d, f), "rb").read() for base in (where / "hub", main_hub.dir) for d, _, names in os.walk(base) for f in names)
+    finally:
+        java.allowed, java.side, java.torch = False, "", False
+        if hub.run["hub"].device.screen.hub:
+            hub.run["hub"].device.screen.leave()
+            hub.run["hub"].device.role()
+            time.sleep(.6)
+        java.asked.clear()
+
+
+def test_an_old_browser_that_says_nothing_about_the_other_website(phone):
+    """Android 8 has browsers without Sec-Fetch-Site. Another website still cannot read or change anything."""
+    hub, java, where = phone
+    role, evil = "/api/addons/thisphone/", {"Origin": "http://evil.example"}
+    assert refused(role + "role", None, evil) == 403 and refused(role + "wifi?show", None, evil) == 403
+    for what in ("set", "offer", "join", "leave", "eyes", "go", "wifi"):
+        assert refused(role + what, {}, evil) == 403, what
+    c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)        # what a browser asks before it sends a header of its own
+    c.request("OPTIONS", role + "eyes", headers={**evil, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "x-hub"})
+    r = c.getresponse()
+    r.read()
+    assert r.status >= 400 and not r.getheader("Access-Control-Allow-Origin")
+    c.request("GET", "/api/home", headers=evil)
+    r = c.getresponse()
+    r.read()
+    assert not r.getheader("Access-Control-Allow-Origin"), "the page of the other website cannot read it"
+    c.close()
 
 
 def test_a_wrong_code_for_the_tablet(phone):

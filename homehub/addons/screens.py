@@ -8,13 +8,15 @@ import time
 from homehub import link
 from homehub.addon import Addon, HubError, route
 from homehub.hub import Store
-from homehub.server import lan_address
+from homehub.server import Response, lan_address
 from homehub.tools import qr_code
 
 GOOD_FOR, WAIT, GONE, MOST = 600, 25, 45, 30        # seconds a code works, a screen waits, until it counts as gone; how many screens
+LOOKS = 12                                          # seconds a camera goes on after the last page that watches it has said so
 PATH = "/api/addons/screens/"
 DO = {"light": lambda v: link.whole(v) is not None, "volume": lambda v: link.whole(v) is not None, "follow": lambda v: isinstance(v, bool),
-      "on": lambda v: isinstance(v, bool), "page": lambda v: v in link.PAGES, "reload": lambda v: v is True, "find": lambda v: v is True}
+      "on": lambda v: isinstance(v, bool), "page": lambda v: v in link.PAGES, "reload": lambda v: v is True, "find": lambda v: v is True, "torch": lambda v: isinstance(v, bool)}
+KEPT = ("light", "volume", "follow", "on", "page", "torch")
 
 
 def own_device(req):
@@ -120,6 +122,8 @@ class Screens(Addon):
         id, do = b.pop("id", None), b
         if not do or any(k not in DO or not DO[k](v) for k, v in do.items()):
             raise HubError("A screen cannot do that")
+        if id == "all" and "find" in do:
+            raise HubError("Only one at a time: it is loud")
         with self.change:
             to = [s for s in self.known() if id in ("all", s["id"])]
             if not to:
@@ -129,10 +133,69 @@ class Screens(Addon):
                 raise HubError(f"{to[0]['name']} does not answer" if len(to) == 1 else "No screen answers", 409)
             for s in on:
                 self.live[s["id"]]["do"].update(do)
-                self.live[s["id"]]["state"].update({k: v for k, v in do.items() if k in ("light", "volume", "follow", "on", "page")})
+                self.live[s["id"]]["state"].update({k: v for k, v in do.items() if k in KEPT})
             self.change.notify_all()
         self.tell()
         return {"done": [s["name"] for s in on], "gone": [s["name"] for s in to if s not in on]}
+
+    # -- the camera of a screen. It must be switched on at that device. Pictures are only in memory, and only the newest one.
+    @route("POST", "watch")
+    def watch(self, req):
+        """A page watches. It says so every few seconds ("more"), or the camera stops. Who comes later sees the side that is open."""
+        b = req.json()
+        id, side = str(b.get("id")), b.get("side")
+        with self.change:
+            live = self.live.get(id)
+            if not self.one(id) or not live or not self.there(id):
+                raise HubError("This screen does not answer", 409)
+            if side is None:                            # enough
+                live.pop("eye", None)
+                self.change.notify_all()
+                return
+            if side not in link.EYES or side not in live["state"].get("eyes", []):
+                raise HubError("This camera is off. It can only be switched on at the device itself.", 403)
+            eye, now = live.get("eye"), time.monotonic()
+            if b.get("more") and eye and eye["until"] >= now and eye["side"] in live["state"]["eyes"]:
+                side = eye["side"]
+            if not eye or eye["side"] != side or eye["until"] < now:
+                live["eye"] = eye = {"side": side, "n": 0, "jpeg": b"", "turn": 0, "last": 0}
+            eye["until"] = now + LOOKS
+            if now - eye["last"] > 4:                   # it has not started yet, or a picture was lost on the way
+                eye["last"], live["do"]["camera"] = now, side
+                self.change.notify_all()
+            return {"side": side}
+
+    @route("GET", "camera")
+    def camera(self, req):
+        """The next picture after number `after`. Waits for it a while. With the header, so that no other website can show it."""
+        if req.headers.get("X-Hub") != "1":
+            raise HubError("Missing the X-Hub header", 403)
+        id, end = req.query.get("id"), time.monotonic() + 8
+        after = int(req.query.get("after") or 0) if (req.query.get("after") or "0").isdigit() else 0
+        with self.change:
+            while True:
+                eye = self.live.get(id, {}).get("eye")
+                if not eye or time.monotonic() > end and eye["n"] <= after:
+                    return Response(code=204)           # off, or not ready yet
+                if eye["n"] > after:
+                    return Response(eye["jpeg"], "image/jpeg", headers={"X-Number": str(eye["n"]), "X-Turn": str(eye["turn"])})
+                self.change.wait(1)
+
+    @route("POST", "picture")
+    def picture(self, req):
+        sealed, jpeg = link.split_picture(req.read(link.PICTURE + 4 * link.LIMIT))
+        with self.change:
+            id, live, talk, b = self.heard(sealed, "picture")
+            if not link.right_picture(b, jpeg):
+                raise link.Forged()
+            eye = live.get("eye")
+            more = bool(eye and eye["until"] > time.monotonic() and eye["side"] == b.get("side"))
+            if more:
+                eye.update(jpeg=jpeg, n=eye["n"] + 1, last=time.monotonic(), turn=b.get("turn") if b.get("turn") in (0, 90, 180, 270) else 0)
+                self.change.notify_all()
+            elif eye and eye["until"] <= time.monotonic():
+                live.pop("eye")
+        return link.seal(talk["down"], "down", PATH + "picture", {"n": b["n"], "more": more})
 
     # -- for the screens -------------------------------------------------------
     @route("POST", "join")
@@ -173,21 +236,28 @@ class Screens(Addon):
             live["fresh"] = live["fresh"][-4:] + [{"id": link.number(), "up": link.key(talk, "up"), "down": link.key(talk, "down"), "n": 0}]
             return link.seal(link.key(k, "down"), "down", PATH + "hello", {"yours": b.get("random"), "random": mine, "talk": live["fresh"][-1]["id"]})
 
+    def heard(self, sealed, what):
+        """Whose message is this, and is it true and new? The messages and the pictures of a screen are counted apart."""
+        look = link.look(sealed)
+        id, live = str(look.get("screen")), self.live.get(str(look.get("screen")))
+        if not self.one(id) and id not in self.joining:
+            raise HubError("This hub does not know this screen any more", link.UNKNOWN)
+        talk = next((t for t in (live["fresh"] + [live["talk"]] if live else []) if t and t["id"] == look.get("talk")), None)
+        if not talk:
+            raise HubError("Say hello first", 409)
+        b, count = link.unseal(talk["up"], "up", PATH + what, sealed), "n" if what == "wait" else "pictures"
+        if type(b.get("n")) is not int or b["n"] <= talk.get(count, 0):
+            raise link.Forged()                         # somebody sent an old message again
+        talk[count] = b["n"]
+        return id, live, talk, b
+
     @route("POST", "wait")
     def wait(self, req):
         sealed = req.json(4 * link.LIMIT)
-        look, joined = link.look(sealed), False
+        joined = False
         with self.change:
-            id, live = str(look.get("screen")), self.live.get(str(look.get("screen")))
-            if not self.one(id) and id not in self.joining:
-                raise HubError("This hub does not know this screen any more", link.UNKNOWN)
-            talk = next((t for t in (live["fresh"] + [live["talk"]] if live else []) if t and t["id"] == look.get("talk")), None)
-            if not talk:
-                raise HubError("Say hello first", 409)
-            b = link.unseal(talk["up"], "up", PATH + "wait", sealed)
-            if type(b.get("n")) is not int or b["n"] <= talk["n"]:
-                raise link.Forged()                     # somebody sent an old message again
-            talk["n"] = n = b["n"]
+            id, live, talk, b = self.heard(sealed, "wait")
+            n = b["n"]
             if id in self.joining:
                 self.keep.set("screens", self.known() + [self.joining.pop(id)])
                 joined = True
@@ -197,8 +267,11 @@ class Screens(Addon):
                 live["sent"] = None
             elif live["sent"]:                          # the last answer was lost on the way
                 live["do"], live["sent"] = {**live["sent"][1], **live["do"]}, None
-            live["state"] = {**clean(b.get("state")), **{k: v for k, v in live["do"].items() if k in ("light", "volume", "follow", "on", "page")}}
+            live["state"] = {**clean(b.get("state")), **{k: v for k, v in live["do"].items() if k in KEPT}}
             live["seen"] = time.monotonic()
+            if live.get("eye") and live["eye"]["side"] not in live["state"]["eyes"]:
+                live.pop("eye")                         # switched off at the device
+                self.change.notify_all()
             news = was != (True, live["state"])
         if joined:
             self.hub.emit("joined", {"id": id, "name": self.one(id)["name"]})
@@ -227,6 +300,7 @@ def clean(state):
     """What a screen says about itself. Only what is expected, and nothing that could surprise a page."""
     s = state if isinstance(state, dict) else {}
     out = {k: link.whole(s.get(k)) for k in ("battery", "light", "volume", "wifi", "storage")}
-    out.update({k: s[k] if isinstance(s.get(k), bool) else None for k in ("charging", "follow", "on")})
+    out.update({k: s[k] if isinstance(s.get(k), bool) else None for k in ("charging", "follow", "on", "watched", "torch")})
+    out["eyes"] = [e for e in link.EYES if isinstance(s.get("eyes"), list) and e in s["eyes"]]
     out.update({"page": s.get("page") if s.get("page") in link.PAGES else None, "warm": link.whole(s.get("warm"), -40, 120), "model": link.tidy(s.get("model")), "version": link.tidy(s.get("version")), "android": link.tidy(s.get("android"))})
     return {k: v for k, v in out.items() if v not in (None, "")}

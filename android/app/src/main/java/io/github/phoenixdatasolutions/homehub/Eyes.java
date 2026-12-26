@@ -1,0 +1,257 @@
+package io.github.phoenixdatasolutions.homehub;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.ImageFormat;
+import android.graphics.Rect;
+import android.graphics.YuvImage;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CameraMetadata;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.hardware.display.DisplayManager;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.SystemClock;
+import android.util.Log;
+import android.util.Size;
+import android.view.Display;
+
+import com.chaquo.python.Python;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** The camera of this device, for its main hub. It runs only while the window is on the screen and somebody looks, and a sign over the page says so and stops it.
+ *  No picture is kept: each goes to the main hub, and the next one is made when it has arrived. */
+final class Eyes {
+    private static final int WIDTH = 640, HEIGHT = 480, PAUSE = 120, GOOD = 72;
+    private final Device d;
+    private final CameraManager cameras;
+    private final Handler work;                         // everything about the camera happens on this thread
+    private final ExecutorService post = Executors.newSingleThreadExecutor();
+    private volatile String side = "";                  // empty: nobody looks
+    private volatile boolean sending;
+    private volatile Boolean lamp;                      // null: no flashlight
+    private Object turn;                                // changes with each opening, so that a late answer of Android is not mistaken for the current one
+    private CameraDevice camera;
+    private CameraCaptureSession session;
+    private CaptureRequest.Builder wish;
+    private ImageReader reader;
+    private int sensor;
+    private long last;
+
+    Eyes(Device d) {
+        this.d = d;
+        cameras = d.c.getSystemService(CameraManager.class);
+        HandlerThread t = new HandlerThread("eyes");
+        t.start();
+        work = new Handler(t.getLooper());
+        if (flash() == null) return;
+        lamp = false;
+        cameras.registerTorchCallback(new CameraManager.TorchCallback() {
+            @Override public void onTorchModeChanged(String id, boolean on) { if (side.isEmpty() && id.equals(flash())) lamp = on; }
+        }, work);
+    }
+
+    boolean allowed() { return d.c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; }
+
+    JSONObject about() throws JSONException {
+        JSONArray sides = new JSONArray();
+        for (String s : new String[]{"front", "back"}) if (find(s) != null) sides.put(s);
+        return new JSONObject().put("allowed", allowed()).put("sides", sides).put("side", side).put("torch", lamp == null ? JSONObject.NULL : lamp);
+    }
+
+    private <T> T part(String id, CameraCharacteristics.Key<T> key) {
+        try {
+            return cameras.getCameraCharacteristics(id).get(key);
+        } catch (CameraAccessException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private String[] all() {
+        try {
+            return cameras == null ? new String[0] : cameras.getCameraIdList();
+        } catch (CameraAccessException | RuntimeException e) {
+            return new String[0];
+        }
+    }
+
+    private String find(String want) {
+        int facing = "front".equals(want) ? CameraMetadata.LENS_FACING_FRONT : CameraMetadata.LENS_FACING_BACK;
+        for (String id : all()) {
+            Integer f = part(id, CameraCharacteristics.LENS_FACING);
+            if (f != null && f == facing) return id;
+        }
+        return null;
+    }
+
+    private String flash() {
+        String id = find("back");
+        return id != null && Boolean.TRUE.equals(part(id, CameraCharacteristics.FLASH_INFO_AVAILABLE)) ? id : null;
+    }
+
+    void torch(boolean on) throws CameraAccessException {
+        String id = flash();
+        if (id == null) throw new IllegalStateException("This device has no flashlight");
+        lamp = on;
+        if (side.isEmpty()) cameras.setTorchMode(id, on);
+        else work.post(this::go);                       // the camera is open, so the light is a part of its pictures
+    }
+
+    void open(String want, String hub) {
+        if (!allowed()) throw new IllegalStateException("The camera is not allowed on this device");
+        work.post(() -> {
+            if (side.equals(want)) return;
+            shut();
+            String id = find(want);
+            if (id == null || !MainActivity.seen) return;
+            Object mine = turn = new Object();
+            side = want;
+            sending = false;
+            Integer s = part(id, CameraCharacteristics.SENSOR_ORIENTATION);
+            sensor = s == null ? 0 : s;
+            Size z = size(id);
+            reader = ImageReader.newInstance(z.getWidth(), z.getHeight(), ImageFormat.YUV_420_888, 2);
+            reader.setOnImageAvailableListener(r -> seen(r, mine), work);
+            sign(hub);
+            try {
+                cameras.openCamera(id, new CameraDevice.StateCallback() {
+                    @Override public void onOpened(CameraDevice c) { if (turn == mine) { camera = c; begin(mine); } else c.close(); }
+                    @Override public void onDisconnected(CameraDevice c) { c.close(); if (turn == mine) shut(); }
+                    @Override public void onError(CameraDevice c, int e) { Log.w(HubService.TAG, "The camera stopped: " + e); c.close(); if (turn == mine) shut(); }
+                }, work);
+            } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
+                Log.w(HubService.TAG, "The camera cannot be used", e);
+                shut();
+            }
+        });
+    }
+
+    void close() { work.post(this::shut); }
+
+    /** About 640 x 480: enough to see a room, and small enough for each Wi-Fi. */
+    private Size size(String id) {
+        StreamConfigurationMap m = part(id, CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        Size[] all = m == null ? null : m.getOutputSizes(ImageFormat.YUV_420_888);
+        Size best = null;
+        if (all != null) for (Size s : all) if (best == null || far(s) < far(best)) best = s;
+        return best == null ? new Size(WIDTH, HEIGHT) : best;
+    }
+
+    private static long far(Size s) { return Math.abs((long) s.getWidth() * s.getHeight() - WIDTH * HEIGHT); }
+
+    @SuppressWarnings("deprecation")                    // the newer way needs Android 9
+    private void begin(Object mine) {
+        try {
+            wish = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+            wish.addTarget(reader.getSurface());
+            wish.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+            camera.createCaptureSession(Collections.singletonList(reader.getSurface()), new CameraCaptureSession.StateCallback() {
+                @Override public void onConfigured(CameraCaptureSession s) { if (turn == mine) { session = s; go(); } }
+                @Override public void onConfigureFailed(CameraCaptureSession s) { if (turn == mine) shut(); }
+            }, work);
+        } catch (CameraAccessException | RuntimeException e) {
+            Log.w(HubService.TAG, "The camera cannot be used", e);
+            shut();
+        }
+    }
+
+    private void go() {
+        if (session == null) return;
+        try {
+            wish.set(CaptureRequest.FLASH_MODE, side.equals("back") && Boolean.TRUE.equals(lamp) ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+            session.setRepeatingRequest(wish.build(), null, work);
+        } catch (CameraAccessException | RuntimeException e) {
+            shut();
+        }
+    }
+
+    private void seen(ImageReader r, Object mine) {
+        byte[] jpeg;
+        int right;
+        try (Image i = r.acquireLatestImage()) {
+            long t = SystemClock.elapsedRealtime();
+            if (i == null || turn != mine || sending || t - last < PAUSE) return;
+            last = t;
+            jpeg = jpeg(i);
+            right = right();
+        } catch (IllegalStateException e) {             // it was closed a moment ago
+            return;
+        }
+        sending = true;
+        String from = side;
+        post.execute(() -> {
+            boolean more = false;
+            try {
+                more = Python.getInstance().getModule("phonehub").callAttr("picture", jpeg, from, right).toBoolean();
+            } catch (RuntimeException e) {
+                Log.w(HubService.TAG, "A picture did not arrive", e);
+            }
+            boolean go = more;
+            work.post(() -> { if (turn == mine) { sending = false; if (!go) shut(); } });
+        });
+    }
+
+    /** How far the page has to turn the picture to the right, so that it stands upright. */
+    private int right() {
+        Display s = d.c.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+        int held = s == null ? 0 : s.getRotation() * 90;
+        return side.equals("front") ? (sensor + held) % 360 : (sensor - held + 360) % 360;
+    }
+
+    private static byte[] jpeg(Image i) {
+        int w = i.getWidth(), h = i.getHeight();
+        byte[] all = new byte[w * h * 3 / 2];
+        Image.Plane[] p = i.getPlanes();
+        copy(p[0], w, h, all, 0, 1);
+        copy(p[2], w / 2, h / 2, all, w * h, 2);
+        copy(p[1], w / 2, h / 2, all, w * h + 1, 2);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        new YuvImage(all, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), GOOD, out);
+        return out.toByteArray();
+    }
+
+    private static void copy(Image.Plane p, int w, int h, byte[] to, int at, int step) {
+        ByteBuffer b = p.getBuffer();
+        int row = p.getRowStride(), each = p.getPixelStride();
+        byte[] line = new byte[(w - 1) * each + 1];
+        for (int y = 0; y < h; y++) {
+            b.position(y * row);
+            b.get(line, 0, line.length);
+            for (int x = 0; x < w; x++, at += step) to[at] = line[x * each];
+        }
+    }
+
+    private void shut() {
+        turn = null;
+        boolean was = !side.isEmpty(), light = side.equals("back") && Boolean.TRUE.equals(lamp);
+        side = "";
+        sending = false;
+        if (session != null) session.close();
+        if (camera != null) camera.close();
+        if (reader != null) reader.close();
+        session = null;
+        camera = null;
+        reader = null;
+        if (was) sign(null);
+        if (light) try { torch(true); } catch (CameraAccessException | RuntimeException e) { lamp = false; }
+    }
+
+    private void sign(String hub) { d.ui.post(() -> { if (MainActivity.now != null) MainActivity.now.sign(hub); }); }
+}

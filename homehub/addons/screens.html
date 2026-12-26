@@ -8,6 +8,7 @@
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0 14px}dt{color:var(--soft)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 #add{display:grid;gap:22px}@media(min-width:640px){#add.on{grid-template-columns:minmax(0,1fr) 260px}}#code svg{display:block;width:100%;max-width:260px;height:auto;aspect-ratio:1;border-radius:10px}#add ol{padding-left:22px;margin:10px 0;display:grid;gap:8px}[hidden]{display:none!important}
 .control .k-now{display:none}.shows+.line{margin-top:14px}#letters,#address{white-space:nowrap}
+.eye{display:grid;gap:10px}.eye canvas{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:18px;background:#0b1220;aspect-ratio:4/3}.eye canvas.shown{aspect-ratio:auto}.eye p{margin:0}
 </style></head><body><main>
 <h1>Screens</h1>
 <p class="soft" id="none" hidden>Phones and tablets with the Home Hub app can show this hub. You see them all here and control them from here.</p>
@@ -29,26 +30,55 @@ const shows = id => PAGES.map(([page, name, sign]) => h('button', {'data-page': 
 $('#allshow').append(...shows('all')); $('#allon').onclick = () => tell({id: 'all', on: true}); $('#alloff').onclick = () => tell({id: 'all', on: false});
 
 function card(s) {
-  Controls.KINDS[kind(s.id)] = {name: s.name, icon: 'phone', idle: '', light: 'Brightness of ' + s.name, volume: 'Volume of ' + s.name, switches: {follow: 'Follow the room', on: 'Screen on'}};
+  Controls.KINDS[kind(s.id)] = {name: s.name, icon: 'phone', idle: '', light: 'Brightness of ' + s.name, volume: 'Volume of ' + s.name, switches: {follow: 'Follow the room', on: 'Screen on', torch: 'Flashlight'}};
   const c = {name: h('h2'), how: h('p', {class: 'soft', role: 'status'}), pages: h('div', {class: 'shows'}, shows(s.id)), about: h('dl'), box: h('div')};
-  c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.box, h('div', {class: 'line'}, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
+  c.eye = eye(s.id); c.look = h('button', {hidden: true, onclick: () => c.eye.open(c.sides.includes('back') ? 'back' : c.sides[0])}, 'Camera');
+  c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.eye.root, c.box, h('div', {class: 'line'}, c.look, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
   c.root = h('section', {class: 'card', 'data-screen': s.id}, h('div', {class: 'who'}, h('span', {class: 'round'}, icon('phone')), h('div', {}, c.name, c.how)), c.here,
     h('details', {}, h('summary', {}, 'About this device'), c.about, h('div', {class: 'line'},
       h('button', {onclick: act(async () => { const name = prompt('Name of this screen', c.name.textContent); if (name?.trim()) { await post(api + 'name', {id: s.id, name}); await load(); } })}, 'Rename'),
       h('button', {onclick: act(async () => { if (confirm(`Remove \u201c${c.name.textContent}\u201d? It cannot show or do anything for this hub any more. To join again it needs a new code.`)) { await post(api + 'remove', {id: s.id}); await load(); } })}, 'Remove'))));
   Controls.mount(c.box, kind(s.id), {size: 'page'}); return c;
 }
+/* The picture of its camera. It runs only while this page is open and says so every few seconds. */
+function eye(id) {
+  let run = 0, side = '', say, sides, cv, tick; const at = api + 'watch';
+  const e = {root: h('div', {class: 'eye', hidden: true}, cv = h('canvas', {role: 'img', 'aria-label': 'Picture of the camera'}), say = h('p', {class: 'soft', role: 'status'}),
+    h('div', {class: 'line'}, sides = h('span', {class: 'line'}, ['back', 'front'].map(s => h('button', {'data-side': s, onclick: () => e.open(s)}, s === 'back' ? 'Back camera' : 'Front camera'))), h('button', {onclick: () => e.close()}, 'Close the camera'))),
+    show(all) { for (const b of sides.children) b.hidden = !all.includes(b.dataset.side); if (run % 2 && !all.length) e.close('The camera was switched off at the device.'); },
+    close(why) { if (!(run % 2)) return; run++; clearInterval(tick); e.root.hidden = true; if (why) toast(why); else post(at, {id, side: null}).catch(() => {}); },
+    async open(want) {
+      run += run % 2 ? 2 : 1; const me = run; side = want; let n = 0; clearInterval(tick);
+      e.root.hidden = false; cv.classList.remove('shown'); cv.width = 4; cv.height = 3; say.textContent = 'Starting the camera \u2026'; mark();
+      const still = async more => { try { side = (await post(at, {id, side, more})).side; mark(); } catch (x) { if (me === run) e.close(x.message); } };
+      tick = setInterval(() => still(true), 4000); await still(false);
+      while (me === run) {
+        try {
+          const r = await fetch(`${api}camera?id=${id}&after=${n}`, {headers: {'X-Hub': '1'}}); if (me !== run) return;
+          if (r.status !== 200) { say.textContent = 'Waiting for the camera \u2026'; n = 0; await new Promise(f => setTimeout(f, 700)); continue; }
+          const b = await createImageBitmap(await r.blob()), turn = +r.headers.get('X-Turn'), over = turn % 180; if (me !== run) return;
+          n = +r.headers.get('X-Number'); cv.width = over ? b.height : b.width; cv.height = over ? b.width : b.height; cv.classList.add('shown');
+          const c = cv.getContext('2d'); c.translate(cv.width / 2, cv.height / 2); c.rotate(turn * Math.PI / 180); c.drawImage(b, -b.width / 2, -b.height / 2); b.close(); say.textContent = 'Live. The device shows that somebody looks.';
+        } catch { await new Promise(f => setTimeout(f, 700)); }
+      }
+    }};
+  const mark = () => { for (const b of sides.children) b.setAttribute('aria-pressed', String(b.dataset.side === side)); };
+  return e;
+}
+const shut = () => { for (const c of cards.values()) c.eye.close(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) shut(); }); addEventListener('pagehide', shut);
 let asked = 0;
 async function load() {
   const me = ++asked, d = await get(api + 'list'); if (me !== asked) return;
-  for (const [id, c] of cards) if (!d.screens.some(s => s.id === id)) { c.root.remove(); cards.delete(id); }
+  for (const [id, c] of cards) if (!d.screens.some(s => s.id === id)) { c.eye.close(); c.root.remove(); cards.delete(id); }
   for (const s of d.screens) {
     if (!cards.has(s.id)) { const c = card(s); cards.set(s.id, c); $('#list').append(c.root); }
     const c = cards.get(s.id), i = s.state; c.name.textContent = s.name; c.root.classList.toggle('gone', !s.there); c.here.hidden = !s.there;
     c.how.textContent = !s.there ? 'Not connected. Is it on, and is Home Hub open on it?' : [i.battery != null && `Battery ${i.battery}%`, i.charging && 'charging', i.on === false && 'screen off'].filter(Boolean).join(', ') || 'Connected';
     for (const b of c.pages.children) b.setAttribute('aria-pressed', String(i.page === b.dataset.page));
-    Controls.push(kind(s.id), {name: s.name, light: i.light, volume: i.volume, follow: i.follow, on: i.on});
-    c.about.replaceChildren(...[['Device', i.model], ['Android', i.android], ['Home Hub', i.version], ['Wi-Fi', i.wifi != null && i.wifi + '%'], ['Storage used', i.storage != null && i.storage + '%'], ['Warmth', i.warm != null && i.warm + ' \u00b0C']].filter(x => x[1]).flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
+    Controls.push(kind(s.id), {name: s.name, light: i.light, volume: i.volume, follow: i.follow, on: i.on, torch: i.torch});
+    c.sides = i.eyes || []; c.look.hidden = !c.sides.length; c.eye.show(s.there ? c.sides : []);
+    c.about.replaceChildren(...[['Device', i.model], ['Android', i.android], ['Home Hub', i.version], ['Wi-Fi', i.wifi != null && i.wifi + '%'], ['Camera', s.there && (c.sides.length ? 'Allowed' : 'Off. Switch it on at the device: notification of Home Hub, This device')], ['Storage used', i.storage != null && i.storage + '%'], ['Warmth', i.warm != null && i.warm + ' \u00b0C']].filter(x => x[1]).flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
     c.about.hidden = !c.about.children.length;
   }
   $('#none').hidden = d.screens.length > 0; $('#all').hidden = d.screens.length < 2;

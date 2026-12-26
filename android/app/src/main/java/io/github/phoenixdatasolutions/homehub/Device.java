@@ -44,6 +44,7 @@ public class Device implements SensorEventListener {
     private volatile float[] push;
     private volatile boolean on = true;
     volatile String there = "";              // the address of the main hub, when this device is a screen of it
+    final Eyes eyes;
     private boolean feeling;
     private TextToSpeech voice;
     private boolean canSpeak;
@@ -57,6 +58,7 @@ public class Device implements SensorEventListener {
         this.c = c;
         keep = c.getSharedPreferences("screen", Context.MODE_PRIVATE);
         sensors = c.getSystemService(SensorManager.class);
+        eyes = new Eyes(this);
         listen(Sensor.TYPE_LIGHT, SensorManager.SENSOR_DELAY_NORMAL);
     }
 
@@ -73,13 +75,22 @@ public class Device implements SensorEventListener {
                 case "/api/autoBrightness/disable": keep.edit().putInt("light", brightness()).putBoolean("follow", false).apply(); show(); break;
                 case "/api/volume": volume(limit(b.getInt("value"))); break;
                 case "/api/screen/on": on = true; show(); break;
-                case "/api/screen/off": on = false; show(); break;
+                case "/api/screen/off": eyes.close(); on = false; show(); break;
                 case "/api/tts": speak(b.getString("text")); break;
                 case "/api/url": open(b.optString("hub"), b.getString("url")); break;
                 case "/app/role": there = b.optString("hub"); break;
                 case "/app/about": return about().toString();
                 case "/app/reload": window(); ui.post(() -> { if (MainActivity.now != null) MainActivity.now.reload(); }); break;
                 case "/app/find": find(); break;
+                case "/app/eyes": return eyes.about().toString();
+                case "/app/eyes/ask": window(); ui.post(() -> { if (MainActivity.now != null) MainActivity.now.askForCamera(); }); break;
+                case "/app/eyes/open":
+                    if (!MainActivity.seen) throw new IllegalStateException("Home Hub is not open on this device");
+                    wake();                 // whoever is in the room must see the sign
+                    eyes.open(b.getString("side"), b.getString("hub"));
+                    break;
+                case "/app/eyes/close": eyes.close(); break;
+                case "/app/torch": eyes.torch(b.getBoolean("on")); break;
                 case "/app/state": out.put("saver", !c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName())).put("home", isHome()); break;
                 case "/app/battery": screen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))); break;
                 case "/app/home": home(b.getBoolean("on")); break;

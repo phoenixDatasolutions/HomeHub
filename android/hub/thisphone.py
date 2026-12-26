@@ -97,6 +97,11 @@ class ThisPhone(Addon):
         only_here(req)
         d, s = self.hub.device, self.hub.device.screen
         out = {"hub": s.hub and {"name": s.hub["name"], "url": s.hub["url"], "me": s.hub["me"]}, "ok": s.ok, "why": s.why, "wrong": s.wrong, "offer": s.offer and {"name": s.offer["name"], "url": s.offer["url"]}}
+        if s.hub and not s.offer:
+            try:
+                out["eyes"] = d.eyes()
+            except HubError:
+                pass
         if s.offer:
             try:
                 out["model"] = d.ask("/app/about").get("model", "")
@@ -134,6 +139,12 @@ class ThisPhone(Addon):
         only_here(req)
         self.hub.device.screen.leave()
         self.hub.device.role()
+
+    @route("POST", "eyes")
+    def eyes(self, req):
+        """The camera of this device, for the main hub. Only somebody at this device can switch it on."""
+        only_here(req)
+        self.hub.device.look(req.json().get("on") is True)
 
     @route("POST", "again")
     def again(self, req):

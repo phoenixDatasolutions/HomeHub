@@ -1,9 +1,12 @@
 package io.github.phoenixdatasolutions.homehub;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -31,6 +35,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
@@ -42,14 +47,17 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
     static MainActivity now;
     static volatile String at = "";                       // the page that is open
+    static volatile boolean seen;                         // is the window on the screen?
     static final String SETUP = "/a/thisphone";
     private String HUB;                                   // this device's own hub
-    static final int PICK = 7, OLDEST = 111;            // the pages need this version of the browser inside Android
+    static final int PICK = 7, CAMERA = 8, OLDEST = 111;            // the pages need this version of the browser inside Android
     static final long REST = 5 * 60 * 1000;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private FrameLayout root;
     private WebView web;
     private View cover, video;
+    private LinearLayout sign;                            // over everything while somebody looks through the camera
+    private TextView signed;
     private WebChromeClient.CustomViewCallback videoDone;
     private LinearLayout hello;
     private TextView say;
@@ -86,6 +94,32 @@ public class MainActivity extends Activity {
         cover.setVisibility(View.GONE);
         cover.setOnClickListener(v -> Device.get(this).wake());
         root.addView(cover, full());
+        sign = new LinearLayout(this);
+        sign.setGravity(Gravity.CENTER_VERTICAL);
+        sign.setPadding(gap, gap / 4, gap / 4, gap / 4);
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(0xFF13203A);
+        pill.setStroke(2, 0xFF8DB9FF);
+        pill.setCornerRadius(gap * 2);
+        sign.setBackground(pill);
+        signed = new TextView(this);
+        signed.setTextSize(16);
+        signed.setTextColor(Color.WHITE);
+        sign.addView(signed, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button enough = new Button(this);
+        enough.setText(R.string.stop_eyes);
+        enough.setAllCaps(false);
+        enough.setOnClickListener(v -> {
+            Device.get(this).eyes.close();
+            new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("stop_eyes")).start();
+            Toast.makeText(this, R.string.eyes_off, Toast.LENGTH_LONG).show();
+        });
+        sign.addView(enough);
+        sign.setVisibility(View.GONE);
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(Math.min(Math.round(440 * m.density), Math.min(m.widthPixels, m.heightPixels) - gap), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        top.topMargin = gap * 3 / 2;
+        root.addView(sign, top);
         HubService.start(this);
         if (b == null) came(getIntent());
         await();
@@ -120,6 +154,31 @@ public class MainActivity extends Activity {
             String page = Python.getInstance().getModule("phonehub").callAttr("offer", read).toString();
             ui.post(() -> open(page));
         }).start();
+    }
+
+    /** hub: who looks through the camera of this device. null: nobody. No page can cover this sign. */
+    void sign(String hub) {
+        if (hub != null) signed.setText(getString(R.string.eyes_on, hub));
+        sign.setVisibility(hub == null ? View.GONE : View.VISIBLE);
+        sign.bringToFront();
+    }
+
+    void askForCamera() { requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA); }
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] said) {
+        super.onRequestPermissionsResult(code, names, said);
+        if (code != CAMERA) return;
+        boolean yes = said.length > 0 && said[0] == PackageManager.PERMISSION_GRANTED;
+        new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("allowed", yes)).start();
+    }
+
+    @Override protected void onStart() { super.onStart(); seen = true; }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (now != this) return;
+        seen = false;
+        Device.get(this).eyes.close();          // never while the sign cannot be seen
     }
 
     /** The photo frame or StandBy, here or on the main hub. */
@@ -288,7 +347,7 @@ public class MainActivity extends Activity {
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
             String url = r.getUrl().toString();             // the hub is just starting again, or the main hub is away: then the page here waits for it
-            ui.postDelayed(() -> { if (web == v) v.loadUrl(there(url) ? HUB + SETUP + "?wait" : url); }, 1000);
+            ui.postDelayed(() -> { if (web == v) v.loadUrl(there(url) ? HUB + SETUP + "?wait" : url.startsWith(HUB + "/") ? url : HUB + SETUP); }, 1000);
         }
 
         @Override public void doUpdateVisitedHistory(WebView v, String url, boolean again) { at = url == null ? "" : url; }
@@ -327,6 +386,7 @@ public class MainActivity extends Activity {
             videoDone = done;
             root.addView(v, full());
             cover.bringToFront();
+            sign.bringToFront();
         }
 
         @Override public void onHideCustomView() {
