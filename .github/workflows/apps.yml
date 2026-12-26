@@ -1,0 +1,119 @@
+# Home Hub for computers: Windows, Mac, Linux and Docker. Each download is made and then used the way people do. Nothing is published here.
+# The Android app has a workflow of its own, try.yml.
+name: apps
+on:
+  push:
+    branches: ["next-*"]
+    paths: ["homehub/**", "tools/**", "tests/**", "Dockerfile", "pyproject.toml", ".github/workflows/apps.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install Pillow
+      - run: python tools/build_windows.py
+      - name: From the published 0.7.2, the three ways people update
+        run: python tests/update_windows.py dist/HomeHub-windows.zip
+      - name: From the published 1.0.0
+        shell: bash
+        run: |
+          curl -sSfL -o before.zip https://github.com/phoenixDatasolutions/HomeHub/releases/download/v1.0.0/HomeHub-windows.zip
+          echo "c768ab941b94d6f6391367ab5ebbff4bdc19befcb249fa1a32d3df6ef4c7abb5 *before.zip" | sha256sum -c
+          PYTHONUTF8=1 python tests/try_download.py windows dist/HomeHub-windows.zip --before before.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HomeHub-windows
+          path: dist/HomeHub-windows.zip
+          retention-days: 14
+          if-no-files-found: error
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, kind: mac, file: HomeHub-mac-apple.dmg}
+          - {os: macos-15-intel, kind: mac, file: HomeHub-mac-intel.dmg}
+          - {os: ubuntu-latest, kind: linux, file: HomeHub-linux-x64.tar.gz}
+          - {os: ubuntu-24.04-arm, kind: linux, file: HomeHub-linux-arm64.tar.gz}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install Pillow
+      - run: python tools/build_unix.py
+      - run: python tests/try_download.py ${{ matrix.kind }} dist/${{ matrix.file }}
+      - name: On an older system too
+        if: matrix.kind == 'linux'
+        run: |
+          tar -xzf dist/${{ matrix.file }}
+          docker run --rm -v "$PWD/HomeHub:/hub:ro" debian:11-slim /hub/start-home-hub --version
+      - name: How the window looks
+        if: matrix.kind == 'mac'
+        continue-on-error: true
+        run: |
+          mkdir seen && hdiutil attach dist/${{ matrix.file }} -nobrowse -mountpoint seen/disk && ditto "seen/disk/Home Hub.app" "/Applications/Home Hub.app" && hdiutil detach seen/disk -force
+          open --env HOMEHUB_QUIET=1 "/Applications/Home Hub.app" && sleep 12
+          screencapture -x window.png
+          osascript -e 'tell application "Home Hub" to quit' || pkill -TERM -x HomeHub
+          sleep 4; ! pgrep -x HomeHub
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: dist/${{ matrix.file }}
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: matrix.kind == 'mac'
+        with:
+          name: window-${{ matrix.os }}
+          path: window.png
+          retention-days: 14
+  docker:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install Pillow
+      - run: docker compose config --quiet && docker build -t homehub .
+      - run: python tests/try_download.py docker homehub
