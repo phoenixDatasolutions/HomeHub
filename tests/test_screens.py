@@ -714,6 +714,40 @@ def test_the_page_with_all_screens(look, place, tablets, size):
 
 
 @pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_a_camera_that_is_off_says_how_to_switch_it_on(look, place, tablets, size):
+    """Somebody looked for the camera and did not find it: the button was only there after it had been allowed at the device."""
+    t, first = tablets[0], "[data-screen='" + tablets[0].id + "'] "
+    p = look("/a/screens", size)
+    p.until("document.querySelectorAll('#list .card').length === 2")
+    button = "[...document.querySelectorAll(\"" + first + "button\")].find(b => b.innerText === 'Camera')"
+    off = "document.querySelector(\"" + first + ".eye:not(:has(canvas))\")"
+    assert p.js(f"{button}.hidden && document.querySelector(\"{first}.moves\").hidden"), "a device without a camera"
+    t.now.update(cameras=["front", "back"], eyes=[], moves=False, version="1.2.0-test", torch=False)
+    t.screen.news()
+    p.until(f"!{button}.hidden && !document.querySelector(\"{first}.moves\").hidden")
+    assert p.js(off + ".hidden") and "Off. Only somebody at the device" in p.text(first + ".moves")
+    p.js(button + ".click()")
+    p.until(f"!{off}.hidden")
+    said = p.js(off + ".innerText")
+    assert "Kitchen tablet" in said and "under Home Hub Test" in said
+    time.sleep(.2)
+    assert not any("camera" in d for d in t.done), "it asks the device for nothing"
+    p.no_sideways()
+    p.shot(f"camera is off {size}")
+    p.js(f"[...{off}.querySelectorAll('button')].find(b => b.innerText === 'Show the switch there').click()")
+    place_wait(lambda: {"setup": True} in t.done)
+    t.now["moves"] = True
+    t.screen.news()
+    p.until("document.querySelector(\"" + first + ".moves\").innerText.includes('On.')")
+    assert not p.js(off + ".hidden") and not any("camera" in d for d in t.done)
+    t.now["eyes"] = ["front", "back"]           # now it is allowed there
+    t.screen.news()
+    place_wait(lambda: {"camera": "back"} in t.done)
+    p.until(f"{off}.hidden && !document.querySelector(\"{first}canvas\").closest('.eye').hidden")
+    p.js("[...document.querySelectorAll(\"" + first + "button\")].find(b => b.innerText === 'Close the camera').click()")
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
 def test_the_times_of_a_screen_on_the_page(look, place, tablets, size):
     p, s, first = look("/a/screens", size), place.addons["screens"], "[data-screen='" + tablets[0].id + "'] "
     p.until("document.querySelectorAll('#list .card').length === 2")

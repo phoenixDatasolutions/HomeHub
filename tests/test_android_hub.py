@@ -456,6 +456,11 @@ def test_the_camera_of_the_tablet(phone, main_hub):
         with pytest.raises(urllib.error.HTTPError):
             main("watch", {"id": id, "side": "back"})
         assert refused(role + "eyes", {"on": True}, {"X-Hub": "1", "Origin": main_hub.url}) == 403, "a page of the main hub cannot switch it on"
+        until(lambda: state().get("cameras") == ["front", "back"] and state().get("moves") is False)
+        java.asked.clear()
+        main("set", {"id": id, "setup": True})
+        until(lambda: any(a == "/api/url" for a, _ in java.asked))
+        assert [b for a, b in java.asked if a == "/api/url"] == [{"url": "/a/thisphone"}] and java.side == "" and not java.allowed, "only the page with the switch"
         # Even an order that is really from the main hub opens nothing.
         hub.run["hub"].device.obey({"camera": "back"})
         assert java.side == ""

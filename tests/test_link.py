@@ -395,6 +395,17 @@ def test_an_alarm_lights_a_dark_screen(main, tablet):
     until(lambda: tablet.done[3:] == [{"on": True}])
 
 
+def test_the_switches_of_a_device_can_be_shown_but_not_pressed(main, tablet):
+    id = joined(main, tablet)
+    assert ask(main, "set", {"id": "all", "setup": True})[0] == 400
+    for wrong in ("/settings", "http://example.com", 1, False):
+        assert ask(main, "set", {"id": id, "setup": wrong})[0] == 400
+    for wrong in ({"eyes": ["back"]}, {"moves": True}, {"cameras": ["back"]}):
+        assert ask(main, "set", {"id": id, **wrong})[0] == 400
+    assert ask(main, "set", {"id": id, "setup": True})[0] == 200
+    until(lambda: tablet.done == [{"setup": True}])
+
+
 def test_find_it_is_only_for_one(main, tablet):
     id = joined(main, tablet)
     assert ask(main, "set", {"id": "all", "find": True})[0] == 400 and ask(main, "set", {"id": id, "find": True, "torch": True})[0] == 200

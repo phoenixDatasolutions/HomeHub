@@ -15,7 +15,7 @@ GOOD_FOR, WAIT, GONE, MOST = 600, 25, 45, 30        # seconds a code works, a sc
 LOOKS = 12                                          # seconds a camera goes on after the last page that watches it has said so
 PATH = "/api/addons/screens/"
 DO = {"light": lambda v: link.whole(v) is not None, "volume": lambda v: link.whole(v) is not None, "follow": lambda v: isinstance(v, bool),
-      "on": lambda v: isinstance(v, bool), "page": lambda v: v in link.PAGES, "reload": lambda v: v is True, "find": lambda v: v is True, "torch": lambda v: isinstance(v, bool)}
+      "on": lambda v: isinstance(v, bool), "page": lambda v: v in link.PAGES, "reload": lambda v: v is True, "find": lambda v: v is True, "setup": lambda v: v is True, "torch": lambda v: isinstance(v, bool)}
 KEPT = ("light", "volume", "follow", "on", "page", "torch")
 
 
@@ -125,8 +125,8 @@ class Screens(Addon):
         id, do = b.pop("id", None), b
         if not do or any(k not in DO or not DO[k](v) for k, v in do.items()):
             raise HubError("A screen cannot do that")
-        if id == "all" and "find" in do:
-            raise HubError("Only one at a time: it is loud")
+        if id == "all" and ("find" in do or "setup" in do):
+            raise HubError("Only one at a time")
         with self.change:
             to = [s for s in self.known() if id in ("all", s["id"])]
             if not to:
@@ -338,7 +338,9 @@ def clean(state):
     """What a screen says about itself. Only what is expected, and nothing that could surprise a page."""
     s = state if isinstance(state, dict) else {}
     out = {k: link.whole(s.get(k)) for k in ("battery", "light", "volume", "wifi", "storage")}
-    out.update({k: s[k] if isinstance(s.get(k), bool) else None for k in ("charging", "follow", "on", "watched", "torch")})
-    out["eyes"] = [e for e in link.EYES if isinstance(s.get("eyes"), list) and e in s["eyes"]]
+    out.update({k: s[k] if isinstance(s.get(k), bool) else None for k in ("charging", "follow", "on", "watched", "torch", "moves")})
+    for k in ("cameras", "eyes"):                       # which it has, and which the person there allows
+        out[k] = [e for e in link.EYES if isinstance(s.get(k), list) and e in s[k]]
+    out["cameras"] = out["cameras"] or out["eyes"]      # an older app only tells what is allowed
     out.update({"page": s.get("page") if s.get("page") in link.PAGES else None, "warm": link.whole(s.get("warm"), -40, 120), "model": link.tidy(s.get("model")), "version": link.tidy(s.get("version")), "android": link.tidy(s.get("android"))})
     return {k: v for k, v in out.items() if v not in (None, "")}

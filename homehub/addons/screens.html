@@ -8,7 +8,7 @@
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0 14px}dt{color:var(--soft)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 #add{display:grid;gap:22px}@media(min-width:640px){#add.on{grid-template-columns:minmax(0,1fr) 260px}}#code svg{display:block;width:100%;max-width:260px;height:auto;aspect-ratio:1;border-radius:10px}#add ol{padding-left:22px;margin:10px 0;display:grid;gap:8px}[hidden]{display:none!important}
 .control .k-now{display:none}.shows+.line{margin-top:14px}#letters,#address{white-space:nowrap}
-.eye{display:grid;gap:10px}.eye canvas{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:18px;background:#0b1220;aspect-ratio:4/3}.eye canvas.shown{aspect-ratio:auto}.eye p{margin:0}
+.eye{display:grid;gap:10px}.eye canvas{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:18px;background:#0b1220;aspect-ratio:4/3}.eye canvas.shown{aspect-ratio:auto}.eye p{margin:0}.moves{justify-content:space-between}.moves>div{flex:1 1 180px;min-width:0}.moves small{display:block;color:var(--soft)}
 </style></head><body><main>
 <h1>Screens</h1>
 <p class="soft" id="none" hidden>Phones and tablets with the Home Hub app can show this hub. You see them all here and control them from here.</p>
@@ -32,10 +32,15 @@ $('#allshow').append(...shows('all')); $('#allon').onclick = () => tell({id: 'al
 function card(s) {
   Controls.KINDS[kind(s.id)] = {name: s.name, icon: 'phone', idle: '', light: 'Brightness of ' + s.name, volume: 'Volume of ' + s.name, switches: {follow: 'Follow the room', on: 'Screen on', torch: 'Flashlight'}};
   const c = {name: h('h2'), how: h('p', {class: 'soft', role: 'status'}), pages: h('div', {class: 'shows'}, shows(s.id)), about: h('dl'), box: h('div')};
-  c.eye = eye(s.id); c.look = h('button', {hidden: true, onclick: () => c.eye.open(c.sides.includes('back') ? 'back' : c.sides[0])}, 'Camera');
-  c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.eye.root, c.box, h('div', {class: 'line'}, c.look, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
+  c.eye = eye(s.id); c.open = () => { c.off.hidden = true; c.eye.open(c.sides.includes('back') ? 'back' : c.sides[0]); c.eye.root.scrollIntoView({block: 'center'}); };
+  c.look = h('button', {hidden: true, onclick: () => { if (c.sides.length) return c.open(); c.off.hidden = false; c.off.scrollIntoView({block: 'center'}); }}, 'Camera');
+  /* Only somebody at the device can switch these on. This page says where, and can open that page there. */
+  const there = () => h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, setup: true}); toast(`Look at ${c.name.textContent}: it shows the switch now`); })}, 'Show the switch there');
+  c.why = h('p', {role: 'status'}); c.by = h('p', {class: 'soft'}); c.off = h('div', {class: 'eye', hidden: true}, c.why, h('div', {class: 'line'}, there(), h('button', {onclick: () => { c.off.hidden = true; }}, 'Close')), c.by);
+  c.walk = h('small'); c.moves = h('div', {class: 'line moves', hidden: true}, h('div', {}, 'Wakes when somebody walks by', c.walk), there());
+  c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.eye.root, c.off, c.box, h('div', {class: 'line'}, c.look, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
   c.times = darkTimes(async dark => { await post(api + 'times', {id: s.id, dark}); await load(); });
-  c.root = h('section', {class: 'card', 'data-screen': s.id}, h('div', {class: 'who'}, h('span', {class: 'round'}, icon('phone')), h('div', {}, c.name, c.how)), c.here, c.times.root,
+  c.root = h('section', {class: 'card', 'data-screen': s.id}, h('div', {class: 'who'}, h('span', {class: 'round'}, icon('phone')), h('div', {}, c.name, c.how)), c.here, c.times.root, c.moves,
     h('details', {}, h('summary', {}, 'About this device'), c.about, h('div', {class: 'line'},
       h('button', {onclick: act(async () => { const name = prompt('Name of this screen', c.name.textContent); if (name?.trim()) { await post(api + 'name', {id: s.id, name}); await load(); } })}, 'Rename'),
       h('button', {onclick: act(async () => { if (confirm(`Remove \u201c${c.name.textContent}\u201d? It cannot show or do anything for this hub any more. To join again it needs a new code.`)) { await post(api + 'remove', {id: s.id}); await load(); } })}, 'Remove'))));
@@ -78,9 +83,13 @@ async function load() {
     c.how.textContent = !s.there ? 'Not connected. Is it on, and is Home Hub open on it?' : [i.battery != null && `Battery ${i.battery}%`, i.charging && 'charging', i.on === false && 'screen off'].filter(Boolean).join(', ') || 'Connected';
     for (const b of c.pages.children) b.setAttribute('aria-pressed', String(i.page === b.dataset.page));
     Controls.push(kind(s.id), {name: s.name, light: i.light, volume: i.volume, follow: i.follow, on: i.on, torch: i.torch});
-    c.sides = i.eyes || []; c.look.hidden = !c.sides.length; c.eye.show(s.there ? c.sides : []);
+    c.sides = i.eyes || []; const has = i.cameras || c.sides, app = i.version?.endsWith('-test') ? 'Home Hub Test' : 'Home Hub'; c.look.hidden = !has.length; c.eye.show(s.there ? c.sides : []);
+    c.why.textContent = `The camera of \u201c${s.name}\u201d is off. Only somebody at the device can switch it on. The picture then comes here by itself.`;
+    c.by.textContent = `By hand: pull down the notifications there and tap \u201cThis device\u201d under ${app}.`;
+    if (!s.there || !has.length) c.off.hidden = true; else if (!c.off.hidden && c.sides.length && !document.hidden) c.open();
+    c.moves.hidden = !s.there || !has.length || i.moves == null; c.walk.textContent = i.moves ? 'On. The camera of the device waits while its screen is dark.' : 'Off. Only somebody at the device can switch it on.';
     c.times.show(s.dark);
-    c.about.replaceChildren(...[['Device', i.model], ['Android', i.android], ['Home Hub', i.version], ['Wi-Fi', i.wifi != null && i.wifi + '%'], ['Camera', s.there && (c.sides.length ? 'Allowed' : 'Off. Switch it on at the device: notification of Home Hub, This device')], ['Storage used', i.storage != null && i.storage + '%'], ['Warmth', i.warm != null && i.warm + ' \u00b0C']].filter(x => x[1]).flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
+    c.about.replaceChildren(...[['Device', i.model], ['Android', i.android], ['Home Hub', i.version], ['Wi-Fi', i.wifi != null && i.wifi + '%'], ['Camera', s.there && (c.sides.length ? 'Allowed' : has.length ? 'Off' : 'None')], ['Storage used', i.storage != null && i.storage + '%'], ['Warmth', i.warm != null && i.warm + ' \u00b0C']].filter(x => x[1]).flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
     c.about.hidden = !c.about.children.length;
   }
   $('#none').hidden = d.screens.length > 0; $('#all').hidden = d.screens.length < 2;

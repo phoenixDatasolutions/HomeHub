@@ -8,7 +8,8 @@ import threading
 import urllib.parse
 
 PORT = 8090
-WAITING = "/a/thisphone?wait"
+SETUP = "/a/thisphone"                      # the page of this device itself, with its switches
+WAITING = SETUP + "?wait"
 THERE = {"frame": "/frame?name={name}", "standby": "/a/standby?screen={id}", "home": "/"}         # what this device shows as a screen of another hub
 run = {"server": None, "hub": None}
 
@@ -83,6 +84,7 @@ class Device:
             return
         self.screen.store.set("motion", on)
         self.ask("/app/motion", {"on": on})
+        self.screen.news()
 
     def tell(self):
         """How this device is, for the main hub."""
@@ -95,13 +97,13 @@ class Device:
         page = {"/frame": "frame", "/a/standby": "standby", "/": "home"}.get(more.get("page"))
         return {"battery": part("battery").get("level"), "charging": part("battery").get("charging"), "warm": part("battery").get("temperature"), "light": part("screen").get("brightness"),
                 "on": part("screen").get("on"), "volume": part("audio").get("volume"), "follow": part("autoBrightness").get("enabled"), "storage": part("storage").get("usedPercent"),
-                "page": page, "eyes": eyes["sides"] if eyes["on"] else [], "watched": eyes["watched"], "torch": eyes["torch"], **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
+                "page": page, "cameras": eyes["sides"], "eyes": eyes["sides"] if eyes["on"] else [], "moves": self.moves()["on"], "watched": eyes["watched"], "torch": eyes["torch"], **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
 
     def obey(self, orders):
         from homehub.addon import HubError
         ways = {"light": lambda v: self.ask("/api/brightness", {"value": v}), "volume": lambda v: self.ask("/api/volume", {"value": v}),
                 "follow": lambda v: self.ask("/api/autoBrightness/" + ("enable" if v else "disable")), "on": lambda v: self.ask("/api/screen/" + ("on" if v else "off")),
-                "page": self.show, "reload": lambda v: self.ask("/app/reload"), "find": lambda v: self.ask("/app/find"),
+                "page": self.show, "setup": lambda v: self.ask("/api/url", {"url": SETUP}), "reload": lambda v: self.ask("/app/reload"), "find": lambda v: self.ask("/app/find"),
                 "ring": lambda v: self.ask("/app/ring"), "torch": lambda v: self.ask("/app/torch", {"on": v}), "camera": lambda v: self.eyes()["on"] and self.ask("/app/eyes/open", {"side": v, "hub": self.screen.hub["name"]})}
         for k, v in orders.items():
             try:
