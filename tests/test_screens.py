@@ -972,9 +972,11 @@ def test_next_while_a_song_still_loads(look, place, path):
         m.command("clear", {})
 
 
-def test_a_song_that_does_not_start_is_not_hidden(look, place):
-    """The video is behind the photos, so nobody could see that YouTube waits for a tap or shows an advert."""
-    m, p, front = place.music, look("/frame"), "getComputedStyle(document.querySelector('#box')).zIndex === '3' && !document.querySelector('#tap').hidden"
+@pytest.mark.parametrize("minute, side", [(5, "right"), (25, "left")])      # 12:35 and 12:55 AM, with "yesterday" at the cities: the clock takes the most room
+def test_a_song_that_does_not_start_is_not_hidden(look, place, minute, side):
+    """The video is behind the photos, so nobody could see that YouTube waits for a tap or shows an advert.
+    The clock changes sides every 20 minutes, and the video must not lie on the button on either side."""
+    m, p, front = place.music, look("/frame", zone="Asia/Kolkata", start=at(19, minute)), "getComputedStyle(document.querySelector('#box')).zIndex === '3' && !document.querySelector('#tap').hidden"
     p.until("document.readyState === 'complete'")
     p.js("import('/web/player.js').then(x => { x.Speaker.patience = 400; })")
     slow_songs(m)
@@ -984,6 +986,7 @@ def test_a_song_that_does_not_start_is_not_hidden(look, place):
         p.until(front)
         assert p.js("document.querySelector('#tap').textContent") == "Tap to start this song"
         assert m.error == "Photo frame has not started this song yet" and m.playing and m.index == 0
+        assert p.js("document.body.classList.contains('other')") == (side == "right"), "the side of the clock"
         p.js("did.length = 0")
         p.click("#tap")
         p.until("did.includes('One play')")
