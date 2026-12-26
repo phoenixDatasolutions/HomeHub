@@ -70,6 +70,15 @@ def place(tmp_path_factory):
     phone.close()
 
 
+def connected(page, hub):
+    """The name of this page at the hub, once the hub knows it. A page that was closed just before can still be in the list."""
+    own, end = page.js("import('/web/hub.js').then(m => m.screenId)"), time.time() + 12
+    while own not in [s["id"] for s in hub.screens()]:
+        assert time.time() < end, "the page has not reached the hub"
+        time.sleep(.05)
+    return own
+
+
 def send(hub, path, body=None):
     import urllib.request
     data = body if isinstance(body, bytes) else json.dumps(body or {}).encode()
@@ -686,7 +695,7 @@ def test_next_while_a_song_still_loads(look, place, path):
     slow_songs(m)
     m.go(0)
     try:
-        m.command("speaker", {"id": place.screens()[-1]["id"]})
+        m.command("speaker", {"id": connected(p, place)})
         p.until("!!window.did")
         time.sleep(.2)
         m.command("next", {})
@@ -711,7 +720,7 @@ def test_a_song_that_does_not_start_is_not_hidden(look, place):
     slow_songs(m)
     m.go(0)
     try:
-        m.command("speaker", {"id": place.screens()[-1]["id"]})
+        m.command("speaker", {"id": connected(p, place)})
         p.until(front)
         assert p.js("document.querySelector('#tap').textContent") == "Tap to start this song"
         assert m.error == "Photo frame has not started this song yet" and m.playing and m.index == 0
