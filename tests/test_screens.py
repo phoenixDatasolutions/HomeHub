@@ -904,7 +904,7 @@ def test_a_song_goes_on_where_it_was_on_the_frame_opened_instead(look, place):
 
 # Like the player of YouTube: it takes a while, and says nothing any more once its place on the page is gone.
 SLOW_PLAYER = """data:text/javascript,export const size = {width: 320, height: 200}; window.did = []; export function create(box, play) { return new Promise(ok => setTimeout(() => { if (!box.isConnected) return;
-    const say = n => v => { if (n !== 'volume') did.push(play.name + ' ' + n); }; ok({play: say('play'), pause: say('pause'), seek: say('seek'), volume: say('volume'), destroy: say('gone')}); }, 700)); }"""
+    const say = n => v => { if (n !== 'volume') did.push(play.name + ' ' + n); }; ok({play: say('play'), pause: say('pause'), seek: say('seek'), volume: say('volume'), destroy: say('gone')}); }, 2200)); }"""
 
 
 def slow_songs(m):
@@ -923,15 +923,15 @@ def test_next_while_a_song_still_loads(look, place, path):
         p.until("!!window.did")
         time.sleep(.2)
         m.command("next", {})
-        p.until("did.includes('Two play')", 4)
+        p.until("did.includes('Two play')", 9)
         assert "One play" not in p.js("did")
         m.command("next", {})
         time.sleep(.2)
         m.command("pause", {})
-        p.until("did.at(-1) === 'Three pause'", 4)
+        p.until("did.at(-1) === 'Three pause'", 9)
         assert not p.js("did.includes('Three play')"), "a pause while it loads"
         m.command("resume", {})
-        p.until("did.at(-1) === 'Three play'", 4)
+        p.until("did.at(-1) === 'Three play'", 9)
     finally:
         m.command("clear", {})
 
