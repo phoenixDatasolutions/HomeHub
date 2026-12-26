@@ -193,6 +193,81 @@ def test_uploaded_photos_lose_their_place(web, hub):
         assert not im.getexif().get_ifd(0x8825)
 
 
+def test_turn_an_added_photo(web, hub):
+    im = Image.new("RGB", (300, 200), "blue")
+    im.paste("red", (0, 0, 60, 200))                # red on the left, so a quarter to the right brings it to the top
+    out, note = io.BytesIO(), Image.Exif()
+    note[306] = "2024:05:01 10:00:00"
+    im.save(out, "JPEG", exif=note)
+    web("POST", "/api/addons/photos/add", out.getvalue())
+    photos = hub.addons["photos"]
+    p = photos.mine(None)[0]
+    r = web("POST", "/api/addons/photos/turn", {"id": p["id"]})
+    assert r.status == 200 and r.data["id"] == photos.mine(None)[0]["id"] and len(photos.found) == 1
+    kept = photos.found[r.data["id"]]
+    with Image.open(kept["path"]) as im:
+        assert im.size == (200, 300) and im.getpixel((100, 5))[0] > 200 and im.getpixel((100, 290))[2] > 200
+    assert kept["ar"] == .667 and time.localtime(kept["taken"]).tm_year == 2024
+    assert web("POST", "/api/addons/photos/turn", {"id": "nobody"}).status == 404
+
+
+def test_a_removed_photo_comes_back(web, hub):
+    web("POST", "/api/addons/photos/add", picture(300, 200))
+    photos = hub.addons["photos"]
+    before = open(next(iter(photos.found.values()))["path"], "rb").read()
+    web("POST", "/api/addons/photos/remove", {"id": next(iter(photos.found))})
+    gone = web("GET", "/api/addons/photos/removed").data
+    assert not photos.found and len(gone) == 1 and gone[0]["days"] == 30
+    assert web("GET", f"/photo/photos/{gone[0]['id']}?w=400").status == 200, "the page shows what it was"
+    assert web("POST", "/api/addons/photos/back", {"id": gone[0]["id"]}).status == 200
+    assert open(next(iter(photos.found.values()))["path"], "rb").read() == before and web("GET", "/api/addons/photos/removed").data == []
+    assert web("POST", "/api/addons/photos/back", {"id": gone[0]["id"]}).status == 404
+
+    web("POST", "/api/addons/photos/remove", {"id": next(iter(photos.found))})
+    photos.tidy()
+    name, = os.listdir(photos.bin)
+    old = f"{int(time.time()) - 31 * 86400} {name.split(' ', 1)[1]}"
+    os.rename(os.path.join(photos.bin, name), os.path.join(photos.bin, old))
+    photos.tidy()
+    assert os.listdir(photos.bin) == [], "after a month it is deleted"
+
+
+def test_only_photos_worth_the_wall(web, hub, tmp_path):
+    """From the extra folder. What somebody added by hand is always shown."""
+    from PIL import ImageFilter
+    own, camera = tmp_path / "own", Image.Exif()
+    own.mkdir()
+    camera[271], camera[306] = "Apple", "2024:05:01 10:00:00"
+
+    def view(seed):
+        import random
+        r, small = random.Random(seed), Image.new("RGB", (12, 9))
+        small.frombytes(bytes(r.randrange(40, 230) for _ in range(324)))
+        return small.resize((1200, 900), Image.NEAREST)
+    paper = Image.new("RGB", (900, 1200), "white")
+    for y in range(60, 1150, 40):
+        paper.paste("black", (80, y, 800, y + 6))
+    for name, im, note in (("good.jpg", view(1), camera), ("again.jpg", view(1).filter(ImageFilter.GaussianBlur(4)), camera), ("other.jpg", view(2), camera),
+                           ("blurry.jpg", view(3).filter(ImageFilter.GaussianBlur(160)), camera), ("dark.jpg", view(4).point(lambda v: v // 12), camera), ("paper.jpg", paper, None)):
+        im.save(own / name, **({"exif": note} if note else {}))
+    photos = hub.addons["photos"]
+    names = lambda: sorted(os.path.basename(v["path"]) for v in photos.found.values())
+    hub.save_addon("photos", settings={"folder": str(own)})
+    photos = hub.addons["photos"]
+    photos.scan()
+    photos.judge(photos.run)
+    photos.scan()
+    assert names() == ["good.jpg", "other.jpg"] and photos.poor == 4 and "4 poor or double photos left out" in photos.card()["text"]
+    assert len(os.listdir(own)) == 6, "nothing is deleted"
+    assert not photos.judge(photos.run), "each photo is looked at only once"
+    web("POST", "/api/addons/photos/add", open(own / "blurry.jpg", "rb").read())
+    assert len(names()) == 3
+    hub.save_addon("photos", settings={"pick": False})
+    photos = hub.addons["photos"]
+    photos.scan()
+    assert len(names()) == 7
+
+
 def test_not_a_picture(web, hub):
     assert web("POST", "/api/addons/photos/add", b"hello").status == 400
     assert os.listdir(hub.path("photos")) == []
@@ -222,7 +297,7 @@ def camera(hub, tmp_path):
     (own / "IMG_2.jpg").write_bytes(picture(300, 400))
     shutil.copy(os.path.join(HERE, "clip.mp4"), own / "IMG_3.MP4")
     (own / "broken.mov").write_bytes(b"no video")
-    hub.save_addon("photos", settings={"folder": str(own)})
+    hub.save_addon("photos", settings={"pick": False, "folder": str(own)})
     hub.addons["photos"].scan()
     return own
 
@@ -312,7 +387,7 @@ def test_photo_folder_without_screenshots(web, hub, tmp_path):
     note.get_ifd(0x8769)[37510] = b"ASCII\0\0\0Screenshot"
     Image.new("RGB", (300, 400)).save(own / "IMG_5.jpg", exif=note)
     photos = hub.addons["photos"]
-    hub.save_addon("photos", settings={"folder": str(own)})
+    hub.save_addon("photos", settings={"pick": False, "folder": str(own)})
     photos.scan()
     assert {os.path.basename(p["path"]) for p in photos.found.values()} == {"IMG_3.jpg", "IMG_4.jpg", "drawing.png"}
     assert photos.shots == 4 and photos.card()["text"] == "4 screenshots left out"

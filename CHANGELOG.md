@@ -17,6 +17,9 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Timers you named come back**: one tap starts "Pasta" with the same time again.
 - **Lists remember**: something you bought before comes back when you add it again, instead of standing there twice. The home page shows the shopping list and the to-do list apart from each other.
 - A new world clock: a small round clock for each city, full while it is day there and empty at night.
+- **Turn a photo** with one tap, on the Photos page. For portraits that earlier versions laid on their side.
+- **Removed photos can come back** for 30 days. Before, they were deleted at once.
+- **Only good photos from your folder**: blurry and very dark ones, pictures of papers, and all but the best of the same picture stay off the photo frame. Nothing is changed or deleted, photos you added yourself are always shown, and you can switch it off.
 
 ### Changed
 
@@ -25,7 +28,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Fixed
 
-- **Photos you add are the right way up.** Portraits from an iPhone and many other phones lay on their side. Photos that were added before lie as they were saved: remove them and add them again.
+- **Photos you add are the right way up.** Portraits from an iPhone and many other phones lay on their side. Photos that were added before stay as they were saved: turn them with one tap on the Photos page.
 - On a Mac the hub answers at once when you share it with other devices. It could take more than a minute.
 - A quick swipe on the photo frame counts on a slow or busy device too.
 - The front and the back camera could not be switched without stopping first.

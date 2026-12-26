@@ -518,6 +518,33 @@ def test_photos_have_their_sources_on_their_page(look, place):
         place.save_addon("immich", on=False)
 
 
+@pytest.mark.parametrize("size", ["computer", "small phone"])
+def test_turn_a_photo_remove_it_and_bring_it_back(look, place, size):
+    photos = place.addons["photos"]
+    p = look("/a/photos", size)
+    p.until("document.querySelectorAll('#mine li img').length === 6")
+    assert p.js("document.querySelector('#removed').hidden")
+    first = photos.mine(None)[0]
+    try:
+        for ar in (round(1 / first["ar"], 2), round(first["ar"], 2)):
+            p.click("#mine li:first-child .turn")
+            p.until(f"Math.abs(document.querySelector('#mine li:first-child').style.aspectRatio.split('/')[0] - {ar}) < .02")
+        p.click("#mine li:first-child [aria-label='Remove this photo']")
+        p.until("document.querySelectorAll('#mine li').length === 5 && !document.querySelector('#removed').hidden")
+        assert "(1)" in p.text("#removed summary")
+        p.click("#removed summary")
+        p.until("document.querySelector('#gone img')?.naturalWidth")
+        p.no_sideways()
+        p.js("document.querySelector('#removed').scrollIntoView({block: 'center'})")
+        p.shot(f"removed photos on {size}")
+        p.click("#gone button")
+        p.until("document.querySelectorAll('#mine li').length === 6 && document.querySelector('#removed').hidden")
+    finally:
+        for g in photos.removed(None):
+            os.replace(photos.gone[g["id"]]["path"], os.path.join(photos.added, "back.jpg"))
+        photos.scan()
+
+
 @pytest.mark.parametrize("size", ["computer", "hub phone upright"])
 def test_the_photo_on_the_home_page_is_not_cut_off(look, size):
     """A little at the edges is fine, half a plane is not."""
@@ -960,7 +987,7 @@ def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
         else:
             (tmp_path / name).write_bytes(scene(900, 1600, 1))
     photos, before = place.addons["photos"], place.hub_settings()["look"]
-    place.save_addon("photos", settings={"folder": str(tmp_path)})
+    place.save_addon("photos", settings={"pick": False, "folder": str(tmp_path)})
     place.save_hub_settings({"look": "wall"})
     try:
         photos.scan()
@@ -976,7 +1003,7 @@ def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
             frame.shot(name)
     finally:
         place.save_hub_settings({"look": before})
-        place.save_addon("photos", settings={"folder": ""})
+        place.save_addon("photos", settings={"pick": True, "folder": ""})
         photos.scan()
 
 
@@ -986,7 +1013,7 @@ def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
     exif[306] = f"{year}:{today.tm_mon:02}:{today.tm_mday:02} 12:00:00"
     Image.open(io.BytesIO(scene(1500, 1000, 2))).save(tmp_path / "old.jpg", exif=exif)
     photos = place.addons["photos"]
-    place.save_addon("photos", settings={"folder": str(tmp_path)})
+    place.save_addon("photos", settings={"pick": False, "folder": str(tmp_path)})
     place.save_hub_settings({"look": "wall"})
     try:
         photos.scan()
@@ -999,7 +1026,7 @@ def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
         frame.shot("this day in an earlier year on the photo frame")
     finally:
         place.save_hub_settings({"look": "mix"})
-        place.save_addon("photos", settings={"folder": ""})
+        place.save_addon("photos", settings={"pick": True, "folder": ""})
         photos.scan()
 
 

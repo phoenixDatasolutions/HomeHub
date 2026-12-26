@@ -26,7 +26,7 @@ const PATHS = {
   chat: 'M4 5h16v11H11l-4 4v-4H4z', link: 'M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7l1.5-1.5', up: 'M12 19V5M6 11l6-6 6 6', fold: 'M6 9l6 6 6-6',
   lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', ahead: 'm9 5 7 7-7 7',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18', down: 'M12 5v14M6 13l6 6 6-6',
-  next: 'M5 5v14l10-7zM19 5v14', prev: 'M19 5v14L9 12zM5 5v14', heart: 'M12 20.500 4.300 12.900a4.900 4.900 0 0 1 6.900-6.900l.8.800.8-.800a4.900 4.900 0 0 1 6.900 6.900z', plus: 'M12 5v14M5 12h14', cross: 'M6 6l12 12M18 6 6 18', dot: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  next: 'M5 5v14l10-7zM19 5v14', prev: 'M19 5v14L9 12zM5 5v14', heart: 'M12 20.500 4.300 12.900a4.900 4.900 0 0 1 6.900-6.900l.8.800.8-.800a4.900 4.900 0 0 1 6.900 6.900z', plus: 'M12 5v14M5 12h14', cross: 'M6 6l12 12M18 6 6 18', turn: 'M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5', dot: 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');

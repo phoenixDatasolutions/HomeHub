@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add photos</title>
-<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#mine{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:6px}#mine:empty{display:none}#mine li{position:relative;border-radius:14px;overflow:hidden;height:clamp(120px,26vw,190px);flex:1 1 auto}#mine img{height:100%;width:100%;object-fit:cover;display:block}#mine button{position:absolute;right:6px;top:6px;padding:8px;background:#0a111ecc;color:#fff}</style></head><body><main>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.shots{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:6px}.shots:empty{display:none}.shots li{position:relative;border-radius:14px;overflow:hidden;height:clamp(120px,26vw,190px);flex:1 1 auto}.shots img{height:100%;width:100%;object-fit:cover;display:block}.shots button{position:absolute;right:6px;top:6px;padding:8px;background:#0a111ecc;color:#fff}.shots .turn{left:6px;right:auto}.shots .word{left:6px;right:6px;top:auto;bottom:6px;font-size:16px}</style></head><body><main>
 <h1>Photos</h1>
 <section class="card"><h2>Add photos</h2>
 <p class="soft">They go straight to the photo frame. The photos that came with Home Hub then make room for yours.</p>
 <div class="line"><label class="button main">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple hidden></label><span id="busy" role="status"></span></div>
-<ul id="mine"></ul></section>
+<ul id="mine" class="shots"></ul>
+<details id="removed" hidden><summary>Removed photos</summary><p class="soft">They stay here for 30 days. After that they are deleted.</p><ul id="gone" class="shots"></ul></details></section>
 <section class="card"><div id="show"></div>
 <p style="margin-top:18px"><a class="button" href="/frame">Open the photo frame here</a></p>
 <details id="how"><summary>How photos are shown</summary></details></section>
@@ -18,17 +19,22 @@ bar();
 const api = '/api/addons/photos/', hub = controls();
 const from = sources($('#sources'), 'photos', {order: ['photos', 'immich', 'included'], fixed: ['photos'], rooms: {included: s => [h('p', {class: 'soft'}, s.about), h('div', {}, h('a', {class: 'button', href: s.page}, 'See them all'))]}});
 const again = () => from.again().catch(e => toast(e.message));
-$('#how summary').append(icon('fold')); get('/api/settings').then(d => $('#how').append(group('Photo frame', d.hub, v => post('/api/settings', v)))).catch(() => {});
+$('#how summary').append(icon('fold')); $('#removed summary').append(icon('fold')); get('/api/settings').then(d => $('#how').append(group('Photo frame', d.hub, v => post('/api/settings', v)))).catch(() => {});
 listen({open: () => { hub.start({kiosk: false, timers: false}).catch(e => toast(e.message)); again(); }, cards: again, ...hub.events});
 $('#files').onchange = act(async e => {
   const {done, bad} = await sendFiles(e.target.files, () => api + 'add', t => { $('#busy').textContent = t; });
   e.target.value = ''; toast(bad || (done === 1 ? 'Photo added' : done + ' photos added')); await load();
 });
+const tile = (p, ...buttons) => h('li', {style: `aspect-ratio:${p.ar || 1}`}, h('img', {src: `/photo/photos/${p.id}?w=400`, alt: '', loading: 'lazy'}), ...buttons);
 async function load() {
-  $('#mine').replaceChildren(...(await get(api + 'mine')).map(p => { const b = h('button', {'aria-label': 'Remove this photo'}, icon('cross')); b.onclick = act(async () => {
-    if (!b.dataset.sure) { b.dataset.sure = 1; b.replaceChildren('Remove?'); return setTimeout(() => { delete b.dataset.sure; b.replaceChildren(icon('cross')); }, 3000); }
-    await post(api + 'remove', {id: p.id}); await load(); });
-    return h('li', {style: `aspect-ratio:${p.ar || 1}`}, h('img', {src: `/photo/photos/${p.id}?w=400`, alt: '', loading: 'lazy'}), b); }));
+  $('#mine').replaceChildren(...(await get(api + 'mine')).map(p => {
+    const away = h('button', {'aria-label': 'Remove this photo'}, icon('cross')), turn = h('button', {class: 'turn', 'aria-label': 'Turn this photo'}, icon('turn'));
+    away.onclick = act(async () => { await post(api + 'remove', {id: p.id}); toast('Removed. You find it under Removed photos.'); await load(); });
+    turn.onclick = act(async () => { await post(api + 'turn', {id: p.id}); await load(); });
+    return tile(p, turn, away); }));
+  const gone = await get(api + 'removed'); $('#removed').hidden = !gone.length; $('#removed summary').firstChild.data = `Removed photos (${gone.length})`;
+  $('#gone').replaceChildren(...gone.map(p => { const b = h('button', {class: 'word'}, 'Bring back'); b.onclick = act(async () => { await post(api + 'back', {id: p.id}); toast('The photo is back'); await load(); });
+    return tile(p, b); }));
 }
 load().catch(e => toast(e.message)).then(() => Controls.mount($('#show'), 'photos', {size: 'page'}));      // after the photos above it, or they would push it away under a finger
 </script></body></html>
