@@ -15,6 +15,7 @@ import traceback
 from .addon import Addon, HubError, MusicSource, PhotoSource, Setting
 from .backup import Backups
 from .tools import on_this_day
+from .update import Update
 
 PLAYS = ["player", "frame"]         # the kinds of screens that can make sound, the first one is taken first
 LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
@@ -454,6 +455,7 @@ class Hub:
         self.backups = Backups(self)
         self.notices = {}               # one for each add-on, the newest last
         self.device = None              # in the Android app: the phone the hub runs on
+        self.update = Update(self)
 
     # -- storage and settings ------------------------------------------------
     def store(self, name):

@@ -336,6 +336,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         name = req.json().get("restore")
         return {"made": self.hub.backups.make()} if name is None else self.hub.backups.restore(str(name))
 
+    def get_api_update(self, req):
+        return self.hub.update.state(ipaddress.ip_address(req.client).is_loopback)
+
+    def post_api_update(self, req):
+        """Look for a newer version. Installing one starts only on the device the hub runs on."""
+        b = req.json()
+        if "install" not in b:
+            self.hub.update.look()
+        elif not ipaddress.ip_address(req.client).is_loopback:
+            raise HubError("Open Settings on the device the hub runs on, and install it there", 403)
+        else:
+            self.hub.update.install(str(b["install"] or "") or None)
+        return self.get_api_update(req)
+
     def post_api_addon(self, req):
         b = req.json()
         self.hub.save_addon(str(b.get("id")), b.get("on"), b.get("settings"))

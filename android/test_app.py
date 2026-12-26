@@ -193,6 +193,38 @@ def kiosk_settings(look):
         time.sleep(3)
 
 
+def by_itself():
+    """The Update button: a new version waits in the File box, the hub hands it to Android, and the person agrees on the screen."""
+    with open(UPDATE, "rb") as f:
+        r = urllib.request.Request("http://127.0.0.1:18090/api/addons/files/add?name=HomeHub-new.apk", f.read(), {"X-Hub": "1"})
+    with urllib.request.urlopen(r, timeout=120):
+        pass
+    before, when = kept(), lambda: re.search(r"lastUpdateTime=(.*)", adb("shell", "dumpsys", "package", APP))[1].strip()
+    old, file = when(), call("/api/update")["files"][0]["id"]
+    adb("shell", "appops", "set", APP, "REQUEST_INSTALL_PACKAGES", "deny")
+    call("/api/update", {"install": file})
+    wait(lambda: "allow Home Hub" in call("/api/update")["problem"], 60, "the hub says that Android has to allow it once")
+    time.sleep(3)
+    shot("9 Android asks to allow it")
+    adb("shell", "appops", "set", APP, "REQUEST_INSTALL_PACKAGES", "allow")
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
+    time.sleep(3)
+    call("/api/update", {"install": file})
+    wait(lambda: any(t.casefold() == "update" for t, _ in words()), 60, "Android asks whether to update")
+    shot("9 Android asks to update")
+    assert when() == old, "nothing happens before the person agrees"
+    press("Update")
+    wait(lambda: when() != old, 90, "Android has put the new version over the old one")
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
+    wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 90, "the photos are still there after the update by itself")
+    after = kept()
+    before.pop("timers")                    # the one from the start may be over by now, and the first update has checked it
+    lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else not same(v, after[k]))}
+    assert not lost_data, f"The update by itself changed this: {lost_data}"
+    call("/api/addons/files/remove", {"id": file})
+    step("the Update button puts a new version over this one, and everything stays")
+
+
 def tidy():
     """Leave a real phone as it was."""
     for path, body in (("/api/addons/kiosk/set", {"volume": loud}), ("/api/addons/thisphone/set", {"shared": False, "boot": False})):
@@ -318,6 +350,8 @@ try:
                 shot(f"7 {page}, {look}")
             kiosk_settings(look)
         step("all six groups of settings open in light and dark, and Back leaves them")
+        healthy()
+        by_itself()
         healthy()
 
     if REAL:

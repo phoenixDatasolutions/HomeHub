@@ -194,6 +194,19 @@ def test_uploaded_photos_lose_their_place(web, hub):
         assert not im.getexif().get_ifd(0x8825)
 
 
+def test_look_for_an_update(web, hub, monkeypatch):
+    from homehub import __version__, update
+    assert update.number("v1.10.0") > update.number("1.9.2") > update.number("nonsense") == (0, 0, 0)
+    asked = []
+    monkeypatch.setattr(update, "fetch_json", lambda url: asked.append(url) or {"tag_name": tag, "assets": []})
+    s = web("GET", "/api/update").data
+    assert s["version"] == __version__ and s["found"] is None and not asked, "GitHub hears nothing before the tap"
+    for tag, newer in (("v99.0.0", True), ("v" + __version__, False), ("v0.7.2", False)):
+        s = web("POST", "/api/update", {}).data
+        assert s["found"] == {"version": tag[1:], "newer": newer} and not s["app"] and not s["files"]
+    assert web("POST", "/api/update", {"install": ""}).status == 400, "a computer does not install it by itself"
+
+
 def test_turn_an_added_photo(web, hub):
     im = Image.new("RGB", (300, 200), "blue")
     im.paste("red", (0, 0, 60, 200))                # red on the left, so a quarter to the right brings it to the top

@@ -10,6 +10,7 @@
 <section class="card" id="device" hidden></section>
 <div id="addons"></div>
 <section class="card"><h2>Backups</h2><p class="soft">Settings, lists and keys are saved every day where the hub runs. Your photos and music are not part of it.</p><div id="folder" hidden><p class="soft">Your photos, music and settings are in this folder. For a backup of everything, copy it.</p><p style="overflow-wrap:anywhere"></p><button>Open the folder</button></div><ul id="backups" class="rows"></ul><button id="now" style="margin-top:14px">Back up now</button></section>
+<section class="card" id="update"><h2>Update</h2><p class="soft" id="have"></p><p id="how" role="status" hidden></p><div class="line" id="go"></div><ul class="rows" id="files"></ul></section>
 </main><script type="module">
 import {$, h, get, post, act, bar, icon, there, apart, dayName, toast, signature} from '/web/hub.js';
 import {form, group, GROUPS} from '/web/forms.js';
@@ -64,5 +65,20 @@ async function load() {
     part('More add-ons', 'Switch on what you use. You can also write your own: see docs/ADDONS.md.', d.addons.filter(a => !a.kind), ...Object.entries(d.broken).map(([name, why]) => h('section', {class: 'addon'}, h('h3', {}, name), h('p', {class: 'bad'}, why)))));
 }
 $('#now').onclick = act(async () => { toast((await post('/api/backup')).made ? 'Backup made' : 'Nothing changed since the last backup'); await load(); });
+/* A newer version. GitHub is asked only after a tap. */
+let waiting;
+function update(u) {
+  clearTimeout(waiting);
+  const start = what => act(async () => { update(await post('/api/update', {install: what})); }), newer = u.found?.newer;
+  $('#have').textContent = `You have Home Hub ${u.version}. Your photos, music and settings stay when you update.`;
+  const how = u.busy === 'download' ? `Loading the new version: ${u.part} %` : u.busy ? 'One moment. Android asks on this screen whether to update.' : u.problem
+    || (newer ? `Home Hub ${u.found.version} is out.` + (u.app && !u.here ? ' Open Settings on the device with the hub to install it.' : '') : u.found ? 'You have the newest version.' : '');
+  $('#how').textContent = how; $('#how').hidden = !how; $('#how').className = u.problem && !u.busy ? 'bad' : '';
+  $('#go').replaceChildren(...[newer && u.here && h('button', {class: 'main', disabled: !!u.busy, onclick: start('')}, 'Update to ' + u.found.version), newer && !u.app && h('a', {class: 'button', href: u.page, target: '_blank', rel: 'noopener'}, 'Download ' + u.found.version),
+    h('button', {disabled: !!u.busy, onclick: act(async e => { const b = e.target; b.disabled = true; try { update(await post('/api/update')); } finally { b.disabled = false; } })}, 'Look for an update')].filter(Boolean));
+  $('#files').replaceChildren(...u.files.map(f => h('li', {}, h('span', {class: 'grow'}, f.name, h('small', {}, 'In the File box since ' + when(f))), h('button', {disabled: !!u.busy, 'aria-label': 'Install ' + f.name, onclick: start(f.id)}, 'Install'))));
+  if (u.busy) waiting = setTimeout(() => get('/api/update').then(update).catch(() => {}), 1000);
+}
+get('/api/update').then(update).catch(() => {});
 load().then(() => location.hash && document.getElementById(location.hash.slice(1))?.scrollIntoView()).catch(e => toast(e.message));
 </script></body></html>

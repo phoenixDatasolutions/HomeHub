@@ -772,6 +772,29 @@ def test_frame_fits(look, size):
     p.shot(f"photo frame on the {size}")
 
 
+def test_photos_find_their_places_when_the_phone_is_turned(look, place):
+    """A phone passes through odd sizes while it is turned. Photos above each other must not stay a narrow strip on a wide screen."""
+    place.save_hub_settings({"look": "wall", "whole": True, "seconds": 60})
+    try:
+        p = look("/frame", (412, 915))
+        size = lambda w, h: p.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=True)
+        size(412, 915)
+        p.until("innerWidth === 412 && document.querySelector('.scene.on.tall') && document.querySelectorAll('.scene.on:last-child .tile').length > 1", 20)
+        p.js("(() => { const s = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', {set(v) { this.late = v; }, get: s.get}); })()")      # new pictures never arrive
+        size(300, 412)
+        p.js("new Promise(r => setTimeout(r, 600))")
+        size(915, 412)
+        p.until("innerWidth === 915")
+        p.js("new Promise(r => setTimeout(r, 200))")
+        box = p.js("[...document.querySelectorAll('#stage .scene:last-child .tile')].map(e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight])")
+        assert len(box) > 1 and all(b[0] >= a[2] for a, b in zip(box, box[1:])), box         # next to each other
+        assert max(b[3] for b in box) - min(b[1] for b in box) > 200 and box[-1][2] - box[0][0] > 500, box
+        assert box[0][0] >= -1 and box[-1][2] <= 916 and all(b[1] >= -1 and b[3] <= 413 for b in box), box
+        p.shot("photo frame after turning the phone")
+    finally:
+        place.save_hub_settings({"look": "cinema", "whole": True, "seconds": 14})
+
+
 def test_world_clock_shows_the_right_times(look):
     p = look("/frame", zone="Asia/Kolkata", start=at(7, 30))
     text = p.until("document.querySelector('#world').children.length === 4 && document.querySelector('#world').innerText").replace("\u202f", " ")

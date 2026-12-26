@@ -204,10 +204,12 @@ function put(el) {
 function fit(el, got, k) {
   const v = Math.min(innerWidth, innerHeight) / 100, [pad, gap] = k === 'gallery' ? [4.6 * v, 3.2 * v] : [0, 3], w = innerWidth - 2 * pad, h = innerHeight - 2 * pad;
   const across = wide() ? h : w, along = (wide() ? w : h) - gap * (got.length - 1), sum = got.reduce((s, x) => s + takes(x.p), 0), size = Math.min(across, along / sum), part = along / sum / across;
-  if (k !== 'gallery') { const c = document.createElement('canvas'); c.width = c.height = 48; c.className = 'back'; c.getContext('2d').drawImage(got[0].im, 0, 0, 48, 48); el.prepend(c); }
+  const tiles = [...el.querySelectorAll('.tile')]; el.classList.remove('whole');
+  tiles.forEach((t, i) => { t.style.flex = t.style.width = t.style.height = ''; t.style.flexGrow = takes(got[i].p); });
+  if (k !== 'gallery' && !el.querySelector('.back')) { const c = document.createElement('canvas'); c.width = c.height = 48; c.className = 'back'; c.getContext('2d').drawImage(got[0].im, 0, 0, 48, 48); el.prepend(c); }
   if (Math.min(part, 1 / part) > .96) return;
   el.classList.add('whole');
-  el.querySelectorAll('.tile').forEach((t, i) => { t.style.flex = `0 0 ${takes(got[i].p) * size}px`; t.style[wide() ? 'height' : 'width'] = size + 'px'; });
+  tiles.forEach((t, i) => { t.style.flex = `0 0 ${takes(got[i].p) * size}px`; t.style[wide() ? 'height' : 'width'] = size + 'px'; });
 }
 async function show(view) {
   const me = ++turn, {g, k} = view;
@@ -222,7 +224,7 @@ async function show(view) {
   got.forEach(({p, im}, i) => { const t = tile(p, im, days.size > 1 || !i); t.style.flexGrow = takes(p); t.style.animationDelay = i * .3 + 's'; el.append(t); });
   if (k !== 'cinema') alive(el, got.map(({p}, i) => ({p, el: el.children[i]})).filter(t => t.p.live && !cannot.has(t.p.id)));
   const need = got.reduce((s, x) => s + takes(x.p), 0);
-  if (whole()) fit(el, got, k);
+  if (whole()) { fit(el, got, k); el.lay = () => { el.classList.toggle('tall', !wide()); fit(el, got, k); }; }
   else if (got.length === 1 && k !== 'cinema' && need < room() * .6) { const t = el.firstChild; t.classList.add('alone'); t.prepend(got[0].im.cloneNode()); }
   if (k === 'cinema' && whole()) el.querySelector('.tile').animate([{transform: 'scale(.93)'}, {transform: 'none'}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
   else if (k === 'cinema') {
@@ -416,7 +418,8 @@ function remote(r) {                             // after a tap: the code to ope
 $('#on').onclick = () => { undo = null; step(1); }; $('#back').onclick = () => { undo = null; step(-1); };
 $('#full').onclick = act(() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 addEventListener('keydown', e => { if (e.target === document.body) { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); } });
-let resized; addEventListener('resize', () => { overlay(); clearTimeout(resized); resized = setTimeout(() => { redo(); ahead = null; past = []; at = -1; step(1); }, 400); });
+/* The screen was turned: the photos on it take their new places at once, new groups follow as soon as they are loaded. */
+let resized; addEventListener('resize', () => { overlay(); scene?.lay?.(); clearTimeout(resized); resized = setTimeout(() => { redo(); ahead = null; past = []; at = -1; step(1); }, 400); });
 async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
 /* Which album this screen shows. This device remembers it. An album that is gone means all photos. */

@@ -131,6 +131,61 @@ def test_the_controls_work_on_the_phone_itself(phone):
     assert "address" not in [x["key"] for a in call("/api/settings")["addons"] if a["id"] == "kiosk" for x in a["settings"]]
 
 
+def test_update_from_github_and_from_the_file_box(phone, browser, monkeypatch, tmp_path):
+    """The hub fetches the published file, checks it and hands it to Android. Another device can bring a file, but only this one installs it."""
+    import hashlib
+    hub, java, where = phone
+    update, app, got = sys.modules["homehub.update"], b"PK pretend app" * 9999, []
+    name, base = "HomeHub-android.apk", tmp_path.as_uri() + "/"
+    (tmp_path / name).write_bytes(app)
+    sums = {"right": f"{hashlib.sha256(app).hexdigest()}  {name}\n", "wrong": f"{'0' * 64}  {name}\n"}
+    monkeypatch.setattr(update, "FILES", base)
+    monkeypatch.setattr(update, "fetch_json", lambda url: {"tag_name": "v99.1.0", "assets": [{"name": n, "browser_download_url": base + n} for n in (name, "SHA256SUMS.txt")]})
+    old = java.ask
+
+    def ask(path, body):
+        if path != "/app/install":
+            return old(path, body)
+        with open(json.loads(body)["path"], "rb") as f:
+            got.append(f.read())
+        return json.dumps({"error": says} if says else {})
+    monkeypatch.setattr(java, "ask", ask)
+    idle = lambda: not call("/api/update")["busy"]
+    says = ""
+    s = call("/api/update", {})
+    assert s["here"] and s["found"] == {"version": "99.1.0", "newer": True}
+    monkeypatch.setattr(update, "fetch", lambda url: sums["wrong"].encode())
+    call("/api/update", {"install": ""})
+    until(idle)
+    assert not got and "completely" in call("/api/update")["problem"], "a file that is not the published one never reaches Android"
+    monkeypatch.setattr(update, "fetch", lambda url: sums["right"].encode())
+    call("/api/update", {"install": ""})
+    until(idle)
+    assert got == [app] and not call("/api/update")["problem"]
+    assert not os.path.exists(os.path.join(update.tempfile.gettempdir(), "HomeHub-update.apk")), "nothing stays behind"
+
+    r = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/addons/files/add?name=HomeHub-next.apk", b"PK another", {"X-Hub": "1"})
+    urllib.request.urlopen(r, timeout=5).close()
+    says = "Android asks once: allow Home Hub to install apps, go back and tap the button again"
+    p = browser.page("hub phone").go(f"http://127.0.0.1:{PORT}/settings")
+    try:
+        p.until("document.querySelector('#files button')")
+        p.js("document.querySelector('#update').scrollIntoView()")
+        p.js("document.querySelector('#files button').click()")
+        p.until("document.querySelector('#how').textContent.startsWith('Android asks once')")
+        assert got[1:] == [b"PK another"]
+        p.no_sideways()
+        p.shot("update on the phone")
+        assert not p.errors
+    finally:
+        p.close()
+    x = call("/api/update")["files"][0]
+    away = hub.run["hub"].update.state(False)
+    assert not away["here"] and away["files"] == [], "another device cannot install it"
+    call("/api/addons/files/remove", {"id": x["id"]})
+    assert call("/api/update")["files"] == []
+
+
 def test_the_camera_is_off_until_it_is_switched_on_at_the_phone(phone):
     hub, java, where = phone
     look = f"http://127.0.0.1:{PORT}/api/addons/kiosk/camera?side=back"
