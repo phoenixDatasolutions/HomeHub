@@ -25,6 +25,7 @@ import MultiAppAppearanceSection from '../../../components/settings/MultiAppAppe
 import type { HomeButtonPosition } from '../../../utils/multiAppHomeButton';
 import Icon from '../../../components/Icon';
 import { Spacing, useTheme, useThemedStyles, type ThemeTokens } from '../../../theme';
+import { isHubPage } from '../../../homehub';
 import { StorageService } from '../../../utils/storage';
 import AppLauncherModule, { AppInfo } from '../../../utils/AppLauncherModule';
 import { ScheduledEvent } from '../../../types/planner';
@@ -736,7 +737,8 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
                 </>
               )}
 
-              {url.trim().toLowerCase().startsWith('http://') && (
+              {/* Home Hub: its own pages never leave this device, so nothing can be read on the way */}
+              {url.trim().toLowerCase().startsWith('http://') && !isHubPage(url.trim()) && (
                 <SettingsInfoBox variant="warning">
                   <Text style={styles.infoText}>
                     {t('general.urlSection.httpWarning')}

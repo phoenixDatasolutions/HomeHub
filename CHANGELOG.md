@@ -21,6 +21,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 ### Fixed
 
 - The front and the back camera could not be switched without stopping first.
+- The pages of StandBy did not follow a finger to the side.
 - When another Home Hub already runs on the phone, the app says so and offers to try again.
 
 ## 1.1.0, 26 December 2026

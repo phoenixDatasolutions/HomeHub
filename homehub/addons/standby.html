@@ -12,7 +12,7 @@ body{margin:0;background:#000;color:var(--ink);font:400 18px/1.35 ui-rounded,"SF
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}:focus-visible{outline:3px solid var(--a);outline-offset:3px}
 #all,#pages,.page{position:absolute;inset:0}#all{transition:filter 3s;background:#000;overflow:hidden}
 #pages{transition:transform 4s linear;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}.page{container-type:size;position:relative;inset:auto;flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden}
-.stack{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}.stack>*{height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;position:relative}
+.stack{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:auto contain}.stack>*{height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;position:relative}
 #pages::-webkit-scrollbar,.stack::-webkit-scrollbar{display:none}
 /* the sunrise before an alarm: the sky behind the clock gets light, and once it is bright the clock turns dark */
 #dawn{position:fixed;inset:0}.dawn #all{background:none}.dawn #call{background:none}

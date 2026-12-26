@@ -1234,6 +1234,31 @@ def test_a_swipe_goes_round_all_the_modes(look, place):
         place.lights.command({"night": False})
 
 
+@pytest.mark.parametrize("size", ["hub phone", "hub phone upright"])
+def test_a_finger_goes_all_the_way_round(look, place, size):
+    """Every step is a finger on the screen: from the photos through each page of StandBy and back to the photos."""
+    inside = lambda code: f"document.querySelector('#over')?.contentWindow.eval({json.dumps(code)})"
+    place.addons["standby"].bed.change("main", {"page": "clock"})
+    p = look("/frame", size)
+    far = p.width * .7
+    try:
+        p.until("document.querySelector('.scene.on') && !document.querySelector('#standby').hidden")
+        p.finger(-far)
+        for page in ("clock", "widgets", "photos", "timers", "night"):
+            p.until(inside(f"first === false && L.page === '{page}'"))
+            p.js("new Promise(r => setTimeout(r, 450))")
+            p.finger(-far)
+        p.until("!document.querySelector('#over')")
+        p.finger(far)
+        p.until(inside("first === false && L.page === 'night'"))
+        p.js("new Promise(r => setTimeout(r, 450))")
+        p.finger(far)
+        p.until(inside("L.page === 'timers'"))
+    finally:
+        place.addons["standby"].bed.change("main", {"page": "clock"})
+        place.lights.command({"night": False})
+
+
 def test_standby_swipe_keeps_the_face(look, place):
     bed = place.addons["standby"].bed
     bed.change("swipe", {"face": "digital", "color": "sky"})
