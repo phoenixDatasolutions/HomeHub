@@ -1372,6 +1372,7 @@ def test_a_swipe_goes_round_all_the_modes(look, place):
 def test_a_finger_goes_all_the_way_round(look, place, size):
     """Every step is a finger on the screen: from the photos through each page of StandBy and back to the photos."""
     inside = lambda code: f"document.querySelector('#over')?.contentWindow.eval({json.dumps(code)})"
+    still = "(e => Math.abs(e.scrollLeft - e.clientWidth * PAGES().findIndex(p => p.dataset.page === L.page)) < 1)(document.querySelector('#pages'))"
     place.addons["standby"].bed.change("main", {"page": "clock"})
     p = look("/frame", size)
     far = p.width * .7
@@ -1379,12 +1380,12 @@ def test_a_finger_goes_all_the_way_round(look, place, size):
         p.until("document.querySelector('.scene.on') && !document.querySelector('#standby').hidden")
         p.finger(-far, quick=True)
         for page in ("clock", "widgets", "photos", "timers", "night"):
-            p.until(inside(f"first === false && L.page === '{page}'"))
+            p.until(inside(f"first === false && L.page === '{page}' && {still}"))
             p.js("new Promise(r => setTimeout(r, 450))")
             p.finger(-far)
         p.until("!document.querySelector('#over')")
         p.finger(far, quick=True)
-        p.until(inside("first === false && L.page === 'night'"))
+        p.until(inside(f"first === false && L.page === 'night' && {still}"))
         p.js("new Promise(r => setTimeout(r, 450))")
         p.finger(far)
         p.until(inside("L.page === 'timers'"))
