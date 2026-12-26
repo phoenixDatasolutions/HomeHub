@@ -36,11 +36,13 @@ The photo frame and the music player are the core. The photo and music sources a
 
 Install it on a computer that is usually on, or use one spare Android phone or tablet as the hub and the screen in one. Every other screen only needs a browser.
 
-> This page describes version 1.2.0, which is nearly ready. Until it is published, the two downloads below give you version 1.0.0. With 1.2.0 come an app for Mac (Apple and Intel chips) and a download for Linux (PC and ARM, such as a Raspberry Pi) that need nothing else.
-
 **Windows 10 and 11:** [download HomeHub-windows.zip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-windows.zip), extract it, and double-click **Start Home Hub**. There is nothing else to install. The file is not signed, so Windows may warn you: choose More info, then Run anyway.
 
-**Mac and Linux**, with [Python](https://www.python.org/downloads/) 3.10 or newer. This gives you version 1.2.0 already:
+**Mac**, macOS 11 or newer: download it for an [Apple chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-apple.dmg) or an [Intel chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-intel.dmg), and drag Home Hub into Applications. The app is not registered with Apple, so the first time choose Open Anyway in System Settings, Privacy & Security.
+
+**Linux**, 64-bit: download it for a [PC](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-x64.tar.gz) or for [ARM](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-arm64.tar.gz), extract it and run `./start-home-hub`.
+
+**From the source**, with [Python](https://www.python.org/downloads/) 3.10 or newer:
 
 ```
 git clone https://github.com/phoenixDatasolutions/HomeHub
