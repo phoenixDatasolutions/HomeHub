@@ -3,6 +3,7 @@ from homehub.addon import Addon, HubError, route
 from homehub.server import lan_address
 from homehub.tools import qr_code
 
+GROUPS = ("display", "security", "assistant", "general", "dashboard", "advanced")         # as in homehub/web/device.js and SettingsScreenNew.tsx
 PAGES = {"frame": "/frame?name=This%20phone&light=phone", "standby": "/a/standby?screen=phone", "home": "/"}
 
 
@@ -86,8 +87,9 @@ class ThisPhone(Addon):
             d.ask("/app/home", {"on": b["home"]})
         if isinstance(b.get("camera"), bool):
             camera(d, b["camera"])
-        if b.get("all") is True:
-            d.ask("/api/open-settings")         # everything FreeKiosk can do, behind its PIN
+        if b.get("all") in GROUPS:              # everything FreeKiosk can do, behind its PIN
+            d.ask("/app/settings", {"group": b["all"]})
+            d.ask("/api/open-settings")
         if b.get("saver") is True:
             d.ask("/app/battery", {})           # Android asks the person
         if isinstance(b.get("shared"), bool) and b["shared"] != d.get("shared"):

@@ -53,6 +53,8 @@ summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var
 .source .name{flex:1;min-width:0;justify-content:flex-start;gap:12px;padding:8px 0;border-radius:16px;background:none;color:inherit;text-align:left;line-height:1.3}.source .name>span:nth-child(2){min-width:0;flex:0 1 auto}.source .name small{display:block;font-weight:400;font-size:14.5px;color:var(--soft)}.source .name small.bad{color:var(--bad)}
 .source .name>.icon{width:20px;height:20px;margin-left:auto;color:var(--soft);transition:transform .15s}.source .name[aria-expanded=true]>.icon{transform:rotate(180deg)}.source.off .round{background:var(--field);color:var(--soft)}
 .room{display:grid;gap:12px;padding:2px 0 18px}.room p{margin:0;font-size:15px}.room details{margin:-4px 0 -8px}@media(min-width:560px){.room{padding-left:52px}}
+/* A line that opens a page of its own */
+.rows .go{width:100%;justify-content:flex-start;gap:14px;padding:8px 0;border-radius:16px;background:none;color:inherit;text-align:left;line-height:1.3}.rows .go small{font-weight:400;font-size:14.5px}.rows .go>.icon{width:20px;height:20px;color:var(--soft)}
 .done{text-decoration:line-through;color:var(--soft)}
 #toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,20px);width:max-content;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:18px;background:var(--ink);color:var(--ground);box-shadow:var(--float);opacity:0;pointer-events:none;transition:.2s;z-index:50}
 #toast.on{opacity:1;transform:translate(-50%,0)}

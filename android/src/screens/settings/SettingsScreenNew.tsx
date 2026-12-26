@@ -49,6 +49,7 @@ import {
   SecurityTab,
   AdvancedTab,
   DashboardTab,
+  HomeAssistantTab,
 } from './tabs';
 import { RecurringEventEditor, OneTimeEventEditor, CloudPromoBanner, SupportBanner } from '../../components/settings';
 import { registerSettingsOpen } from '../../utils/reviewPrompt';
@@ -80,11 +81,13 @@ import Icon, { IconName, IconMap } from '../../components/Icon';
 
 // Tab configuration
 const TABS: { id: string; label: string; icon: IconName }[] = [
-  { id: 'general', label: 'General', icon: 'home' },
-  { id: 'dashboard', label: 'Dashboard', icon: 'view-dashboard' },
-  { id: 'display', label: 'Display', icon: 'monitor' },
-  { id: 'security', label: 'Security', icon: 'shield-lock' },
-  { id: 'advanced', label: 'Advanced', icon: 'cog' },
+  // Home Hub: in the order of homehub/web/device.js, which opens them one by one
+  { id: 'display', label: 'Screen', icon: 'monitor' },
+  { id: 'security', label: 'Lock', icon: 'shield-lock' },
+  { id: 'assistant', label: 'Home Assistant', icon: 'home-assistant' },
+  { id: 'general', label: 'Pages and apps', icon: 'web' },
+  { id: 'dashboard', label: 'Tiles', icon: 'view-dashboard' },
+  { id: 'advanced', label: 'More', icon: 'cog' },
 ];
 
 const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route }) => {
@@ -95,9 +98,10 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
   useScheduleInteractionWhileMounted();
   const { t } = useTranslation();
   // Active tab: the welcome screen can open Settings straight on a given tab
+  const tabBar = useRef<ScrollView>(null);
   const [activeTab, setActiveTab] = useState(() => {
     const requested = route?.params?.initialTab;
-    return TABS.some((tab) => tab.id === requested) ? (requested as string) : 'general';
+    return TABS.some((tab) => tab.id === requested) ? (requested as string) : 'display';
   });
   
   // All state from original SettingsScreen
@@ -427,12 +431,8 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Block Android back gesture/button on Settings screen to prevent PIN bypass (#93)
-  useEffect(() => {
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      // Prevent back navigation — user must use Save or explicit back-to-kiosk buttons.
-      // Home Hub: Back offers to leave without saving on every device, not only on a TV.
-      Alert.alert(
+  // Home Hub: Back, also the one beside the title, offers to leave without saving on every device, not only on a TV.
+  const askToLeave = () => Alert.alert(
         t('screens.settingsMain.exitTitle'),
         t('screens.settingsMain.exitMessage'),
         [
@@ -447,6 +447,11 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
           },
         ],
       );
+
+  // Block Android back gesture/button on Settings screen to prevent PIN bypass (#93)
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      askToLeave();
       return true;
     });
     return () => backHandler.remove();
@@ -2606,6 +2611,8 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
           />
         );
       
+      case 'assistant':
+        return <HomeAssistantTab />;
       case 'advanced':
         return (
           <AdvancedTab
@@ -2666,10 +2673,15 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
 
       {/* Header */}
       <View style={settingsStyles.header}>
-        <Text style={settingsStyles.headerTitle}>{t('screens.settingsMain.title')}</Text>
+        <View style={settingsStyles.titleRow}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('general.backToKiosk')} style={settingsStyles.back} onPress={askToLeave}>
+            <Icon name="arrow-left" size={26} color={Colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={settingsStyles.headerTitle}>{t('screens.settingsMain.title')}</Text>
+        </View>
         
-        {/* Device Owner Badge */}
-        <View style={[
+        {/* Device Owner Badge. Home Hub: only when it is one, for most people it says nothing */}
+        {isDeviceOwner && <View style={[
           settingsStyles.deviceOwnerBadge,
           settingsStyles.deviceOwnerBadgeRow,
           isDeviceOwner ? settingsStyles.deviceOwnerBadgeActive : settingsStyles.deviceOwnerBadgeInactive
@@ -2686,21 +2698,24 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
           ]}>
             {isDeviceOwner ? t('screens.settingsMain.deviceOwnerActive') : t('screens.settingsMain.deviceOwnerInactive')}
           </Text>
-        </View>
+        </View>}
         
         {/* Tab Bar */}
-        <View style={settingsStyles.tabBar}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={settingsStyles.tabBar} ref={tabBar}>
           {TABS.map((tab) => (
             <TouchableOpacity
               key={tab.id}
               style={[settingsStyles.tab, activeTab === tab.id && settingsStyles.tabActive]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === tab.id }}
+              onLayout={(e) => { if (activeTab === tab.id) tabBar.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 60), animated: false }); }}
               onPress={() => setActiveTab(tab.id)}
             >
               <View style={settingsStyles.tabContent}>
                 <Icon 
                   name={tab.icon} 
                   size={20} 
-                  color={activeTab === tab.id ? Colors.primary : Colors.textSecondary} 
+                  color={activeTab === tab.id ? Colors.tabActive : Colors.tabInactive} 
                 />
                 <Text style={[
                   settingsStyles.tabLabel,
@@ -2711,7 +2726,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
               </View>
             </TouchableOpacity>
           ))}
-        </View>
+        </ScrollView>
       </View>
 
       {/* Cloud banner: hidden once the tablet is enrolled or the banner is closed, and on the Advanced tab, where the Cloud section already is */}
@@ -2741,7 +2756,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
         {renderTab()}
         
         {/* Save Button - Always visible */}
-        {activeTab !== 'advanced' && (
+        {activeTab !== 'advanced' && activeTab !== 'assistant' && (
           <TouchableOpacity style={[styles.saveButton, styles.saveButtonRow]} onPress={handleSave}>
             <Icon name="content-save" size={20} color={Colors.textOnPrimary} style={styles.saveButtonIcon} />
             <Text style={styles.saveButtonText}>{t('screens.settingsMain.save')}</Text>

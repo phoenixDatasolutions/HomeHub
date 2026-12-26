@@ -13,7 +13,7 @@ import { Spacing, useThemedStyles, type ThemeTokens } from '../../theme';
 import OverlayPermissionModule from '../../utils/OverlayPermissionModule';
 import SettingsInfoBox from './SettingsInfoBox';
 
-export const OVERLAY_GRANT_COMMAND = 'adb shell appops set com.freekiosk SYSTEM_ALERT_WINDOW allow';
+export const OVERLAY_GRANT_COMMAND = 'adb shell appops set io.github.phoenixdatasolutions.homehub SYSTEM_ALERT_WINDOW allow';
 
 const TvBootPermissionNotice: React.FC = () => {
   const styles = useThemedStyles(makeStyles);

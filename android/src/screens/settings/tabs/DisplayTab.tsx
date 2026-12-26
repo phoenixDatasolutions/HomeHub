@@ -1268,7 +1268,7 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
     opacity: 0.5,
   },
   ssPickButtonText: {
-    color: '#fff',
+    color: Colors.textOnPrimary,
     fontSize: 15,
     fontWeight: '600',
   },

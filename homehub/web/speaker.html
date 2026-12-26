@@ -13,7 +13,7 @@ function view() {
   if (on !== told) { told = on; window.ReactNativeWebView?.postMessage(JSON.stringify({view: !!on})); }
 }
 const speaker = new Speaker({id: ID, box, blocked: () => {}, late: fn => { late = !!fn; view(); }});
-const music = m => { M = m; speaker.update(m).then(view, view); view(); }, settings = s => { video = s.video === true; view(); };
+const music = m => { M = m; speaker.update(m).then(view, view); view(); }, settings = s => { video = s.video === true; window.ReactNativeWebView?.postMessage(JSON.stringify({theme: s.theme})); view(); };          // the settings of the app are as light or dark as the pages
 new MutationObserver(view).observe(box, {attributes: true});
 listen({open: async () => { settings((await get('/api/frame')).settings); music(await get('/api/music')); }, music, settings}, {kind: 'player', name: 'This phone', id: ID});
 </script></body></html>

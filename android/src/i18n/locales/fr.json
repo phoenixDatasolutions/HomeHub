@@ -113,7 +113,7 @@
       "dashboardModeHint": "Remplacer l'URL unique par un tableau de bord multi-URL",
       "dashboardActive": "Le mode Tableau de bord est actif. Configurez vos tuiles dans l'onglet Tableau de bord.",
       "placeholder": "https://exemple.com",
-      "hint": "Exemple : https://www.freekiosk.app",
+      "hint": "Exemple : https://www.example.com",
       "pickLocalFile": "Choisir un fichier HTML local",
       "pickLocalFileHint": "Le fichier est lu là où il se trouve : une page qu'une autre appli réécrit s'affiche à jour. Les images et scripts à côté ne se chargent pas : utilisez un fichier autonome, ou saisissez une adresse file:// pour un dossier.",
       "httpWarning": "SÉCURITÉ : Cette URL utilise HTTP (non chiffré).\nVos données peuvent être interceptées. Utilisez HTTPS à la place."
@@ -242,7 +242,7 @@
       "windowTitle": "Impression de la page",
       "silentTitle": "Impression silencieuse",
       "silentEnable": "Activer l'impression silencieuse",
-      "silentEnableHint": "Permet aux pages web d'imprimer sur une imprimante USB ESC/POS sans boîte de dialogue, via window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Permet aux pages web d'imprimer sur une imprimante USB ESC/POS sans boîte de dialogue, via window.HomeHub.silentPrinter",
       "silentWindowPrint": "Envoyer window.print() vers cette imprimante",
       "silentWindowPrintHint": "Les pages qui appellent window.print(), ou impriment un cadre caché comme le fait react-to-print, impriment ici sans boîte de dialogue. Prend le pas sur l'impression de la page."
     },
@@ -766,7 +766,7 @@
       "successTitle": "Succès",
       "successEnabled": "Le service d'accessibilité a été activé automatiquement via Device Owner.",
       "permissionRequiredTitle": "Autorisation requise",
-      "permissionRequiredMessage": "Pour activer automatiquement le service d'accessibilité, l'autorisation WRITE_SECURE_SETTINGS doit être accordée via ADB (configuration unique) :\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nSinon, appuyez sur « Ouvrir les réglages d'accessibilité » ci-dessous pour l'activer manuellement.",
+      "permissionRequiredMessage": "Pour activer automatiquement le service d'accessibilité, l'autorisation WRITE_SECURE_SETTINGS doit être accordée via ADB (configuration unique) :\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nSinon, appuyez sur « Ouvrir les réglages d'accessibilité » ci-dessous pour l'activer manuellement.",
       "failedEnable": "Échec de l'activation via Device Owner"
     },
     "androidSettings": {
@@ -1506,11 +1506,11 @@
       "cut": "Couper le papier",
       "cutHint": "Coupe automatiquement après chaque impression (sans effet sur les imprimantes sans massicot)",
       "restrictOrigins": "Limiter l'impression par origine",
-      "restrictOriginsHint": "Seules les pages des origines listées peuvent utiliser window.FreeKiosk.silentPrinter",
+      "restrictOriginsHint": "Seules les pages des origines listées peuvent utiliser window.HomeHub.silentPrinter",
       "noOrigins": "Aucune origine autorisée",
       "noOriginsHint": "Aucune page ne peut imprimer tant que vous n'en ajoutez pas une",
       "printTestPage": "Imprimer une page de test",
-      "info": "Les pages web impriment sans dialogue en appelant window.FreeKiosk.silentPrinter.print() ou printImage(). print() met la page en forme pour qu'un pixel CSS corresponde à un point.\n\nPar défaut, window.print() ouvre la boîte de dialogue d'impression Android quand l'impression de la page est activée, et ne fait rien sinon. Avec « Envoyer window.print() vers cette imprimante » activé, il imprime sans dialogue sur l'imprimante ESC/POS à la place.\n\nPour un accès qui survit aux redémarrages : branchez l'imprimante, choisissez Home Hub et cochez l'option qui l'ouvre toujours pour cet appareil. Le bouton ci-dessus n'accorde l'accès que jusqu'au débranchement de l'imprimante, et le mode kiosque verrouillé masque complètement cette boîte de dialogue.\n\nLes imprimantes qui exposent une interface USB propre au fabricant au lieu de la classe imprimante standard impriment quand même, mais ne peuvent pas indiquer le niveau de papier."
+      "info": "Les pages web impriment sans dialogue en appelant window.HomeHub.silentPrinter.print() ou printImage(). print() met la page en forme pour qu'un pixel CSS corresponde à un point.\n\nPar défaut, window.print() ouvre la boîte de dialogue d'impression Android quand l'impression de la page est activée, et ne fait rien sinon. Avec « Envoyer window.print() vers cette imprimante » activé, il imprime sans dialogue sur l'imprimante ESC/POS à la place.\n\nPour un accès qui survit aux redémarrages : branchez l'imprimante, choisissez Home Hub et cochez l'option qui l'ouvre toujours pour cet appareil. Le bouton ci-dessus n'accorde l'accès que jusqu'au débranchement de l'imprimante, et le mode kiosque verrouillé masque complètement cette boîte de dialogue.\n\nLes imprimantes qui exposent une interface USB propre au fabricant au lieu de la classe imprimante standard impriment quand même, mais ne peuvent pas indiquer le niveau de papier."
     }
   },
   "screens": {
@@ -1647,7 +1647,8 @@
         "dashboard": "Tableau de bord",
         "display": "Affichage",
         "security": "Sécurité",
-        "advanced": "Avancé"
+        "advanced": "Avancé",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "PIN requis",
       "pinRequiredMessage": "Définissez le PIN dans Général > Mot de passe avant d'enregistrer. C'est lui qui protège la sortie du mode kiosque.",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "Ouvrir les réglages",
       "allFilesCancel": "Annuler",
       "allFilesUnavailableTitle": "Fichier hors du dossier de Home Hub",
-      "allFilesUnavailableMessage": "Cette version de Home Hub ne peut pas lire de fichiers hors de son propre dossier. Copiez le fichier dans Android/data/com.freekiosk/files/ sur l'appareil, ou choisissez-le avec « Choisir un fichier HTML local ».",
+      "allFilesUnavailableMessage": "Cette version de Home Hub ne peut pas lire de fichiers hors de son propre dossier. Copiez le fichier dans Android/data/io.github.phoenixdatasolutions.homehub/files/ sur l'appareil, ou choisissez-le avec « Choisir un fichier HTML local ».",
       "passwordNotSavedTitle": "Mot de passe non enregistré",
       "basicAuthNotSavedMessage": "Le mot de passe HTTP Basic Auth n'a pas pu être écrit dans le stockage sécurisé de cet appareil. Tous les autres réglages de cet écran ont été enregistrés. Cela arrive sur les firmwares dont le Keystore Android est défaillant.",
       "downloadProgress": "{{percent}} % ({{done}} / {{total}} Mo)",

@@ -21,22 +21,22 @@ export const Spacing = {
   screenVertical: 20,
 
   // Section spacing
-  sectionMargin: 16,
-  sectionPadding: 16,
+  sectionMargin: 14,
+  sectionPadding: 18,
 
   // Component spacing
-  cardPadding: 16,
+  cardPadding: 18,
   cardMargin: 12,
-  cardRadius: 16,
+  cardRadius: 24,
 
   // Input fields
   inputHeight: 50,
   inputPadding: 15,
-  inputRadius: 12,
+  inputRadius: 14,
 
   // Buttons
   buttonPadding: 15,
-  buttonRadius: 12,
+  buttonRadius: 24,
 
   // Tab bar
   tabHeight: 48,

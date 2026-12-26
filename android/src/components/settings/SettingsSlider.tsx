@@ -205,7 +205,7 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
   presetButton: {
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.lg,
-    borderRadius: 6,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.surface,

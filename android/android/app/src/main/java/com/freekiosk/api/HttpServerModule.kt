@@ -214,9 +214,13 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                 sendEvent("onCameraStreamMotion", Arguments.createMap())
             }
 
+            // Home Hub: never open to the network without a key
+            val key = if (apiKey.isNullOrEmpty()) null else apiKey
+            val host = if (key == null) "127.0.0.1" else io.github.phoenixdatasolutions.homehub.Device.door(reactContext.applicationContext)
             server = KioskHttpServer(
+                host = host,
                 port = port,
-                apiKey = if (apiKey.isNullOrEmpty()) null else apiKey,
+                apiKey = key,
                 allowControl = allowControl,
                 statusProvider = { getDeviceStatus() },
                 commandHandler = { command, params -> handleCommand(command, params) },
@@ -471,7 +475,7 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
         // Device
         val deviceStatus = JSONObject().apply {
             put("ip", getLocalIpAddress())
-            put("hostname", "freekiosk")
+            put("hostname", "homehub")
             put("version", com.freekiosk.BuildConfig.VERSION_NAME)
             // Check real Device Owner status via DevicePolicyManager
             val dpm = reactContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
@@ -992,7 +996,7 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                         put("executed", false)
                         put("command", command)
                         put("key", key)
-                        put("error", "Home needs the FreeKiosk accessibility service, which is not running. It is not part of the cloud (QR setup) and Play Store builds; on the GitHub APK, enable it in Settings > Accessibility.")
+                        put("error", "Home needs the Home Hub accessibility service, which is not running. It is not part of the cloud (QR setup) and Play Store builds; on the GitHub APK, enable it in Settings > Accessibility.")
                     }
                 }
                 dispatchKeyDown(keyCode)

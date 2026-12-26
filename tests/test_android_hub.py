@@ -118,8 +118,11 @@ def test_the_controls_work_on_the_phone_itself(phone):
     for what, path in (("saver", "/api/screensaver/on"), ("beep", "/api/audio/beep"), ("wake", "/api/wake")):
         call("/api/addons/kiosk/do", {"what": what})
         assert k.asked[-1][0] == path
-    call("/api/addons/thisphone/set", {"all": True})
-    assert k.asked[-1][0] == "/api/open-settings"
+    call("/api/addons/thisphone/set", {"all": "assistant"})
+    assert k.asked[-1][0] == "/api/open-settings" and java.asked[-1] == ("/app/settings", {"group": "assistant"})
+    before = len(k.asked)
+    call("/api/addons/thisphone/set", {"all": "../x"})
+    assert len(k.asked) == before
     k.down = True
     with pytest.raises(urllib.error.HTTPError) as e:
         call("/api/addons/kiosk/say", {"text": "Hello"})
@@ -180,6 +183,25 @@ def test_the_camera_is_on_the_home_page(phone, browser):
         errors = list(p.errors)
         p.close()
         call("/api/addons/thisphone/set", {"camera": False})
+    assert not errors
+
+
+@pytest.mark.skipif(not find_browser(), reason="needs Chrome or Edge")
+@pytest.mark.parametrize("path", ["/settings", "/a/thisphone"])
+def test_every_group_of_settings_of_the_device_opens(phone, browser, path):
+    hub, java, where = phone
+    p = browser.page("hub phone upright").go(f"http://127.0.0.1:{PORT}{path}")
+    try:
+        p.until("document.querySelectorAll('#device .go').length === 6")
+        p.no_sideways()
+        p.js("document.querySelector('#device').scrollIntoView()")
+        p.shot(f"settings of this device on {path.strip('/').replace('/', ' ')}")
+        for i, group in enumerate(("display", "security", "assistant", "general", "dashboard", "advanced")):
+            p.js(f"document.querySelectorAll('#device .go')[{i}].click()")
+            until(lambda: java.asked[-1] == ("/app/settings", {"group": group}))
+    finally:
+        errors = list(p.errors)
+        p.close()
     assert not errors
 
 

@@ -2,6 +2,27 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on a branch of its own and comes to `main` with each version. A short description of each version is in the [README](README.md#versions).
 
+## 1.2.0, in preparation
+
+### Added
+
+- **The camera of the phone on the home page.** One tap for the front or the back camera, and one tap from one to the other. It is off until you switch it on at the phone, and the phone shows a sign with Stop while somebody looks.
+- **Music goes on** when you leave the photo frame for the home page, the music page or the settings of the phone that runs the hub.
+- **Swipe on the photo frame**: to the side for StandBy and the night, up or down for another photo style. The music goes on.
+- **Settings of this device**: brightness, screensaver, waking by movement, times for a dark screen, lock, PIN, other pages and apps, printing and more, in Settings on the phone and in the look of Home Hub.
+- **Home Assistant**: the phone appears there with its sensors and buttons through MQTT, or answers its commands. Both are off until you switch them on.
+- A new world clock: a small round clock for each city, full while it is day there and empty at night.
+
+### Changed
+
+- The Android app is now built on [FreeKiosk](https://github.com/RushB-fr/freekiosk) by Rushb (MIT licence). It is one app, with one look.
+- The clock of StandBy stays on one line when the phone stands upright.
+
+### Fixed
+
+- The front and the back camera could not be switched without stopping first.
+- When another Home Hub already runs on the phone, the app says so and offers to try again.
+
 ## 1.1.0, 26 December 2026
 
 ### Added

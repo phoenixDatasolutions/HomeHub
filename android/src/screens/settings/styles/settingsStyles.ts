@@ -22,17 +22,32 @@ export const makeSettingsStyles = ({ Colors, Typography }: ThemeTokens) => Style
   
   // Header area
   header: {
-    backgroundColor: Colors.surface,
-    paddingTop: Spacing.lg,
-    paddingBottom: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    backgroundColor: Colors.background,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
   },
   
   headerTitle: {
     ...Typography.title,
-    textAlign: 'center',
-    paddingHorizontal: Spacing.screenHorizontal,
+    fontWeight: '600',
+    letterSpacing: -0.5,
+    flex: 1,
+  },
+
+  // Home Hub: a way back beside the title, as on the pages of the hub
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+  },
+
+  back: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   
   // Device Owner Badge
@@ -83,22 +98,26 @@ export const makeSettingsStyles = ({ Colors, Typography }: ThemeTokens) => Style
   // Tab bar
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: Colors.surface,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.screenHorizontal,
+    paddingVertical: Spacing.sm,
   },
   
   tab: {
-    flex: 1,
-    paddingVertical: Spacing.md,
-    alignItems: 'center',
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent',
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.lg,
+    borderRadius: 24,
+    backgroundColor: Colors.surface,
   },
   
   tabActive: {
-    borderBottomColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
   },
   
   tabContent: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
     alignItems: 'center',
   },
   
@@ -109,6 +128,8 @@ export const makeSettingsStyles = ({ Colors, Typography }: ThemeTokens) => Style
   
   tabLabel: {
     ...Typography.tab,
+    fontSize: 15,
+    fontWeight: '600',
     color: Colors.tabInactive,
   },
   

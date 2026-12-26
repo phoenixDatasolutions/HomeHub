@@ -484,7 +484,7 @@ const ManagedAppsSection: React.FC<ManagedAppsSectionProps> = ({
                 value={showAllPackages}
                 onValueChange={setShowAllPackages}
                 trackColor={{ false: Colors.border, true: Colors.primary + '66' }}
-                thumbColor={showAllPackages ? Colors.primary : '#ccc'}
+                thumbColor={showAllPackages ? Colors.textOnPrimary : Colors.switchThumbOff}
               />
             </View>
             <FlatList

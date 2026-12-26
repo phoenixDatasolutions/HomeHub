@@ -4,6 +4,10 @@
 
 /** Folders FreeKiosk can always read, whatever Android says about the rest of the storage. */
 const OWN_FOLDERS = [
+  '/Android/data/io.github.phoenixdatasolutions.homehub/',
+  '/Android/media/io.github.phoenixdatasolutions.homehub/',
+  '/data/user/0/io.github.phoenixdatasolutions.homehub/',
+  '/data/data/io.github.phoenixdatasolutions.homehub/',
   '/Android/data/com.freekiosk/',
   '/Android/media/com.freekiosk/',
   '/data/user/0/com.freekiosk/',

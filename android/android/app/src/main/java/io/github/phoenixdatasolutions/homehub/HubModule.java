@@ -41,12 +41,27 @@ public class HubModule extends ReactContextBaseJavaModule {
     /** The Stop on the sign of the camera. */
     @ReactMethod public void cameraOff() { new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("camera_off")).start(); }
 
-    static void tell(String what, boolean on) {
+    /** Whether other devices reach FreeKiosk's REST API, for Home Assistant. Closed until somebody opens it on this device. */
+    @ReactMethod public void door(Promise answer) {
+        Device d = Device.get(getReactApplicationContext());
+        WritableMap m = Arguments.createMap();
+        m.putBoolean("open", d.open());
+        m.putInt("port", d.port());
+        m.putString("key", d.key());
+        answer.resolve(m);
+    }
+
+    @ReactMethod public void setDoor(boolean open, Promise answer) { Device.get(getReactApplicationContext()).open(open); answer.resolve(null); }
+
+    static void tell(String what, boolean on) { tell(what, on, null); }
+
+    static void tell(String what, boolean on, String text) {
         HubModule m = now;
         if (m == null || !m.getReactApplicationContext().hasActiveReactInstance()) throw new IllegalStateException("Home Hub is not open on this device. Open it there first.");
         WritableMap w = Arguments.createMap();
         w.putString("what", what);
         w.putBoolean("on", on);
+        if (text != null) w.putString("text", text);
         m.getReactApplicationContext().getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class).emit("homehub", w);
     }
 

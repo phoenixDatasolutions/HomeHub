@@ -544,7 +544,7 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
     marginRight: Spacing.sm,
   },
   previewLetter: {
-    color: '#FFFFFF',
+    color: Colors.textOnPrimary,
     fontSize: 16,
     fontWeight: 'bold',
   },

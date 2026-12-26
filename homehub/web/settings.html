@@ -7,11 +7,13 @@
 </style></head><body><main>
 <h1>Settings</h1><p class="soft"><span id="reach">Other devices at home can open the hub at</span> <a id="address"></a></p>
 <div id="hub"></div>
+<section class="card" id="device" hidden></section>
 <div id="addons"></div>
 <section class="card"><h2>Backups</h2><p class="soft">Settings, lists and keys are saved every day where the hub runs. Your photos and music are not part of it.</p><div id="folder" hidden><p class="soft">Your photos, music and settings are in this folder. For a backup of everything, copy it.</p><p style="overflow-wrap:anywhere"></p><button>Open the folder</button></div><ul id="backups" class="rows"></ul><button id="now" style="margin-top:14px">Back up now</button></section>
 </main><script type="module">
 import {$, h, get, post, act, bar, icon, there, apart, dayName, toast, signature} from '/web/hub.js';
 import {form, group, GROUPS} from '/web/forms.js';
+import {device} from '/web/device.js';
 bar(); document.querySelector('main').append(signature());
 /* A list of cities saves itself after every change. `save` gets the new list. */
 function cities(s, save) {
@@ -38,7 +40,8 @@ function cities(s, save) {
 const when = b => new Date(b.at * 1000).toLocaleString([], {weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
 async function load() {
   const d = await get('/api/settings');
-  const own = d.addons.some(a => a.id === 'thisphone');
+  const own = d.addons.some(a => a.id === 'thisphone' && a.on);
+  if (own && $('#device').hidden) device($('#device'));
   $('#reach').textContent = d.address ? 'Other devices at home can open the hub at' : 'Only this device can open the hub.';
   $('#address').textContent = d.address || (own ? 'Let other devices use it' : ''); $('#address').href = d.address || (own ? '/a/thisphone' : '');
   $('#folder').hidden = !d.folder; $('#folder p + p').textContent = d.folder; $('#folder button').hidden = !d.folder.includes('\\'); $('#folder button').onclick = act(() => post('/api/folder'));

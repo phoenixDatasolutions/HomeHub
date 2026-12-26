@@ -311,7 +311,7 @@ const PinInput: React.FC<PinInputProps> = ({ onSuccess }) => {
             keyboardType={pinMode === 'alphanumeric' ? 'default' : 'numeric'}
             maxLength={pinMode === 'alphanumeric' ? undefined : 6}
             placeholder={pinMode === 'alphanumeric' ? t('components.pinInput.passwordPlaceholder') : '••••'}
-            placeholderTextColor={pick('#999999', Colors.textHint)}
+            placeholderTextColor={Colors.textHint}
             autoCapitalize={pinMode === 'alphanumeric' ? 'none' : undefined}
             autoCorrect={false}
             autoComplete="off"
@@ -410,41 +410,41 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: pick('#f5f5f5', Colors.background),
+    backgroundColor: Colors.background,
     padding: 20,
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
     marginBottom: 10,
-    color: pick('#333', Colors.textPrimary),
+    color: Colors.textPrimary,
   },
   subtitle: {
     fontSize: 14,
-    color: pick('#666', Colors.textSecondary),
+    color: Colors.textSecondary,
     marginBottom: 30,
   },
   input: {
     width: '80%',
     height: 60,
     borderWidth: 2,
-    borderColor: '#2b7fff',
+    borderColor: Colors.primary,
     borderRadius: 8,
     paddingHorizontal: 20,
     fontSize: 24,
-    color: pick('#333333', Colors.textPrimary),
+    color: Colors.textPrimary,
     backgroundColor: pick('#fff', Colors.surface),
     marginBottom: 20,
     textAlign: 'center',
     letterSpacing: 10,
   },
   inputDisabled: {
-    backgroundColor: pick('#e0e0e0', Colors.surfaceVariant),
-    borderColor: pick('#999', Colors.textDisabled),
+    backgroundColor: Colors.surfaceVariant,
+    borderColor: Colors.textDisabled,
     opacity: 0.6,
   },
   button: {
-    backgroundColor: '#2b7fff',
+    backgroundColor: Colors.primary,
     paddingHorizontal: 50,
     paddingVertical: 15,
     borderRadius: 8,
@@ -452,18 +452,18 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
     alignItems: 'center',
   },
   buttonDisabled: {
-    backgroundColor: pick('#999', Colors.textDisabled),
+    backgroundColor: Colors.textDisabled,
     opacity: 0.6,
   },
   buttonText: {
-    color: '#fff',
+    color: Colors.textOnPrimary,
     fontSize: 18,
     fontWeight: 'bold',
   },
   warningContainer: {
     backgroundColor: pick('#fff3cd', Colors.warningLight),
     borderWidth: 1,
-    borderColor: '#ffc107',
+    borderColor: Colors.warning,
     borderRadius: 8,
     padding: 12,
     marginBottom: 20,
@@ -482,7 +482,7 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
     borderRadius: 12,
     width: '80%',
     borderWidth: 2,
-    borderColor: '#dc3545',
+    borderColor: Colors.error,
   },
   lockoutIcon: {
     fontSize: 64,
@@ -491,19 +491,19 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
   lockoutTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: pick('#dc3545', Colors.errorDark),
+    color: Colors.errorDark,
     marginBottom: 10,
   },
   lockoutText: {
     fontSize: 16,
-    color: pick('#666', Colors.textSecondary),
+    color: Colors.textSecondary,
     marginBottom: 20,
     textAlign: 'center',
   },
   lockoutTimer: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: pick('#dc3545', Colors.errorDark),
+    color: Colors.errorDark,
     fontFamily: 'monospace',
   },
   quickControls: {
@@ -527,10 +527,10 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
     width: '31%',
     minHeight: 72,
     borderWidth: 1,
-    borderColor: pick('#e0e0e0', Colors.border),
+    borderColor: Colors.border,
   },
   quickBtnActive: {
-    borderColor: '#f0b400',
+    borderColor: Colors.warning,
     backgroundColor: pick('#fff7d6', Colors.warningLight),
   },
   quickBtnIcon: {
@@ -540,15 +540,15 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
   quickBtnLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: pick('#444', Colors.textSecondary),
+    color: Colors.textSecondary,
     textAlign: 'center',
   },
   emergencyBtn: {
-    borderColor: '#dc3545',
+    borderColor: Colors.error,
     borderWidth: 2,
   },
   emergencyLabel: {
-    color: pick('#dc3545', Colors.errorDark),
+    color: Colors.errorDark,
   },
 });
 

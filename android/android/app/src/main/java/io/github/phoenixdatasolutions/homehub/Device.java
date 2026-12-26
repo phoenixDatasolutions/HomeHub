@@ -41,6 +41,13 @@ public class Device {
     /** Where FreeKiosk listens to the hub. The app FreeKiosk itself uses 8080, and may be on the same device. */
     public int port() { return HubService.PORT + 2; }
 
+    boolean open() { return keep.getBoolean("open", false); }
+
+    void open(boolean on) { keep.edit().putBoolean("open", on).commit(); }
+
+    /** The address FreeKiosk's REST API listens at: only this device, or the home network too. */
+    public static String door(Context c) { return get(c).open() ? "0.0.0.0" : "127.0.0.1"; }
+
     /** Other apps on this device cannot use that door without it. */
     public synchronized String key() {
         String k = keep.getString("key", "");
@@ -68,6 +75,7 @@ public class Device {
                 case "/app/battery": screen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))); break;
                 case "/app/home": home(b.getBoolean("on")); break;
                 case "/app/camera": HubModule.tell("camera", b.getBoolean("on")); break;
+                case "/app/settings": HubModule.tell("settings", true, b.getString("group")); break;
                 default: out.put("error", "This device cannot do that");
             }
         } catch (Exception e) {

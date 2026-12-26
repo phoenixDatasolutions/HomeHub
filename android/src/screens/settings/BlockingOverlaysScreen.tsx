@@ -214,7 +214,7 @@ const BlockingOverlaysScreen: React.FC<{ navigation: any }> = ({ navigation }) =
               value={enabled}
               onValueChange={handleToggleEnabled}
               trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-              thumbColor={enabled ? Colors.primary : Colors.textHint}
+              thumbColor={enabled ? Colors.textOnPrimary : Colors.switchThumbOff}
             />
           </View>
         </View>

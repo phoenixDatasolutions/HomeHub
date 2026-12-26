@@ -113,7 +113,7 @@
       "dashboardModeHint": "Sostituisce l'URL singolo con una Dashboard multi-URL",
       "dashboardActive": "La modalità Dashboard è attiva. Configura i tuoi riquadri nella scheda Dashboard.",
       "placeholder": "https://example.com",
-      "hint": "Esempio: https://www.freekiosk.app",
+      "hint": "Esempio: https://www.example.com",
       "pickLocalFile": "Scegli un file HTML locale",
       "pickLocalFileHint": "Il file viene letto dove si trova, quindi una pagina riscritta da un'altra app viene mostrata aggiornata. Le immagini e gli script accanto non si caricano: usa un file autonomo o scrivi un indirizzo file:// per una cartella.",
       "httpWarning": "SICUREZZA: questo URL usa HTTP (non cifrato).\nI tuoi dati possono essere intercettati. Usa HTTPS."
@@ -242,7 +242,7 @@
       "windowTitle": "Stampa della finestra",
       "silentTitle": "Stampa silenziosa",
       "silentEnable": "Attiva la stampa silenziosa",
-      "silentEnableHint": "Consente alle pagine web di stampare su una stampante USB ESC/POS senza finestra di dialogo, tramite window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Consente alle pagine web di stampare su una stampante USB ESC/POS senza finestra di dialogo, tramite window.HomeHub.silentPrinter",
       "silentWindowPrint": "Invia window.print() a questa stampante",
       "silentWindowPrintHint": "Le pagine che chiamano window.print(), o stampano un frame nascosto come fa react-to-print, stampano qui senza finestra di dialogo. Ha la precedenza sulla stampa della finestra."
     },
@@ -766,7 +766,7 @@
       "successTitle": "Operazione riuscita",
       "successEnabled": "Il servizio di accessibilità è stato attivato automaticamente tramite Device Owner.",
       "permissionRequiredTitle": "Autorizzazione richiesta",
-      "permissionRequiredMessage": "Per attivare automaticamente il servizio di accessibilità, l'autorizzazione WRITE_SECURE_SETTINGS deve essere concessa tramite ADB (configurazione una tantum):\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nIn alternativa, tocca \"Apri impostazioni di accessibilità\" qui sotto per attivarlo manualmente.",
+      "permissionRequiredMessage": "Per attivare automaticamente il servizio di accessibilità, l'autorizzazione WRITE_SECURE_SETTINGS deve essere concessa tramite ADB (configurazione una tantum):\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nIn alternativa, tocca \"Apri impostazioni di accessibilità\" qui sotto per attivarlo manualmente.",
       "failedEnable": "Attivazione tramite Device Owner non riuscita"
     },
     "androidSettings": {
@@ -1507,11 +1507,11 @@
       "cut": "Taglia la carta",
       "cutHint": "Taglia automaticamente dopo ogni stampa (non ha effetto sulle stampanti senza taglierina)",
       "restrictOrigins": "Limita la stampa per origine",
-      "restrictOriginsHint": "Solo le pagine delle origini che elenchi possono usare window.FreeKiosk.silentPrinter",
+      "restrictOriginsHint": "Solo le pagine delle origini che elenchi possono usare window.HomeHub.silentPrinter",
       "noOrigins": "Nessuna origine consentita",
       "noOriginsHint": "Nessuna pagina può stampare finché non ne aggiungi una",
       "printTestPage": "Stampa pagina di prova",
-      "info": "Le pagine web stampano in modo silenzioso chiamando window.FreeKiosk.silentPrinter.print() o printImage(). print() impagina la pagina in modo che un pixel CSS corrisponda a un punto.\n\nPer impostazione predefinita, window.print() apre la finestra di stampa di Android quando la Stampa da finestra è attiva, altrimenti non fa nulla. Con «Invia window.print() a questa stampante» attivo, stampa invece senza finestra sulla stampante ESC/POS.\n\nPer un accesso che resista ai riavvii: collega la stampante, poi scegli Home Hub e spunta \"Apri sempre\". Il pulsante qui sopra concede l'accesso solo fino allo scollegamento della stampante, e la modalità lock task sopprime del tutto quella finestra.\n\nLe stampanti che espongono un'interfaccia USB specifica del produttore invece della classe stampante standard stampano comunque, ma non possono segnalare il livello della carta."
+      "info": "Le pagine web stampano in modo silenzioso chiamando window.HomeHub.silentPrinter.print() o printImage(). print() impagina la pagina in modo che un pixel CSS corrisponda a un punto.\n\nPer impostazione predefinita, window.print() apre la finestra di stampa di Android quando la Stampa da finestra è attiva, altrimenti non fa nulla. Con «Invia window.print() a questa stampante» attivo, stampa invece senza finestra sulla stampante ESC/POS.\n\nPer un accesso che resista ai riavvii: collega la stampante, poi scegli Home Hub e spunta \"Apri sempre\". Il pulsante qui sopra concede l'accesso solo fino allo scollegamento della stampante, e la modalità lock task sopprime del tutto quella finestra.\n\nLe stampanti che espongono un'interfaccia USB specifica del produttore invece della classe stampante standard stampano comunque, ma non possono segnalare il livello della carta."
     }
   },
   "screens": {
@@ -1648,7 +1648,8 @@
         "dashboard": "Dashboard",
         "display": "Schermo",
         "security": "Sicurezza",
-        "advanced": "Avanzate"
+        "advanced": "Avanzate",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "PIN richiesto",
       "pinRequiredMessage": "Imposta il PIN in Generale > Password prima di salvare. Protegge l'uscita dalla modalità kiosk.",
@@ -1664,7 +1665,7 @@
       "allFilesOpenSettings": "Apri impostazioni",
       "allFilesCancel": "Annulla",
       "allFilesUnavailableTitle": "File fuori dalla cartella di Home Hub",
-      "allFilesUnavailableMessage": "Questa versione di Home Hub non può leggere file fuori dalla propria cartella. Copia il file in Android/data/com.freekiosk/files/ sul dispositivo, oppure scegli il file con «Scegli un file HTML locale».",
+      "allFilesUnavailableMessage": "Questa versione di Home Hub non può leggere file fuori dalla propria cartella. Copia il file in Android/data/io.github.phoenixdatasolutions.homehub/files/ sul dispositivo, oppure scegli il file con «Scegli un file HTML locale».",
       "passwordNotSavedTitle": "Password non salvata",
       "basicAuthNotSavedMessage": "Non è stato possibile scrivere la password HTTP Basic Auth nell'archivio sicuro di questo dispositivo. Tutte le altre impostazioni di questa schermata sono state salvate. Succede su firmware con Android Keystore difettoso.",
       "downloadProgress": "{{percent}}% ({{done}} / {{total}} MB)",

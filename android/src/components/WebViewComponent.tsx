@@ -750,7 +750,7 @@ const WebViewComponent = forwardRef<WebViewComponentRef, WebViewComponentProps>(
         }
       };
 
-      window.FreeKiosk = window.FreeKiosk || {};
+      window.HomeHub = window.FreeKiosk = window.FreeKiosk || {};
       window.FreeKiosk.version = 1;
       window.FreeKiosk.silentPrinter = {
         getStatus: function() { return call('getStatus'); },

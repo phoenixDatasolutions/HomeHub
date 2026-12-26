@@ -1,73 +1,73 @@
 /**
  * FreeKiosk v1.2 - Color Palette
  * Centralized color system for consistent UI.
- * Brand-aligned with FreeKiosk Cloud: primary #2b7fff, navy content, soft blue-tinted surfaces.
+ * Home Hub: the same colours as the pages of the hub (homehub/web/hub.css), so nothing changes between them.
  */
 
 export const Colors = {
-  // Primary brand colors (FreeKiosk Cloud blue)
-  primary: '#2b7fff',
-  primaryLight: '#e8f1ff',
-  primaryDark: '#1e63d6',
+  // The one blue for everything that can be touched
+  primary: '#1c5dd0',
+  primaryLight: '#e3edfd',
+  primaryDark: '#143f86',
 
   // Secondary accent
-  secondary: '#22c55e',
-  secondaryLight: '#e7f9ef',
-  secondaryDark: '#15803d',
+  secondary: '#0e7468',
+  secondaryLight: '#dcf1ee',
+  secondaryDark: '#0b5a51',
 
   // Status colors
-  success: '#22c55e',
-  successLight: '#e7f9ef',
-  successDark: '#15803d',
+  success: '#0e7468',
+  successLight: '#dcf1ee',
+  successDark: '#0b5a51',
 
-  warning: '#f59e0b',
-  warningLight: '#fff6e0',
-  warningDark: '#b45309',
+  warning: '#9a5b00',
+  warningLight: '#fdf1dc',
+  warningDark: '#7a4700',
 
-  error: '#ef4444',
-  errorLight: '#fee2e2',
-  errorDark: '#b91c1c',
+  error: '#b42a1d',
+  errorLight: '#fde8e5',
+  errorDark: '#93200f',
 
-  info: '#2b7fff',
-  infoLight: '#e8f1ff',
-  infoDark: '#1e63d6',
+  info: '#1c5dd0',
+  infoLight: '#e3edfd',
+  infoDark: '#143f86',
 
   // Neutral colors (soft blue-tinted, echoing cloud light theme)
-  background: '#f3f6ff',
+  background: '#f2f6fc',
   surface: '#ffffff',
-  surfaceVariant: '#f8faff',
+  surfaceVariant: '#f2f6fc',
 
   // Text colors (navy content, like cloud base-content)
-  textPrimary: '#1b2a4d',
-  textSecondary: '#5a6b8c',
-  textHint: '#8b99b5',
-  textDisabled: '#c2cbdd',
+  textPrimary: '#13203a',
+  textSecondary: '#53627b',
+  textHint: '#5f6e87',
+  textDisabled: '#a9b4c6',
   textOnPrimary: '#ffffff',
 
   // Border colors (blue-tinted, subtle)
-  border: '#e2e8f5',
-  borderLight: '#eef2fb',
-  divider: '#e2e8f5',
+  border: '#b9c6da',
+  borderLight: '#e6ebf3',
+  divider: '#e6ebf3',
 
   // Specific UI elements
-  switchTrackOff: '#c2cbdd',
-  switchTrackOn: '#9dc2ff',
+  switchTrackOff: '#b9c6da',
+  switchTrackOn: '#1c5dd0',
   switchThumbOff: '#ffffff',
 
   // Shadows
-  shadow: '#0d1730',
+  shadow: '#163052',
 
   // Tab specific
-  tabActive: '#2b7fff',
-  tabInactive: '#8b99b5',
-  tabIndicator: '#2b7fff',
+  tabActive: '#143f86',
+  tabInactive: '#53627b',
+  tabIndicator: '#1c5dd0',
 
   // Card backgrounds by type
   cardDefault: '#ffffff',
-  cardInfo: '#e8f1ff',
-  cardWarning: '#fff6e0',
-  cardError: '#fee2e2',
-  cardSuccess: '#e7f9ef',
+  cardInfo: '#e3edfd',
+  cardWarning: '#fdf1dc',
+  cardError: '#fde8e5',
+  cardSuccess: '#dcf1ee',
 };
 
 export type ColorKey = keyof typeof Colors;
@@ -77,63 +77,63 @@ export type Palette = { [K in ColorKey]: string };
  * Dark counterpart of Colors (Settings > General > Appearance, #164), key for key.
  * Same roles as the light palette: *Light are tinted backgrounds, *Dark the text and icons
  * drawn on them, so on a dark surface the *Light shades are dark and the *Dark shades light.
- * The brand blue and the status colours stay as they are: they carry white text on buttons.
+ * Home Hub: on the pale blue and the pale status colours of the dark theme, the text of a button is dark.
  * All values are #RRGGBB, as some components append an alpha byte to them.
  */
 export const DarkColors: Palette = {
-  primary: '#2b7fff',
-  primaryLight: '#1d3a6e',
-  primaryDark: '#9cc2ff',
+  primary: '#8db9ff',
+  primaryLight: '#1f2f4b',
+  primaryDark: '#cfe0ff',
 
-  secondary: '#22c55e',
-  secondaryLight: '#123524',
-  secondaryDark: '#7ee2a8',
+  secondary: '#76d2c4',
+  secondaryLight: '#15312f',
+  secondaryDark: '#a4e6db',
 
-  success: '#22c55e',
-  successLight: '#123524',
-  successDark: '#7ee2a8',
+  success: '#76d2c4',
+  successLight: '#15312f',
+  successDark: '#a4e6db',
 
-  warning: '#f59e0b',
-  warningLight: '#3a2a0c',
-  warningDark: '#fcc66b',
+  warning: '#f3c477',
+  warningLight: '#352a16',
+  warningDark: '#f8d8a3',
 
-  error: '#ef4444',
-  errorLight: '#3d1a1d',
-  errorDark: '#fca5a5',
+  error: '#ffb3a7',
+  errorLight: '#3a201f',
+  errorDark: '#ffcfc7',
 
-  info: '#2b7fff',
-  infoLight: '#1d3a6e',
-  infoDark: '#9cc2ff',
+  info: '#8db9ff',
+  infoLight: '#1f2f4b',
+  infoDark: '#cfe0ff',
 
-  background: '#0e1321',
-  surface: '#161d31',
-  surfaceVariant: '#1e2740',
+  background: '#0a111e',
+  surface: '#141d2e',
+  surfaceVariant: '#0d1524',
 
-  textPrimary: '#e6ebf5',
-  textSecondary: '#a9b4cc',
-  textHint: '#8794b0',
-  textDisabled: '#56627e',
-  textOnPrimary: '#ffffff',
+  textPrimary: '#e9eff9',
+  textSecondary: '#a0afc7',
+  textHint: '#93a3bd',
+  textDisabled: '#56647c',
+  textOnPrimary: '#08234f',
 
-  border: '#2c3754',
-  borderLight: '#232c46',
-  divider: '#2c3754',
+  border: '#4a5a76',
+  borderLight: '#273145',
+  divider: '#273145',
 
-  switchTrackOff: '#56627e',
-  switchTrackOn: '#1e4f9e',
-  switchThumbOff: '#c2cbdd',
+  switchTrackOff: '#4a5a76',
+  switchTrackOn: '#8db9ff',
+  switchThumbOff: '#ffffff',
 
   shadow: '#000000',
 
-  tabActive: '#5b9bff',
-  tabInactive: '#8794b0',
-  tabIndicator: '#2b7fff',
+  tabActive: '#cfe0ff',
+  tabInactive: '#a0afc7',
+  tabIndicator: '#8db9ff',
 
-  cardDefault: '#161d31',
-  cardInfo: '#1d3a6e',
-  cardWarning: '#3a2a0c',
-  cardError: '#3d1a1d',
-  cardSuccess: '#123524',
+  cardDefault: '#141d2e',
+  cardInfo: '#1f2f4b',
+  cardWarning: '#352a16',
+  cardError: '#3a201f',
+  cardSuccess: '#15312f',
 };
 
 export default Colors;

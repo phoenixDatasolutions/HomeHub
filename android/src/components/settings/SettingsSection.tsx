@@ -37,16 +37,6 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
     }
   };
 
-  const getBorderColor = () => {
-    switch (variant) {
-      case 'info': return Colors.info;
-      case 'warning': return Colors.warning;
-      case 'error': return Colors.error;
-      case 'success': return Colors.success;
-      default: return 'transparent';
-    }
-  };
-
   const getTitleColor = () => {
     switch (variant) {
       case 'info': return Colors.infoDark;
@@ -62,7 +52,6 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
       style={[
         styles.container,
         { backgroundColor: getBackgroundColor() },
-        variant !== 'default' && { borderLeftWidth: 4, borderLeftColor: getBorderColor() },
         noPadding && { padding: 0 },
         style,
       ]}
@@ -86,13 +75,6 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
     borderRadius: Spacing.cardRadius,
     padding: Spacing.cardPadding,
     marginBottom: Spacing.sectionMargin,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
   },
   header: {
     flexDirection: 'row',
@@ -103,7 +85,7 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
     marginRight: Spacing.sm,
   },
   title: {
-    ...Typography.label,
+    ...Typography.sectionTitle,
     flex: 1,
   },
   content: {

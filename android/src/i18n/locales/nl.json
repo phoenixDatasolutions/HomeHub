@@ -113,7 +113,7 @@
       "dashboardModeHint": "Vervang de enkele URL door een dashboard met meerdere URL's",
       "dashboardActive": "De dashboardmodus is actief. Stel je tegels in op het tabblad Dashboard.",
       "placeholder": "https://example.com",
-      "hint": "Voorbeeld: https://www.freekiosk.app",
+      "hint": "Voorbeeld: https://www.example.com",
       "pickLocalFile": "Kies een lokaal HTML-bestand",
       "pickLocalFileHint": "Het bestand wordt gelezen waar het staat, dus een pagina die een andere app herschrijft wordt actueel getoond. Afbeeldingen en scripts ernaast worden niet geladen: gebruik één zelfstandig bestand of typ een file://-adres voor een map.",
       "httpWarning": "BEVEILIGING: deze URL gebruikt HTTP (niet versleuteld).\nJe gegevens kunnen worden onderschept. Gebruik in plaats daarvan HTTPS."
@@ -242,7 +242,7 @@
       "windowTitle": "Afdrukken van het venster",
       "silentTitle": "Stil afdrukken",
       "silentEnable": "Stil afdrukken inschakelen",
-      "silentEnableHint": "Laat webpagina's zonder dialoogvenster afdrukken op een USB ESC/POS-printer, via window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Laat webpagina's zonder dialoogvenster afdrukken op een USB ESC/POS-printer, via window.HomeHub.silentPrinter",
       "silentWindowPrint": "window.print() naar deze printer sturen",
       "silentWindowPrintHint": "Pagina's die window.print() aanroepen, of een verborgen frame afdrukken zoals react-to-print doet, drukken hier af zonder dialoogvenster. Gaat voor op afdrukken van het venster."
     },
@@ -766,7 +766,7 @@
       "successTitle": "Gelukt",
       "successEnabled": "De toegankelijkheidsservice is automatisch ingeschakeld via Device Owner.",
       "permissionRequiredTitle": "Machtiging vereist",
-      "permissionRequiredMessage": "Om de toegankelijkheidsservice automatisch in te schakelen, moet de machtiging WRITE_SECURE_SETTINGS via ADB worden verleend (eenmalige instelling):\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nOf tik hieronder op \"Toegankelijkheidsinstellingen openen\" om de service handmatig in te schakelen.",
+      "permissionRequiredMessage": "Om de toegankelijkheidsservice automatisch in te schakelen, moet de machtiging WRITE_SECURE_SETTINGS via ADB worden verleend (eenmalige instelling):\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nOf tik hieronder op \"Toegankelijkheidsinstellingen openen\" om de service handmatig in te schakelen.",
       "failedEnable": "Inschakelen via Device Owner mislukt"
     },
     "androidSettings": {
@@ -1506,11 +1506,11 @@
       "cut": "Papier afsnijden",
       "cutHint": "Automatisch afsnijden na elke afdruktaak (geen effect op printers zonder snijmes)",
       "restrictOrigins": "Afdrukken beperken per oorsprong",
-      "restrictOriginsHint": "Alleen pagina's van de opgegeven oorsprongen kunnen window.FreeKiosk.silentPrinter gebruiken",
+      "restrictOriginsHint": "Alleen pagina's van de opgegeven oorsprongen kunnen window.HomeHub.silentPrinter gebruiken",
       "noOrigins": "Geen oorsprongen toegestaan",
       "noOriginsHint": "Geen enkele pagina kan afdrukken totdat je er een toevoegt",
       "printTestPage": "Testpagina afdrukken",
-      "info": "Webpagina's drukken stil af via window.FreeKiosk.silentPrinter.print() of printImage(). print() legt de pagina zo op dat één CSS-pixel één stip is.\n\nStandaard opent window.print() het Android-afdrukvenster als Window Printing is ingeschakeld, en doet anders niets. Met \"window.print() naar deze printer sturen\" aan, print het in plaats daarvan zonder venster op de ESC/POS-printer.\n\nVoor toegang die een herstart overleeft: sluit de printer aan, kies Home Hub en vink \"Altijd openen\" aan. De knop hierboven verleent alleen toegang totdat de printer wordt losgekoppeld, en de lock task-modus onderdrukt dat venster volledig.\n\nPrinters met een leverancierspecifieke USB-interface in plaats van de standaard printerklasse drukken nog steeds af, maar kunnen het papierniveau niet melden."
+      "info": "Webpagina's drukken stil af via window.HomeHub.silentPrinter.print() of printImage(). print() legt de pagina zo op dat één CSS-pixel één stip is.\n\nStandaard opent window.print() het Android-afdrukvenster als Window Printing is ingeschakeld, en doet anders niets. Met \"window.print() naar deze printer sturen\" aan, print het in plaats daarvan zonder venster op de ESC/POS-printer.\n\nVoor toegang die een herstart overleeft: sluit de printer aan, kies Home Hub en vink \"Altijd openen\" aan. De knop hierboven verleent alleen toegang totdat de printer wordt losgekoppeld, en de lock task-modus onderdrukt dat venster volledig.\n\nPrinters met een leverancierspecifieke USB-interface in plaats van de standaard printerklasse drukken nog steeds af, maar kunnen het papierniveau niet melden."
     }
   },
   "screens": {
@@ -1647,7 +1647,8 @@
         "dashboard": "Dashboard",
         "display": "Scherm",
         "security": "Beveiliging",
-        "advanced": "Geavanceerd"
+        "advanced": "Geavanceerd",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "Pincode vereist",
       "pinRequiredMessage": "Stel de pincode in via Algemeen > Wachtwoord voordat je opslaat. Deze beschermt de uitgang van de kioskmodus.",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "Instellingen openen",
       "allFilesCancel": "Annuleren",
       "allFilesUnavailableTitle": "Bestand buiten de map van Home Hub",
-      "allFilesUnavailableMessage": "Deze versie van Home Hub kan geen bestanden buiten zijn eigen map lezen. Kopieer het bestand naar Android/data/com.freekiosk/files/ op het apparaat of kies het met 'Kies een lokaal HTML-bestand'.",
+      "allFilesUnavailableMessage": "Deze versie van Home Hub kan geen bestanden buiten zijn eigen map lezen. Kopieer het bestand naar Android/data/io.github.phoenixdatasolutions.homehub/files/ op het apparaat of kies het met 'Kies een lokaal HTML-bestand'.",
       "passwordNotSavedTitle": "Wachtwoord niet opgeslagen",
       "basicAuthNotSavedMessage": "Het HTTP Basic Auth-wachtwoord kon niet worden opgeslagen in de beveiligde opslag van dit apparaat. Alle andere instellingen op dit scherm zijn opgeslagen. Dit gebeurt op firmware waarvan de Android Keystore defect is.",
       "downloadProgress": "{{percent}}% ({{done}} / {{total}} MB)",

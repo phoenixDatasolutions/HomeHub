@@ -113,7 +113,7 @@
       "dashboardModeHint": "Die einzelne URL durch ein Dashboard mit mehreren URLs ersetzen",
       "dashboardActive": "Der Dashboard-Modus ist aktiv. Konfiguriere deine Kacheln im Tab Dashboard.",
       "placeholder": "https://example.com",
-      "hint": "Beispiel: https://www.freekiosk.app",
+      "hint": "Beispiel: https://www.example.com",
       "pickLocalFile": "Lokale HTML-Datei auswählen",
       "pickLocalFileHint": "Die Datei wird dort gelesen, wo sie liegt – eine Seite, die eine andere App neu schreibt, wird also aktuell angezeigt. Bilder und Skripte daneben werden nicht geladen: Nutzen Sie eine eigenständige Datei oder geben Sie eine file://-Adresse für einen Ordner ein.",
       "httpWarning": "SICHERHEIT: Diese URL verwendet HTTP (unverschlüsselt).\nDeine Daten können abgefangen werden. Verwende stattdessen HTTPS."
@@ -242,7 +242,7 @@
       "windowTitle": "Fensterdruck",
       "silentTitle": "Stiller Druck",
       "silentEnable": "Stillen Druck aktivieren",
-      "silentEnableHint": "Webseiten erlauben, ohne Dialog auf einem USB-ESC/POS-Drucker zu drucken, über window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Webseiten erlauben, ohne Dialog auf einem USB-ESC/POS-Drucker zu drucken, über window.HomeHub.silentPrinter",
       "silentWindowPrint": "window.print() an diesen Drucker senden",
       "silentWindowPrintHint": "Seiten, die window.print() aufrufen oder wie react-to-print einen versteckten Frame drucken, drucken hier ohne Dialog. Hat Vorrang vor dem Fensterdruck."
     },
@@ -766,7 +766,7 @@
       "successTitle": "Erfolg",
       "successEnabled": "Der Bedienungshilfen-Dienst wurde automatisch über Device Owner aktiviert.",
       "permissionRequiredTitle": "Berechtigung erforderlich",
-      "permissionRequiredMessage": "Um den Bedienungshilfen-Dienst automatisch zu aktivieren, muss die Berechtigung WRITE_SECURE_SETTINGS über ADB erteilt werden (einmalige Einrichtung):\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nAlternativ tippe unten auf „Bedienungshilfen-Einstellungen öffnen“, um ihn manuell zu aktivieren.",
+      "permissionRequiredMessage": "Um den Bedienungshilfen-Dienst automatisch zu aktivieren, muss die Berechtigung WRITE_SECURE_SETTINGS über ADB erteilt werden (einmalige Einrichtung):\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nAlternativ tippe unten auf „Bedienungshilfen-Einstellungen öffnen“, um ihn manuell zu aktivieren.",
       "failedEnable": "Aktivierung über Device Owner fehlgeschlagen"
     },
     "androidSettings": {
@@ -1506,11 +1506,11 @@
       "cut": "Papier schneiden",
       "cutHint": "Nach jedem Druckauftrag automatisch schneiden (ohne Wirkung bei Druckern ohne Schneidewerk)",
       "restrictOrigins": "Drucken nach Herkunft einschränken",
-      "restrictOriginsHint": "Nur Seiten der aufgelisteten Herkunftsquellen können window.FreeKiosk.silentPrinter verwenden",
+      "restrictOriginsHint": "Nur Seiten der aufgelisteten Herkunftsquellen können window.HomeHub.silentPrinter verwenden",
       "noOrigins": "Keine Herkunft erlaubt",
       "noOriginsHint": "Keine Seite kann drucken, bis du eine hinzufügst",
       "printTestPage": "Testseite drucken",
-      "info": "Webseiten drucken still, indem sie window.FreeKiosk.silentPrinter.print() oder printImage() aufrufen. print() legt die Seite so aus, dass ein CSS-Pixel einem Punkt entspricht.\n\nStandardmäßig öffnet window.print() den Android-Druckdialog, wenn der Seitendruck aktiviert ist, und tut sonst nichts. Ist „window.print() an diesen Drucker senden“ eingeschaltet, druckt es stattdessen ohne Dialog auf dem ESC/POS-Drucker.\n\nFür einen Zugriff, der Neustarts übersteht: Schließe den Drucker an, wähle dann Home Hub und setze ein Häkchen bei „Immer öffnen“. Die Schaltfläche oben erteilt den Zugriff nur, bis der Drucker getrennt wird, und der Lock-Task-Modus unterdrückt diesen Dialog vollständig.\n\nDrucker mit einer herstellerspezifischen USB-Schnittstelle statt der Standard-Druckerklasse drucken trotzdem, können aber den Papierstand nicht melden."
+      "info": "Webseiten drucken still, indem sie window.HomeHub.silentPrinter.print() oder printImage() aufrufen. print() legt die Seite so aus, dass ein CSS-Pixel einem Punkt entspricht.\n\nStandardmäßig öffnet window.print() den Android-Druckdialog, wenn der Seitendruck aktiviert ist, und tut sonst nichts. Ist „window.print() an diesen Drucker senden“ eingeschaltet, druckt es stattdessen ohne Dialog auf dem ESC/POS-Drucker.\n\nFür einen Zugriff, der Neustarts übersteht: Schließe den Drucker an, wähle dann Home Hub und setze ein Häkchen bei „Immer öffnen“. Die Schaltfläche oben erteilt den Zugriff nur, bis der Drucker getrennt wird, und der Lock-Task-Modus unterdrückt diesen Dialog vollständig.\n\nDrucker mit einer herstellerspezifischen USB-Schnittstelle statt der Standard-Druckerklasse drucken trotzdem, können aber den Papierstand nicht melden."
     }
   },
   "screens": {
@@ -1647,7 +1647,8 @@
         "dashboard": "Dashboard",
         "display": "Anzeige",
         "security": "Sicherheit",
-        "advanced": "Erweitert"
+        "advanced": "Erweitert",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "PIN erforderlich",
       "pinRequiredMessage": "Lege die PIN unter Allgemein > Passwort fest, bevor du speicherst. Sie schützt den Ausgang aus dem Kioskmodus.",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "Einstellungen öffnen",
       "allFilesCancel": "Abbrechen",
       "allFilesUnavailableTitle": "Datei außerhalb des Home Hub-Ordners",
-      "allFilesUnavailableMessage": "Diese Version von Home Hub kann keine Dateien außerhalb ihres eigenen Ordners lesen. Kopieren Sie die Datei nach Android/data/com.freekiosk/files/ auf dem Gerät oder wählen Sie sie mit „Lokale HTML-Datei auswählen“.",
+      "allFilesUnavailableMessage": "Diese Version von Home Hub kann keine Dateien außerhalb ihres eigenen Ordners lesen. Kopieren Sie die Datei nach Android/data/io.github.phoenixdatasolutions.homehub/files/ auf dem Gerät oder wählen Sie sie mit „Lokale HTML-Datei auswählen“.",
       "passwordNotSavedTitle": "Passwort nicht gespeichert",
       "basicAuthNotSavedMessage": "Das HTTP-Basic-Auth-Passwort konnte nicht im sicheren Speicher dieses Geräts abgelegt werden. Alle anderen Einstellungen auf diesem Bildschirm wurden gespeichert. Das passiert bei Firmware mit defektem Android Keystore.",
       "downloadProgress": "{{percent}}% ({{done}} / {{total}} MB)",

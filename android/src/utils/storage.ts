@@ -3478,10 +3478,10 @@ export const StorageService = {
   getMqttBaseTopic: async (): Promise<string> => {
     try {
       const value = await AsyncStorage.getItem(KEYS.MQTT_BASE_TOPIC);
-      return value || 'freekiosk';
+      return value || 'homehub';
     } catch (error) {
       console.error('Error getting MQTT base topic:', error);
-      return 'freekiosk';
+      return 'homehub';
     }
   },
 
@@ -4581,7 +4581,7 @@ export const StorageService = {
           port: num(KEYS.MQTT_PORT, 1883),
           username: str(KEYS.MQTT_USERNAME),
           clientId: str(KEYS.MQTT_CLIENT_ID),
-          baseTopic: str(KEYS.MQTT_BASE_TOPIC, 'freekiosk'),
+          baseTopic: str(KEYS.MQTT_BASE_TOPIC, 'homehub'),
           discoveryPrefix: str(KEYS.MQTT_DISCOVERY_PREFIX, 'homeassistant'),
           statusInterval: num(KEYS.MQTT_STATUS_INTERVAL, 30),
           allowControl: bool(KEYS.MQTT_ALLOW_CONTROL, true),

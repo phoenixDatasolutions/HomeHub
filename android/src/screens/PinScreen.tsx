@@ -158,7 +158,7 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
     paddingVertical: 15,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: pick('#ddd', Colors.border),
+    borderColor: Colors.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -167,7 +167,7 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
     zIndex: 1000,
   },
   backButtonText: {
-    color: pick('#666', Colors.textSecondary),
+    color: Colors.textSecondary,
     fontSize: 18,
     fontWeight: '600',
     textAlign: 'center',

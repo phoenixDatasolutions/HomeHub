@@ -13,6 +13,7 @@ import com.freekiosk.camera.CameraStreamManager
  * Lightweight HTTP server for Home Assistant integration
  */
 class KioskHttpServer(
+    host: String,
     port: Int,
     private val apiKey: String?,
     private val allowControl: Boolean,
@@ -24,7 +25,7 @@ class KioskHttpServer(
     private val cameraPhotoErrorProvider: (() -> String?)? = null,
     private val cameraStreamProvider: ((params: CameraStreamManager.StreamParams) -> CameraStreamManager.StreamResult)? = null,
     private val cameraStreamDefaults: (() -> CameraStreamManager.StreamParams)? = null
-) : NanoHTTPD("127.0.0.1", port) {        // Home Hub: only the hub on this device uses it, so the network never sees it
+) : NanoHTTPD(host, port) {        // Home Hub: 127.0.0.1, unless somebody let Home Assistant in
 
     companion object {
         private const val TAG = "KioskHttpServer"
@@ -60,7 +61,7 @@ class KioskHttpServer(
                 ?: basicAuthPassword(session.headers["authorization"])
             if (providedKey != apiKey) {
                 return jsonError(Response.Status.UNAUTHORIZED, "Invalid or missing API key").apply {
-                    addHeader("WWW-Authenticate", "Basic realm=\"FreeKiosk\"")
+                    addHeader("WWW-Authenticate", "Basic realm=\"Home Hub\"")
                     corsHeaders.forEach { (key, value) -> addHeader(key, value) }
                     // #315: the body of a refused request is not read, so the connection
                     // cannot be reused for the next request
@@ -191,7 +192,7 @@ class KioskHttpServer(
 
     private fun handleRoot(): Response {
         val info = JSONObject().apply {
-            put("name", "FreeKiosk REST API")
+            put("name", "Home Hub REST API")
             put("version", "1.0")
             put("endpoints", JSONObject().apply {
                 put("GET", JSONArray().apply {

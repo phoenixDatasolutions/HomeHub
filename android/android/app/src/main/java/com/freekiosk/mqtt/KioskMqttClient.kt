@@ -27,7 +27,7 @@ data class MqttConfig(
     val username: String? = null,
     val password: String? = null,
     val clientId: String? = null,
-    val baseTopic: String = "freekiosk",
+    val baseTopic: String = "homehub",
     val discoveryPrefix: String = "homeassistant",
     val statusInterval: Long = 30000, // 30 seconds
     val allowControl: Boolean = true,
@@ -77,7 +77,7 @@ class KioskMqttClient(
     val topicId: String = config.deviceName?.takeIf { it.isNotBlank() } ?: deviceId
 
     /** Effective client ID: user-provided or generated from device ID. */
-    private val effectiveClientId: String = config.clientId?.takeIf { it.isNotBlank() } ?: "freekiosk_$deviceId"
+    private val effectiveClientId: String = config.clientId?.takeIf { it.isNotBlank() } ?: "homehub_$deviceId"
 
     /** The underlying HiveMQ async MQTT 3.1.1 client. */
     private var mqttClient: Mqtt3AsyncClient? = null

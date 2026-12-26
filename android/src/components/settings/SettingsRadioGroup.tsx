@@ -116,7 +116,7 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
     backgroundColor: Colors.surfaceVariant,
     borderRadius: Spacing.inputRadius,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.borderLight,
   },
   optionSelected: {
     backgroundColor: Colors.primaryLight,

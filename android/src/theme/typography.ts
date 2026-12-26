@@ -7,14 +7,14 @@ import { TextStyle } from 'react-native';
 import LightColors, { type Palette } from './colors';
 
 export const FontSizes = {
-  xs: 10,
-  sm: 12,
-  md: 14,
+  xs: 12,
+  sm: 14,
+  md: 15,
   lg: 16,
   xl: 18,
   xxl: 20,
   xxxl: 24,
-  title: 28,
+  title: 30,
 };
 
 export const FontWeights = {
@@ -99,8 +99,6 @@ export const makeTypography = (Colors: Palette) => ({
   tab: {
     fontSize: FontSizes.sm,
     fontWeight: FontWeights.medium,
-    textTransform: 'uppercase' as TextStyle['textTransform'],
-    letterSpacing: 0.5,
   } as TextStyle,
 
   // Values (sliders, etc.)

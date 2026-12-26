@@ -24,9 +24,8 @@ import { MultiAppAppearance } from '../../../types/multiAppAppearance';
 import MultiAppAppearanceSection from '../../../components/settings/MultiAppAppearanceSection';
 import type { HomeButtonPosition } from '../../../utils/multiAppHomeButton';
 import Icon from '../../../components/Icon';
-import { Spacing, useTheme, useThemedStyles, useAppThemeSetting, type ThemeTokens } from '../../../theme';
+import { Spacing, useTheme, useThemedStyles, type ThemeTokens } from '../../../theme';
 import { StorageService } from '../../../utils/storage';
-import type { AppThemeSetting } from '../../../theme/appTheme';
 import AppLauncherModule, { AppInfo } from '../../../utils/AppLauncherModule';
 import { ScheduledEvent } from '../../../types/planner';
 import type { MediaItem, MediaFitMode } from '../../../types/mediaPlayer';
@@ -360,7 +359,6 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
 }) => {
   const { Colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const appTheme = useAppThemeSetting();
   const { t } = useTranslation();
   const filePickerAvailable = useFilePickerAvailable();
 
@@ -413,18 +411,6 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
         </SettingsInfoBox>
       )}
 
-      {/* How to Use */}
-      <SettingsSection variant="info">
-        <Text style={styles.infoTitle}>{t('general.howToUse.title')}</Text>
-        <Text style={styles.infoText}>
-          {Platform.isTV && displayMode !== 'external_app'
-            ? t('general.howToUse.tv')
-            : displayMode === 'media_player'
-              ? t('general.howToUse.media')
-              : t('general.howToUse.webview')}
-        </Text>
-      </SettingsSection>
-      
       {/* ===== MEDIA PLAYER SETTINGS ===== */}
       {displayMode === 'media_player' && (
         <>
@@ -1408,19 +1394,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
         />
       </SettingsSection>
 
-      {/* Appearance of the settings and PIN screens (#164), saved and applied at once like the language */}
-      <SettingsSection title={t('general.theme.title')} icon="theme-light-dark">
-        <SettingsRadioGroup
-          hint={t('general.theme.hint')}
-          options={[
-            { value: 'light', label: t('general.theme.light'), icon: 'white-balance-sunny' },
-            { value: 'dark', label: t('general.theme.dark'), icon: 'weather-night' },
-            { value: 'system', label: t('general.theme.system'), hint: t('general.theme.systemHint'), icon: 'theme-light-dark' },
-          ]}
-          value={appTheme}
-          onValueChange={(v) => { StorageService.saveAppTheme(v as AppThemeSetting); }}
-        />
-      </SettingsSection>
+      {/* Home Hub: light and dark are chosen once, in the settings of the hub */}
 
       {/* Back to Kiosk Button */}
       <SettingsButton
@@ -1505,7 +1479,7 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
     marginLeft: 8,
   },
   mediaItemTypeText: {
-    color: '#fff',
+    color: Colors.textOnPrimary,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -1548,7 +1522,7 @@ const makeStyles = ({ Colors, Typography }: ThemeTokens) => StyleSheet.create({
     opacity: 0.5,
   },
   pickButtonText: {
-    color: '#fff',
+    color: Colors.textOnPrimary,
     fontWeight: '700',
     fontSize: 14,
   },

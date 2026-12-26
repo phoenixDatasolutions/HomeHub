@@ -73,12 +73,15 @@ A new version in a new folder may need step 1 again, because Windows remembers t
 
 **Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
 
+**The Android app is built on [FreeKiosk](https://github.com/RushB-fr/freekiosk)** by Rushb (MIT licence), which looks after the screen, the lock, the camera and the way into Home Assistant. Its licence is in [THIRD-PARTY-NOTICES](android/THIRD-PARTY-NOTICES.md).
+
 ## Versions
 
 Every version, the newest first. The [changelog](CHANGELOG.md) has every change, and [All versions](https://phoenixdatasolutions.github.io/HomeHub/versions.html) has the files to download.
 
 | Version | What it brings |
 |---|---|
+| **1.2.0**<br>in preparation | **One app for the phone on the wall.** The camera on the home page, music that goes on while you look at other pages, swipes between photo frame, StandBy and night, and every setting of the screen in one place, also for Home Assistant. |
 | **1.1.0**<br>26 December 2026 | **Search YouTube Music.** Type a song or an artist and tap it to play. Playlists, favourites, played lately and similar songs. The photo frame shows the name of the song and its buttons. The code for your other devices is on the home page and the photo frame. Well-known songs that YouTube refused before now play. Also small repairs in StandBy and in the Android app. |
 | **1.0.0**<br>25 December 2026 | **A new look, all your music in one place, and updates that keep your data.** A calm design in white and blue with a dark theme, photos shown whole, 24 included photos, and your own songs. The Android app can now be updated without losing anything, and on Windows your photos and settings are kept outside the program folder. |
 | **0.7.2**<br>25 December 2026 | **The Android app to download,** as a test version. It also shows a code to join your Wi-Fi. Backups now include the calendar and the looks of StandBy. |

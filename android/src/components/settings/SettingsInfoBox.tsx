@@ -97,7 +97,6 @@ const makeStyles = ({ Typography }: ThemeTokens) => StyleSheet.create({
   container: {
     padding: Spacing.cardPadding,
     borderRadius: Spacing.inputRadius,
-    borderLeftWidth: 4,
     marginTop: Spacing.sm,
   },
   titleRow: {
@@ -110,7 +109,7 @@ const makeStyles = ({ Typography }: ThemeTokens) => StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '600',
     flex: 1,
   },
   text: {

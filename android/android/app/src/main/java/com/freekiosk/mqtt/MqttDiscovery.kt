@@ -49,11 +49,11 @@ class MqttDiscovery(
     var imageStreams: List<ImageStream> = emptyList()
 
     private fun buildDeviceBlock(localIp: String): JSONObject {
-        val displayName = deviceName?.takeIf { it.isNotBlank() } ?: "FreeKiosk $topicId"
+        val displayName = deviceName?.takeIf { it.isNotBlank() } ?: "Home Hub $topicId"
         return JSONObject().apply {
-            put("identifiers", JSONArray().put("freekiosk_$deviceId"))
+            put("identifiers", JSONArray().put("homehub_$deviceId"))
             put("name", displayName)
-            put("model", "${Build.MODEL} (FreeKiosk)")
+            put("model", "${Build.MODEL} (Home Hub)")
             put("manufacturer", Build.MANUFACTURER.replaceFirstChar { it.uppercase() })
             put("sw_version", appVersion)
             put("hw_version", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
@@ -62,7 +62,7 @@ class MqttDiscovery(
     }
 
     private fun discoveryTopic(component: String, objectId: String): String {
-        return "$discoveryPrefix/$component/freekiosk_$deviceId/$objectId/config"
+        return "$discoveryPrefix/$component/homehub_$deviceId/$objectId/config"
     }
 
     /**
@@ -72,8 +72,8 @@ class MqttDiscovery(
      */
     private fun commonConfig(objectId: String, name: String, localIp: String): JSONObject {
         return JSONObject().apply {
-            put("unique_id", "freekiosk_${deviceId}_$objectId")
-            put("object_id", "freekiosk_${deviceId}_$objectId")
+            put("unique_id", "homehub_${deviceId}_$objectId")
+            put("object_id", "homehub_${deviceId}_$objectId")
             put("name", name)
             put("availability_topic", availabilityTopic)
             put("device", buildDeviceBlock(localIp))

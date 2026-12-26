@@ -44,8 +44,8 @@
     "howToUse": {
       "title": "How to Use",
       "tv": "• Set the URL of the web page to display, or a playlist of URLs\n• Set a secure PIN code\n• Press Back 5 times on the remote to open these settings again\n• Enter the PIN code to unlock",
-      "media": "• Add video or image URLs to build a playlist\n• Configure playback options (loop, shuffle, etc.)\n• Set a secure PIN code\n• Enable \"Lock Mode\" for full kiosk mode\n• Tap 5 times to access settings",
-      "webview": "• Configure the URL of the web page to display\n• Set a secure PIN code\n• Enable \"Lock Mode\" for full kiosk mode\n• Tap 5 times on the secret button to access settings (default: bottom-right)\n• Enter PIN code to unlock"
+      "media": "• Add video or image URLs to build a playlist\n• Configure playback options (loop, shuffle, etc.)\n• Set a secure PIN code\n• Enable \"Lock Mode\" for the full lock\n• Tap 5 times to access settings",
+      "webview": "• Configure the URL of the web page to display\n• Set a secure PIN code\n• Enable \"Lock Mode\" for the full lock\n• Tap 5 times on the secret button to access settings (default: bottom-right)\n• Enter PIN code to unlock"
     },
     "mediaPlaylist": {
       "cloudManaged": "This screen plays the playlist \"{{name}}\" from FreeKiosk Cloud. The list below is not used while that playlist is assigned.",
@@ -113,7 +113,7 @@
       "dashboardModeHint": "Replace single URL with a multi-URL dashboard",
       "dashboardActive": "Dashboard mode is active. Configure your tiles in the Dashboard tab.",
       "placeholder": "https://example.com",
-      "hint": "Example: https://www.freekiosk.app",
+      "hint": "Example: https://www.example.com",
       "pickLocalFile": "Choose a local HTML file",
       "pickLocalFileHint": "The file is read where it is, so a page that another app rewrites is shown fresh. Images and scripts next to it do not load: use one self-contained file, or type a file:// address for a folder.",
       "httpWarning": "SECURITY: This URL uses HTTP (unencrypted).\nYour data can be intercepted. Use HTTPS instead."
@@ -157,7 +157,7 @@
     "appMode": {
       "title": "App Mode",
       "single": "Single App",
-      "singleHint": "Launch a single app in kiosk mode (classic behavior)",
+      "singleHint": "Launch a single app and keep it on the screen",
       "multi": "Multi App",
       "multiHint": "Display a home screen grid with multiple apps"
     },
@@ -238,11 +238,11 @@
       "allow": "Enable Window Printing",
       "allowHint": "Enable window.print() support for web pages (label printers, receipts, etc.)",
       "paperSize": "Default Paper Size",
-      "info": "Web pages can trigger the Android print dialog via window.print().\n\nIn Device Owner (kiosk) mode, the system print spooler is automatically whitelisted to allow the print dialog to appear.\n\nSupports WiFi, Bluetooth, USB printers, and Save as PDF.",
+      "info": "Web pages can trigger the Android print dialog via window.print().\n\nAs Device Owner, the system print spooler is automatically whitelisted to allow the print dialog to appear.\n\nSupports WiFi, Bluetooth, USB printers, and Save as PDF.",
       "windowTitle": "Window Printing",
       "silentTitle": "Silent Printing",
       "silentEnable": "Enable Silent Printing",
-      "silentEnableHint": "Let web pages print to a USB ESC/POS printer with no dialog, via window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Let web pages print to a USB ESC/POS printer with no dialog, via window.HomeHub.silentPrinter",
       "silentWindowPrint": "Send window.print() to this printer",
       "silentWindowPrintHint": "Pages that call window.print(), or print a hidden frame as react-to-print does, print here with no dialog. Takes precedence over Window Printing."
     },
@@ -250,20 +250,20 @@
       "title": "Web Navigation Button",
       "enable": "Enable Back Button",
       "enableHint": "Show a floating button to navigate back in web history (NOT app navigation)",
-      "info": "This button only navigates within the web page history.\nIt will NOT exit the kiosk mode or return to settings.",
+      "info": "This button only navigates within the web page history.\nIt will NOT leave Home Hub or return to settings.",
       "positionX": "Position X (%)",
       "positionXHint": "Horizontal position: 0% (left) to 100% (right)",
       "positionY": "Position Y (%)",
       "positionYHint": "Vertical position: 0% (top) to 100% (bottom)",
       "resetPosition": "Reset to Default Position",
       "backKey": "Back key goes back in the page",
-      "backKeyHint": "The Back key (TV remote, button or gesture) steps back in the page history. Lets a page close a dialog on Back. Off: Back does nothing on the kiosk screen."
+      "backKeyHint": "The Back key (TV remote, button or gesture) steps back in the page history. Lets a page close a dialog on Back. Off: Back does nothing on the screen."
     },
     "backgroundApps": {
       "title": "Background Apps",
-      "info": "Optional: add apps to launch and keep running in the background while the kiosk WebView is displayed.\n\nExample: keep a music or audio receiver app alive alongside your web dashboard."
+      "info": "Optional: add apps to launch and keep running in the background while the page is displayed.\n\nExample: keep a music or audio receiver app alive alongside your web dashboard."
     },
-    "backToKiosk": "Back to Kiosk",
+    "backToKiosk": "Back to Home Hub",
     "restartButton": {
       "title": "Restart Button",
       "enable": "Enable Restart Button",
@@ -307,13 +307,13 @@
     "screenAlwaysOn": {
       "title": "Screen Always On",
       "keepOn": "Keep Screen On",
-      "keepOnHintOn": "Screen stays on permanently (standard kiosk behavior)",
+      "keepOnHintOn": "Screen stays on permanently (as a screen on the wall needs it)",
       "keepOnHintOff": "System manages screen timeout — display turns off after inactivity like a normal device",
       "timeoutWarning": "The device will use its Android display timeout setting to turn the screen off automatically.\nConfigure the timeout in Android Settings → Display → Screen Timeout.\nScreensaver is disabled when screen management is left to the system.",
       "autoWake": "Auto Wake on Screen Off",
       "autoWakeHintOn": "Screen will automatically turn back on when turned off (e.g. by power button)",
       "autoWakeHintOff": "Screen stays off when turned off by power button or system",
-      "autoWakeInfo": "When the screen is turned off (e.g. by a short power button press), it will automatically turn back on after a brief flicker. Useful for kiosk devices where the power button cannot be physically blocked."
+      "autoWakeInfo": "When the screen is turned off (e.g. by a short power button press), it will automatically turn back on after a brief flicker. Useful for screens on the wall where the power button cannot be physically blocked."
     },
     "screensaver": {
       "title": "Screensaver",
@@ -508,7 +508,7 @@
     "lockMode": {
       "title": "Lock Mode",
       "enable": "Enable Lock Mode",
-      "enableHint": "Prevent users from exiting the kiosk app. Requires PIN code to exit.",
+      "enableHint": "Prevent users from leaving Home Hub. Requires PIN code to exit.",
       "disabledWarning": "With Lock Mode disabled, users can exit the app normally",
       "screenPinningInfo": "Screen pinning enabled: Only 5-tap gesture + PIN code allows exit",
       "noDeviceOwnerWarning": "Without Device Owner, users can exit via Back + Recent Apps gesture. Set Home Hub as Device Owner for complete lockdown.",
@@ -533,7 +533,7 @@
       "allowUsbDebugDialogWarning": "While this is on, anyone who can plug a computer into the device can see the prompt and tap Allow, which gives that computer ADB access. Other screens of the system interface are no longer blocked either. Turn it off when you are done.",
       "allowNfcTags": "Allow NFC Tags In Lock Mode",
       "allowNfcTagsHint": "Android hands a scanned NFC tag to its app through a screen of the system NFC service, which Lock Mode blocks: a tag that opens an app (a Home Assistant tag, for example) then does nothing. Turn this on to let that screen through. The app the tag opens must be allowed too, as a managed app. Applies the next time Lock Mode starts.",
-      "allowNfcTagsWarning": "While this is on, the system NFC service can show its own screens over the kiosk when a tag is scanned (for example a list of apps or a Wi-Fi connection request). Only turn it on if you control the tags and who can reach the device.",
+      "allowNfcTagsWarning": "While this is on, the system NFC service can show its own screens over Home Hub when a tag is scanned (for example a list of apps or a Wi-Fi connection request). Only turn it on if you control the tags and who can reach the device.",
       "allowOverview": "Allow Recents In Multi-App Mode",
       "allowOverviewHint": "Shows Android's Recents (Overview) button while the apps of the Multi-App home screen are in use, so users can switch between the allowed apps without going back through the home screen. Android only allows Recents together with the Home button, so the Home button appears too. Apps that are not allowed still cannot be opened. Device Owner only. Applies the next time Lock Mode starts or an app is opened from the home screen."
     },
@@ -555,10 +555,10 @@
       "tvBootGranted": "\"Display over other apps\" is granted: Home Hub can start at boot.",
       "openSystemSettings": "Open System Settings",
       "screenLockCompat": "System screen-lock compatibility",
-      "screenLockCompatHint": "Enable ONLY if you set a native Android screen-lock (PIN/password) on this device. Home Hub then (1) steps aside for the secure lock screen at boot instead of locking immediately — preventing the reboot freeze caused by the conflict between the kiosk and the secure lock screen — and (2) keeps the system keyguard active while pinned, so the screen-lock actually prompts after the screen turns off and back on (without this, lock-task mode disables the keyguard and the password never appears). A system screen-lock means someone must enter the password on the device after every reboot before the kiosk starts, and on every wake — unsuitable for unattended devices. For device security, the Home Hub exit PIN + Device Owner is usually the better choice.",
+      "screenLockCompatHint": "Enable ONLY if you set a native Android screen-lock (PIN/password) on this device. Home Hub then (1) steps aside for the secure lock screen at boot instead of locking immediately — preventing the reboot freeze caused by the conflict between Home Hub and the secure lock screen — and (2) keeps the system keyguard active while pinned, so the screen-lock actually prompts after the screen turns off and back on (without this, lock-task mode disables the keyguard and the password never appears). A system screen-lock means someone must enter the password on the device after every reboot before Home Hub starts, and on every wake — unsuitable for unattended devices. For device security, the Home Hub exit PIN + Device Owner is usually the better choice.",
       "screenLockCompatWarning": "With a native screen-lock set, the device will require the password to be entered manually after every reboot before Home Hub launches. This has no effect unless an Android screen-lock is actually configured.",
       "defaultLauncher": "Set Home Hub as default launcher",
-      "defaultLauncherHintOwner": "Makes Home Hub the persistent Home app via Device Owner. The system then relaunches Home Hub by itself after every reboot and system update, without relying on the OEM 'Appear on top' / Autostart permissions that some brands (e.g. Samsung) reset on OS updates — the main cause of the kiosk dropping out after a reboot/update. The Home button also returns here. Turning this off restores your normal launcher.",
+      "defaultLauncherHintOwner": "Makes Home Hub the persistent Home app via Device Owner. The system then relaunches Home Hub by itself after every reboot and system update, without relying on the OEM 'Appear on top' / Autostart permissions that some brands (e.g. Samsung) reset on OS updates — the main cause of Home Hub dropping out after a reboot/update. The Home button also returns here. Turning this off restores your normal launcher.",
       "defaultLauncherHintNonOwner": "Opens the system Home-app picker so you can set Home Hub as the default launcher. The system then relaunches Home Hub at boot. Without Device Owner this choice is not locked — the user can change it back and some brands may reset it on a system update (Device Owner makes it permanent).",
       "defaultLauncherWarningOwner": "Home Hub becomes the device Home/launcher. If the app were to crash on launch there is no fallback launcher, so test on one device before fleet rollout. Disabling this (or removing Device Owner) restores the normal launcher.",
       "defaultLauncherWarningNonOwner": "Pick Home Hub in the Home-app screen that opens. This is not enforced without Device Owner and may be reset by a system update. To remove it later, choose another launcher in the same system screen."
@@ -607,17 +607,17 @@
     "urlFiltering": {
       "title": "URL Filtering",
       "enable": "Enable URL Filtering",
-      "enableHint": "Control which URLs can be accessed in the kiosk browser",
+      "enableHint": "Control which URLs can be accessed on this device",
       "filterMode": "Filter Mode",
       "blacklist": "Blacklist",
       "whitelist": "Whitelist",
-      "blacklistHint": "URLs matching these patterns will be blocked. The main kiosk URL is always allowed, even if it matches a pattern.",
-      "whitelistHint": "Only the main kiosk URL and URLs matching these patterns will be allowed. With an empty list, only your kiosk URL can be accessed.",
+      "blacklistHint": "URLs matching these patterns will be blocked. The main page is always allowed, even if it matches a pattern.",
+      "whitelistHint": "Only the main page and URLs matching these patterns will be allowed. With an empty list, only your main page can be accessed.",
       "emptyTitle": "No patterns added yet",
       "emptyHintBlacklist": "Add URL patterns to block",
-      "emptyHintWhitelist": "Only your main kiosk URL is currently allowed. Add patterns to allow more URLs.",
+      "emptyHintWhitelist": "Only your main page is currently allowed. Add patterns to allow more URLs.",
       "wildcardInfo": "Use * as wildcard to match any characters.\n\nExamples:\n• *facebook.com* → matches any URL containing facebook.com\n• */privacy* → matches any path containing /privacy\n• https://example.com/admin/* → matches all admin pages",
-      "mainUrlAlwaysAllowed": "The main kiosk URL configured in General settings is always allowed, even if it matches a blacklist pattern. You don't need to add it to the whitelist.",
+      "mainUrlAlwaysAllowed": "The main page is always allowed, even if it matches a blacklist pattern. You don't need to add it to the whitelist.",
       "showBlockedNotif": "Show Blocked Notification",
       "showBlockedNotifHint": "Briefly display a toast message when a URL is blocked"
     },
@@ -674,7 +674,7 @@
       "title": "Links to apps (intent://)",
       "enable": "Open app links from the page",
       "hint": "A link to an intent:// address in the page starts the Android app it names, as in Chrome, for example a camera stream in VLC. In Lock Mode the app must also be allowed as a managed app.",
-      "warning": "Any page shown in the kiosk, including frames and redirects, can now start the apps that accept web links. Only turn this on for pages you trust."
+      "warning": "Any page shown here, including frames and redirects, can now start the apps that accept web links. Only turn this on for pages you trust."
     }
   },
   "advanced": {
@@ -766,14 +766,14 @@
       "successTitle": "Success",
       "successEnabled": "Accessibility Service has been enabled automatically via Device Owner.",
       "permissionRequiredTitle": "Permission Required",
-      "permissionRequiredMessage": "To auto-enable the Accessibility Service, the WRITE_SECURE_SETTINGS permission must be granted via ADB (one-time setup):\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nAlternatively, tap \"Open Accessibility Settings\" below to enable it manually.",
+      "permissionRequiredMessage": "To auto-enable the Accessibility Service, the WRITE_SECURE_SETTINGS permission must be granted via ADB (one-time setup):\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nAlternatively, tap \"Open Accessibility Settings\" below to enable it manually.",
       "failedEnable": "Failed to enable via Device Owner"
     },
     "androidSettings": {
       "title": "Android System Settings",
       "hint": "Open native Android settings to change WiFi, volume, display and more.\nUseful when your device has no physical navigation buttons.",
-      "kioskActiveTitle": "Kiosk Mode Active",
-      "kioskActiveInfo": "Kiosk mode will be temporarily paused to open Android settings. It will automatically re-engage when you return to Home Hub.",
+      "kioskActiveTitle": "The lock is on",
+      "kioskActiveInfo": "The lock is paused to open Android settings. It comes back when you return to Home Hub.",
       "openSettings": "Open Android Settings",
       "wifi": "WiFi",
       "sound": "Sound",
@@ -786,7 +786,7 @@
       "title": "Actions",
       "resetSettings": "Reset All Settings",
       "removeDeviceOwner": "Remove Device Owner",
-      "exitKioskMode": "Exit Kiosk Mode"
+      "exitKioskMode": "Leave Home Hub"
     },
     "about": {
       "title": "About",
@@ -857,7 +857,7 @@
     },
     "startOn": {
       "title": "Start On",
-      "hint": "What the kiosk shows when it starts or you return from Settings: the tile grid, or one of your tiles.",
+      "hint": "What the screen shows when it starts or you return from Settings: the tile grid, or one of your tiles.",
       "grid": "Tile grid"
     },
     "iconColor": "Icon Color",
@@ -996,7 +996,7 @@
       "cameraPermissionTitle": "Camera Permission Required",
       "cameraPermissionMessage": "Home Hub needs camera access to publish camera snapshots over MQTT.",
       "publishScreenshot": "Publish Screenshot",
-      "publishScreenshotHint": "Expose the kiosk screen in Home Assistant as an image/camera entity, with a capture button. The screen is published to the broker, in clear text unless the port is 8883, and anyone who can read the topic can see it.",
+      "publishScreenshotHint": "Expose the screen in Home Assistant as an image/camera entity, with a capture button. The screen is published to the broker, in clear text unless the port is 8883, and anyone who can read the topic can see it.",
       "screenshotAuto": "Screenshot Auto-publish",
       "screenshotAutoHint": "Publish a screenshot periodically. Can also be toggled from Home Assistant.",
       "screenshotInterval": "Screenshot Interval (seconds)",
@@ -1190,7 +1190,7 @@
       "iconTooLarge": "This image is larger than {{size}} MB. Choose a smaller one.",
       "save": "Save",
       "showOnHomeScreen": "Show on Home Screen",
-      "showOnHomeScreenHint": "Display this app on the kiosk home screen",
+      "showOnHomeScreenHint": "Display this app on the home screen",
       "launchOnBoot": "Launch on Boot",
       "launchOnBootHint": "Start this app automatically when device boots",
       "keepAlive": "Keep Alive",
@@ -1410,7 +1410,7 @@
         },
         "accessibility": {
           "label": "Accessibility service",
-          "description": "Suppresses the back button and gestures to keep the kiosk locked down."
+          "description": "Suppresses the back button and gestures to keep the screen locked."
         },
         "overlay": {
           "label": "Display over other apps",
@@ -1437,7 +1437,7 @@
       "reloadNow": "Reload Now",
       "fallbackSettingsHint": "Tap the settings button 5× to return to settings",
       "welcomeSubtitle": "Professional Kiosk Application",
-      "featureSecureKiosk": "Secure kiosk mode",
+      "featureSecureKiosk": "Secure the lock",
       "featureOptimalPerformance": "Optimal performance",
       "featureOpenSource": "100% free & open source",
       "startConfiguration": "Start Configuration",
@@ -1506,11 +1506,11 @@
       "cut": "Cut paper",
       "cutHint": "Automatically cut after each print job (does not affect printers without cutters)",
       "restrictOrigins": "Restrict printing by origin",
-      "restrictOriginsHint": "Only pages from the origins you list can use window.FreeKiosk.silentPrinter",
+      "restrictOriginsHint": "Only pages from the origins you list can use window.HomeHub.silentPrinter",
       "noOrigins": "No origins allowed",
       "noOriginsHint": "No page can print until you add one",
       "printTestPage": "Print test page",
-      "info": "Web pages print silently by calling window.FreeKiosk.silentPrinter.print() or printImage(). print() lays the page out so one CSS pixel is one dot.\n\nBy default, window.print() opens the Android print dialog when Window Printing is enabled, and does nothing otherwise. With \"Send window.print() to this printer\" on, it prints with no dialog on the ESC/POS printer instead.\n\nFor access that survives reboots: plug the printer in, then choose Home Hub and tick \"Always open\". The button above only grants access until the printer is unplugged, and lock task mode suppresses that dialog entirely.\n\nPrinters exposing a vendor-specific USB interface instead of the standard printer class still print, but cannot report paper level."
+      "info": "Web pages print silently by calling window.HomeHub.silentPrinter.print() or printImage(). print() lays the page out so one CSS pixel is one dot.\n\nBy default, window.print() opens the Android print dialog when Window Printing is enabled, and does nothing otherwise. With \"Send window.print() to this printer\" on, it prints with no dialog on the ESC/POS printer instead.\n\nFor access that survives reboots: plug the printer in, then choose Home Hub and tick \"Always open\". The button above only grants access until the printer is unplugged, and lock task mode suppresses that dialog entirely.\n\nPrinters exposing a vendor-specific USB interface instead of the standard printer class still print, but cannot report paper level."
     }
   },
   "screens": {
@@ -1561,7 +1561,7 @@
       "cancel": "Cancel",
       "openSettings": "Open Settings",
       "disableSafetyHubTitle": "Disable Safety Hub?",
-      "disableSafetyHubMessage": "Safety Hub is enabled. On some devices it can be opened from the Emergency button and may allow escaping kiosk mode. Disable Safety Hub now?",
+      "disableSafetyHubMessage": "Safety Hub is enabled. On some devices it can be opened from the Emergency button and may allow getting past the lock. Disable Safety Hub now?",
       "keepEnabled": "Keep Enabled",
       "disable": "Disable",
       "safetyHub": "Safety Hub",
@@ -1620,14 +1620,14 @@
       "reset": "Reset",
       "resetSuccessMessage": "Settings reset!\nPlease reconfigure the app.",
       "resetFailed": "Reset failed: {{error}}",
-      "exitKioskModeTitle": "Exit Kiosk Mode",
-      "exitKioskModeMessage": "Are you sure you want to exit kiosk mode?\n\nThis will close the application.",
+      "exitKioskModeTitle": "Leave Home Hub",
+      "exitKioskModeMessage": "Do you want to leave Home Hub?\n\nThis will close the application.",
       "exit": "Exit",
       "info": "Info",
-      "kioskModeDisabled": "Kiosk mode disabled",
+      "kioskModeDisabled": "The lock is off",
       "unableToExit": "Unable to exit: {{error}}",
       "removeDeviceOwnerTitle": "Remove Device Owner",
-      "removeDeviceOwnerMessage": "WARNING: This will remove Device Owner privileges.\n\nYou will lose:\n• Full kiosk mode\n• Navigation blocking\n• Lock protection\n\nAll settings will be reset.\n\nContinue?",
+      "removeDeviceOwnerMessage": "WARNING: This will remove Device Owner privileges.\n\nYou will lose:\n• The full lock\n• Navigation blocking\n• Lock protection\n\nAll settings will be reset.\n\nContinue?",
       "remove": "Remove",
       "deviceOwnerRemovedMessage": "Device Owner removed!\n\nYou can now uninstall Home Hub normally.",
       "failedMessage": "Failed: {{error}}",
@@ -1637,20 +1637,21 @@
       "downloading": "Downloading",
       "pleaseWaitDownloading": "Please wait while downloading...",
       "doNotCloseApp": "Do not close the application.",
-      "title": "Settings",
+      "title": "This device",
       "deviceOwnerActive": "Device Owner Active",
       "deviceOwnerInactive": "Device Owner Inactive",
       "save": "Save",
       "selectAnApp": "Select an App",
       "tabs": {
-        "general": "General",
-        "dashboard": "Dashboard",
-        "display": "Display",
-        "security": "Security",
-        "advanced": "Advanced"
+        "general": "Pages and apps",
+        "dashboard": "Tiles",
+        "display": "Screen",
+        "security": "Lock",
+        "advanced": "More",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "PIN required",
-      "pinRequiredMessage": "Set the PIN in General > Password before saving. It protects the way out of kiosk mode.",
+      "pinRequiredMessage": "Set the PIN in Pages and apps > Password before saving. It protects the way out of Home Hub.",
       "goToGeneral": "Go to General",
       "configUpdatedTitle": "Configuration updated",
       "configUpdatedMessage": "FreeKiosk Cloud pushed a new configuration while this screen was open, so the values shown here are out of date.",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "Open settings",
       "allFilesCancel": "Cancel",
       "allFilesUnavailableTitle": "File outside Home Hub's folder",
-      "allFilesUnavailableMessage": "This version of Home Hub cannot read files outside its own folder. Copy the file to Android/data/com.freekiosk/files/ on the device, or choose it with \"Choose a local HTML file\".",
+      "allFilesUnavailableMessage": "This version of Home Hub cannot read files outside its own folder. Copy the file to Android/data/io.github.phoenixdatasolutions.homehub/files/ on the device, or choose it with \"Choose a local HTML file\".",
       "passwordNotSavedTitle": "Password not saved",
       "basicAuthNotSavedMessage": "The HTTP Basic Auth password could not be written to secure storage on this device. Every other setting on this screen was saved. This happens on firmwares whose Android Keystore is broken.",
       "downloadProgress": "{{percent}}% ({{done}} / {{total}} MB)",

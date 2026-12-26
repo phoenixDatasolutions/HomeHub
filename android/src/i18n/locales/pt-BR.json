@@ -113,7 +113,7 @@
       "dashboardModeHint": "Substituir a URL única por um painel com várias URLs",
       "dashboardActive": "O modo Painel está ativo. Configure os blocos na aba Painel.",
       "placeholder": "https://exemplo.com",
-      "hint": "Exemplo: https://www.freekiosk.app",
+      "hint": "Exemplo: https://www.example.com",
       "pickLocalFile": "Escolher um arquivo HTML local",
       "pickLocalFileHint": "O arquivo é lido onde está, então uma página que outro app reescreve é exibida atualizada. Imagens e scripts ao lado dele não carregam: use um arquivo autônomo ou digite um endereço file:// para uma pasta.",
       "httpWarning": "SEGURANÇA: esta URL usa HTTP (sem criptografia).\nSeus dados podem ser interceptados. Use HTTPS."
@@ -242,7 +242,7 @@
       "windowTitle": "Impressão da janela",
       "silentTitle": "Impressão silenciosa",
       "silentEnable": "Ativar impressão silenciosa",
-      "silentEnableHint": "Permitir que as páginas web imprimam em uma impressora USB ESC/POS sem nenhuma caixa de diálogo, via window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Permitir que as páginas web imprimam em uma impressora USB ESC/POS sem nenhuma caixa de diálogo, via window.HomeHub.silentPrinter",
       "silentWindowPrint": "Enviar window.print() para esta impressora",
       "silentWindowPrintHint": "Páginas que chamam window.print(), ou imprimem um quadro oculto como faz o react-to-print, imprimem aqui sem caixa de diálogo. Tem prioridade sobre a impressão da janela."
     },
@@ -766,7 +766,7 @@
       "successTitle": "Sucesso",
       "successEnabled": "O serviço de acessibilidade foi ativado automaticamente via Device Owner.",
       "permissionRequiredTitle": "Permissão necessária",
-      "permissionRequiredMessage": "Para ativar automaticamente o serviço de acessibilidade, a permissão WRITE_SECURE_SETTINGS precisa ser concedida via ADB (configuração única):\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nOu toque em \"Abrir configurações de acessibilidade\" abaixo para ativá-lo manualmente.",
+      "permissionRequiredMessage": "Para ativar automaticamente o serviço de acessibilidade, a permissão WRITE_SECURE_SETTINGS precisa ser concedida via ADB (configuração única):\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nOu toque em \"Abrir configurações de acessibilidade\" abaixo para ativá-lo manualmente.",
       "failedEnable": "Não foi possível ativar via Device Owner"
     },
     "androidSettings": {
@@ -1506,11 +1506,11 @@
       "cut": "Cortar papel",
       "cutHint": "Cortar automaticamente após cada impressão (não afeta impressoras sem guilhotina)",
       "restrictOrigins": "Restringir impressão por origem",
-      "restrictOriginsHint": "Só as páginas das origens que você listar podem usar window.FreeKiosk.silentPrinter",
+      "restrictOriginsHint": "Só as páginas das origens que você listar podem usar window.HomeHub.silentPrinter",
       "noOrigins": "Nenhuma origem permitida",
       "noOriginsHint": "Nenhuma página pode imprimir até você adicionar uma",
       "printTestPage": "Imprimir página de teste",
-      "info": "As páginas web imprimem silenciosamente chamando window.FreeKiosk.silentPrinter.print() ou printImage(). print() monta a página de forma que um pixel CSS seja um ponto.\n\nPor padrão, window.print() abre a caixa de impressão do Android quando a Impressão da janela está ativada, e não faz nada caso contrário. Com “Enviar window.print() para esta impressora” ativado, ele imprime sem caixa de diálogo na impressora ESC/POS.\n\nPara um acesso que sobreviva às reinicializações: conecte a impressora, escolha Home Hub e marque \"Sempre abrir\". O botão acima só concede acesso até a impressora ser desconectada, e o modo de tarefa bloqueada suprime essa caixa de diálogo por completo.\n\nImpressoras que expõem uma interface USB específica do fabricante em vez da classe padrão de impressora ainda imprimem, mas não conseguem informar o nível de papel."
+      "info": "As páginas web imprimem silenciosamente chamando window.HomeHub.silentPrinter.print() ou printImage(). print() monta a página de forma que um pixel CSS seja um ponto.\n\nPor padrão, window.print() abre a caixa de impressão do Android quando a Impressão da janela está ativada, e não faz nada caso contrário. Com “Enviar window.print() para esta impressora” ativado, ele imprime sem caixa de diálogo na impressora ESC/POS.\n\nPara um acesso que sobreviva às reinicializações: conecte a impressora, escolha Home Hub e marque \"Sempre abrir\". O botão acima só concede acesso até a impressora ser desconectada, e o modo de tarefa bloqueada suprime essa caixa de diálogo por completo.\n\nImpressoras que expõem uma interface USB específica do fabricante em vez da classe padrão de impressora ainda imprimem, mas não conseguem informar o nível de papel."
     }
   },
   "screens": {
@@ -1647,7 +1647,8 @@
         "dashboard": "Painel",
         "display": "Tela",
         "security": "Segurança",
-        "advanced": "Avançado"
+        "advanced": "Avançado",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "PIN necessário",
       "pinRequiredMessage": "Defina o PIN em Geral > Senha antes de salvar. Ele protege a saída do modo quiosque.",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "Abrir configurações",
       "allFilesCancel": "Cancelar",
       "allFilesUnavailableTitle": "Arquivo fora da pasta do Home Hub",
-      "allFilesUnavailableMessage": "Esta versão do Home Hub não consegue ler arquivos fora da sua própria pasta. Copie o arquivo para Android/data/com.freekiosk/files/ no dispositivo ou escolha-o com \"Escolher um arquivo HTML local\".",
+      "allFilesUnavailableMessage": "Esta versão do Home Hub não consegue ler arquivos fora da sua própria pasta. Copie o arquivo para Android/data/io.github.phoenixdatasolutions.homehub/files/ no dispositivo ou escolha-o com \"Escolher um arquivo HTML local\".",
       "passwordNotSavedTitle": "Senha não salva",
       "basicAuthNotSavedMessage": "Não foi possível gravar a senha do HTTP Basic Auth no armazenamento seguro deste dispositivo. Todas as outras configurações desta tela foram salvas. Isso acontece em firmwares com o Android Keystore com defeito.",
       "downloadProgress": "{{percent}}% ({{done}} / {{total}} MB)",

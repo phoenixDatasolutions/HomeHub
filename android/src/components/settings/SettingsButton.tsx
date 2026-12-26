@@ -34,54 +34,44 @@ const SettingsButton: React.FC<SettingsButtonProps> = ({
   fullWidth = true,
   hasTVPreferredFocus = false,
 }) => {
-  const { Colors, pick } = useTheme();
+  const { Colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
+  // Home Hub: the one important button is blue, the others are quiet, as on the pages of the hub
   const getBackgroundColor = () => {
-    if (disabled) return Colors.textDisabled;
+    if (disabled) return Colors.borderLight;
     switch (variant) {
-      case 'primary': return Colors.primary;
-      // Dark theme: the light grey-blue of the secondary text would leave the white label unreadable
-      case 'secondary': return pick(Colors.textSecondary, Colors.border);
-      case 'success': return Colors.success;
-      case 'warning': return Colors.warning;
-      case 'danger': return Colors.error;
-      case 'outline': return 'transparent';
+      case 'secondary':
+      case 'outline': return Colors.primaryLight;
+      case 'warning': return Colors.warningLight;
+      case 'danger': return Colors.errorLight;
       default: return Colors.primary;
     }
   };
 
-  const getBorderColor = () => {
-    if (disabled) return Colors.textDisabled;
+  const getTextColor = () => {
+    if (disabled) return Colors.textHint;
     switch (variant) {
-      case 'outline': return Colors.border;
-      case 'primary': return Colors.primaryDark;
-      case 'success': return Colors.successDark;
+      case 'secondary':
+      case 'outline': return Colors.primaryDark;
       case 'warning': return Colors.warningDark;
       case 'danger': return Colors.errorDark;
-      default: return getBackgroundColor();
+      default: return Colors.textOnPrimary;
     }
-  };
-
-  const getTextColor = () => {
-    if (variant === 'outline') {
-      return disabled ? Colors.textDisabled : Colors.textSecondary;
-    }
-    return Colors.textOnPrimary;
   };
 
   const getPadding = () => {
     switch (size) {
       case 'small': return { paddingVertical: 8, paddingHorizontal: 12 };
-      case 'large': return { paddingVertical: 18, paddingHorizontal: 24 };
-      default: return { paddingVertical: 15, paddingHorizontal: 20 };
+      case 'large': return { paddingVertical: 15, paddingHorizontal: 24 };
+      default: return { paddingVertical: 12, paddingHorizontal: 20 };
     }
   };
 
   const getFontSize = () => {
     switch (size) {
       case 'small': return 14;
-      case 'large': return 20;
-      default: return 18;
+      case 'large': return 18;
+      default: return 16;
     }
   };
 
@@ -91,11 +81,9 @@ const SettingsButton: React.FC<SettingsButtonProps> = ({
         styles.button,
         {
           backgroundColor: getBackgroundColor(),
-          borderColor: getBorderColor(),
           ...getPadding(),
         },
         fullWidth && styles.fullWidth,
-        variant !== 'outline' && styles.shadow,
         style,
       ]}
       onPress={onPress}
@@ -117,23 +105,16 @@ const SettingsButton: React.FC<SettingsButtonProps> = ({
   );
 };
 
-const makeStyles = ({ Colors }: ThemeTokens) => StyleSheet.create({
+const makeStyles = (_: ThemeTokens) => StyleSheet.create({
   button: {
     borderRadius: Spacing.buttonRadius,
-    borderWidth: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.sm,
   },
   fullWidth: {
     width: '100%',
-  },
-  shadow: {
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
   },
   content: {
     flexDirection: 'row',
@@ -144,7 +125,7 @@ const makeStyles = ({ Colors }: ThemeTokens) => StyleSheet.create({
     marginRight: 8,
   },
   text: {
-    fontWeight: 'bold',
+    fontWeight: '600',
     textAlign: 'center',
   },
 });

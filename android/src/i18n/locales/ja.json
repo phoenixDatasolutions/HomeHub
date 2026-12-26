@@ -113,7 +113,7 @@
       "dashboardModeHint": "単一の URL の代わりに、複数 URL のダッシュボードを表示します",
       "dashboardActive": "ダッシュボードモードが有効です。タイルは「ダッシュボード」タブで設定してください。",
       "placeholder": "https://example.com",
-      "hint": "例：https://www.freekiosk.app",
+      "hint": "例：https://www.example.com",
       "pickLocalFile": "ローカルの HTML ファイルを選択",
       "pickLocalFileHint": "ファイルは元の場所から直接読み込まれるため、別のアプリが書き換えたページも最新の状態で表示されます。ファイルの隣にある画像やスクリプトは読み込まれません。1 つで完結するファイルを使うか、フォルダーを指す file:// アドレスを入力してください。",
       "httpWarning": "セキュリティ警告：この URL は HTTP（暗号化なし）を使用しています。\n通信内容が傍受されるおそれがあります。代わりに HTTPS を使用してください。"
@@ -242,7 +242,7 @@
       "windowTitle": "ウィンドウ印刷",
       "silentTitle": "サイレント印刷",
       "silentEnable": "サイレント印刷を有効にする",
-      "silentEnableHint": "ダイアログを表示せずに、ウェブページから USB の ESC/POS プリンターへ window.FreeKiosk.silentPrinter 経由で印刷できるようにします",
+      "silentEnableHint": "ダイアログを表示せずに、ウェブページから USB の ESC/POS プリンターへ window.HomeHub.silentPrinter 経由で印刷できるようにします",
       "silentWindowPrint": "window.print() をこのプリンターに送信",
       "silentWindowPrintHint": "window.print() を呼び出すページや、react-to-print のように非表示フレームを印刷するページは、ダイアログなしでここに印刷されます。ウィンドウ印刷より優先されます。"
     },
@@ -766,7 +766,7 @@
       "successTitle": "完了",
       "successEnabled": "Device Owner 経由で、ユーザー補助サービスを自動で有効にしました。",
       "permissionRequiredTitle": "権限が必要です",
-      "permissionRequiredMessage": "ユーザー補助サービスを自動で有効にするには、ADB で WRITE_SECURE_SETTINGS 権限を付与する必要があります（最初に 1 回だけ）：\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nまたは、下の「ユーザー補助の設定を開く」をタップして、手動で有効にしてください。",
+      "permissionRequiredMessage": "ユーザー補助サービスを自動で有効にするには、ADB で WRITE_SECURE_SETTINGS 権限を付与する必要があります（最初に 1 回だけ）：\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nまたは、下の「ユーザー補助の設定を開く」をタップして、手動で有効にしてください。",
       "failedEnable": "Device Owner 経由で有効にできませんでした"
     },
     "androidSettings": {
@@ -1506,11 +1506,11 @@
       "cut": "用紙をカット",
       "cutHint": "各印刷ジョブの後に、自動でカットします（カッターのないプリンターには影響しません）",
       "restrictOrigins": "オリジンで印刷を制限",
-      "restrictOriginsHint": "登録したオリジンのページだけが、window.FreeKiosk.silentPrinter を使用できます",
+      "restrictOriginsHint": "登録したオリジンのページだけが、window.HomeHub.silentPrinter を使用できます",
       "noOrigins": "許可されたオリジンはありません",
       "noOriginsHint": "オリジンを追加するまで、どのページも印刷できません",
       "printTestPage": "テストページを印刷",
-      "info": "ウェブページは、window.FreeKiosk.silentPrinter.print() または printImage() を呼び出すと、サイレントで印刷されます。print() は、CSS の 1 ピクセルが 1 ドットになるようにページをレイアウトします。\n\n初期設定では、ウィンドウ印刷が有効なとき window.print() は Android の印刷ダイアログを開き、無効なときは何もしません。「window.print() をこのプリンターに送信」をオンにすると、代わりにダイアログなしで ESC/POS プリンターに印刷します。\n\n再起動後もアクセスを維持するには、プリンターを接続し、Home Hub を選択して「常に開く」にチェックを入れてください。上のボタンは、プリンターが取り外されるまでの間だけアクセスを許可し、ロックタスクモードではそのダイアログ自体が表示されません。\n\n標準のプリンタークラスではなく、ベンダー固有の USB インターフェースを持つプリンターも印刷はできますが、用紙の残量は報告できません。"
+      "info": "ウェブページは、window.HomeHub.silentPrinter.print() または printImage() を呼び出すと、サイレントで印刷されます。print() は、CSS の 1 ピクセルが 1 ドットになるようにページをレイアウトします。\n\n初期設定では、ウィンドウ印刷が有効なとき window.print() は Android の印刷ダイアログを開き、無効なときは何もしません。「window.print() をこのプリンターに送信」をオンにすると、代わりにダイアログなしで ESC/POS プリンターに印刷します。\n\n再起動後もアクセスを維持するには、プリンターを接続し、Home Hub を選択して「常に開く」にチェックを入れてください。上のボタンは、プリンターが取り外されるまでの間だけアクセスを許可し、ロックタスクモードではそのダイアログ自体が表示されません。\n\n標準のプリンタークラスではなく、ベンダー固有の USB インターフェースを持つプリンターも印刷はできますが、用紙の残量は報告できません。"
     }
   },
   "screens": {
@@ -1647,7 +1647,8 @@
         "dashboard": "ダッシュボード",
         "display": "表示",
         "security": "セキュリティ",
-        "advanced": "詳細設定"
+        "advanced": "詳細設定",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "PIN が必要です",
       "pinRequiredMessage": "保存する前に、「一般」>「パスワード」で PIN を設定してください。PIN は、キオスクモードから抜ける手段を保護します。",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "設定を開く",
       "allFilesCancel": "キャンセル",
       "allFilesUnavailableTitle": "Home Hub のフォルダーの外のファイル",
-      "allFilesUnavailableMessage": "このバージョンの Home Hub は、専用のフォルダーの外にあるファイルを読み取れません。ファイルを端末の Android/data/com.freekiosk/files/ にコピーするか、「ローカルの HTML ファイルを選択」で選んでください。",
+      "allFilesUnavailableMessage": "このバージョンの Home Hub は、専用のフォルダーの外にあるファイルを読み取れません。ファイルを端末の Android/data/io.github.phoenixdatasolutions.homehub/files/ にコピーするか、「ローカルの HTML ファイルを選択」で選んでください。",
       "passwordNotSavedTitle": "パスワードが保存されていません",
       "basicAuthNotSavedMessage": "この端末の安全なストレージに、HTTP Basic 認証のパスワードを書き込めませんでした。この画面のほかの設定は、すべて保存されました。これは、Android Keystore が壊れているファームウェアで起こります。",
       "downloadProgress": "{{percent}}%（{{done}} / {{total}} MB）",

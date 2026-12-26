@@ -51,7 +51,7 @@ const SettingsSwitch: React.FC<SettingsSwitchProps> = ({
         focusable={!Platform.isTV}
         pointerEvents={Platform.isTV ? 'none' : 'auto'}
         trackColor={{ false: Colors.switchTrackOff, true: Colors.switchTrackOn }}
-        thumbColor={value ? Colors.primary : Colors.switchThumbOff}
+        thumbColor={value ? Colors.textOnPrimary : Colors.switchThumbOff}
       />
     </Container>
   );

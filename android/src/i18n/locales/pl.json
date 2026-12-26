@@ -113,7 +113,7 @@
       "dashboardModeHint": "Zastąp pojedynczy URL pulpitem z wieloma adresami URL",
       "dashboardActive": "Tryb pulpitu jest aktywny. Skonfiguruj kafelki na karcie Pulpit.",
       "placeholder": "https://example.com",
-      "hint": "Przykład: https://www.freekiosk.app",
+      "hint": "Przykład: https://www.example.com",
       "pickLocalFile": "Wybierz lokalny plik HTML",
       "pickLocalFileHint": "Plik jest odczytywany tam, gdzie się znajduje, więc strona przepisywana przez inną aplikację jest zawsze aktualna. Obrazy i skrypty obok niego nie są ładowane: użyj jednego samodzielnego pliku lub wpisz adres file:// dla folderu.",
       "httpWarning": "BEZPIECZEŃSTWO: ten URL używa HTTP (bez szyfrowania).\nDane mogą zostać przechwycone. Użyj HTTPS."
@@ -242,7 +242,7 @@
       "windowTitle": "Drukowanie okna",
       "silentTitle": "Ciche drukowanie",
       "silentEnable": "Włącz ciche drukowanie",
-      "silentEnableHint": "Pozwól stronom WWW drukować na drukarce USB ESC/POS bez okna dialogowego, przez window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Pozwól stronom WWW drukować na drukarce USB ESC/POS bez okna dialogowego, przez window.HomeHub.silentPrinter",
       "silentWindowPrint": "Wysyłaj window.print() do tej drukarki",
       "silentWindowPrintHint": "Strony, które wywołują window.print() lub drukują ukrytą ramkę, tak jak react-to-print, drukują tutaj bez okna dialogowego. Ma pierwszeństwo przed drukowaniem okna."
     },
@@ -766,7 +766,7 @@
       "successTitle": "Gotowe",
       "successEnabled": "Usługa ułatwień dostępu została automatycznie włączona przez Device Owner.",
       "permissionRequiredTitle": "Wymagane uprawnienie",
-      "permissionRequiredMessage": "Aby automatycznie włączyć usługę ułatwień dostępu, należy przyznać uprawnienie WRITE_SECURE_SETTINGS przez ADB (jednorazowa konfiguracja):\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nMożna też dotknąć poniżej „Otwórz ustawienia ułatwień dostępu”, aby włączyć ją ręcznie.",
+      "permissionRequiredMessage": "Aby automatycznie włączyć usługę ułatwień dostępu, należy przyznać uprawnienie WRITE_SECURE_SETTINGS przez ADB (jednorazowa konfiguracja):\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nMożna też dotknąć poniżej „Otwórz ustawienia ułatwień dostępu”, aby włączyć ją ręcznie.",
       "failedEnable": "Nie udało się włączyć przez Device Owner"
     },
     "androidSettings": {
@@ -1508,11 +1508,11 @@
       "cut": "Obcinaj papier",
       "cutHint": "Automatycznie obcinaj po każdym zadaniu drukowania (nie dotyczy drukarek bez obcinarki)",
       "restrictOrigins": "Ogranicz drukowanie według źródła",
-      "restrictOriginsHint": "Tylko strony z wymienionych źródeł mogą używać window.FreeKiosk.silentPrinter",
+      "restrictOriginsHint": "Tylko strony z wymienionych źródeł mogą używać window.HomeHub.silentPrinter",
       "noOrigins": "Brak dozwolonych źródeł",
       "noOriginsHint": "Żadna strona nie może drukować, dopóki nie dodasz źródła",
       "printTestPage": "Drukuj stronę testową",
-      "info": "Strony WWW drukują po cichu, wywołując window.FreeKiosk.silentPrinter.print() lub printImage(). print() układa stronę tak, że jeden piksel CSS to jeden punkt.\n\nDomyślnie window.print() otwiera okno drukowania Androida, gdy włączone jest drukowanie okna, a w przeciwnym razie nic nie robi. Gdy włączona jest opcja „Wysyłaj window.print() do tej drukarki”, drukuje zamiast tego bez okna na drukarce ESC/POS.\n\nAby dostęp był zachowany po ponownym uruchomieniu: podłącz drukarkę, a następnie wybierz Home Hub i zaznacz „Zawsze otwieraj”. Przycisk powyżej przyznaje dostęp tylko do odłączenia drukarki, a tryb lock task całkowicie blokuje to okno dialogowe.\n\nDrukarki udostępniające interfejs USB specyficzny dla producenta zamiast standardowej klasy drukarki nadal drukują, ale nie mogą zgłaszać poziomu papieru."
+      "info": "Strony WWW drukują po cichu, wywołując window.HomeHub.silentPrinter.print() lub printImage(). print() układa stronę tak, że jeden piksel CSS to jeden punkt.\n\nDomyślnie window.print() otwiera okno drukowania Androida, gdy włączone jest drukowanie okna, a w przeciwnym razie nic nie robi. Gdy włączona jest opcja „Wysyłaj window.print() do tej drukarki”, drukuje zamiast tego bez okna na drukarce ESC/POS.\n\nAby dostęp był zachowany po ponownym uruchomieniu: podłącz drukarkę, a następnie wybierz Home Hub i zaznacz „Zawsze otwieraj”. Przycisk powyżej przyznaje dostęp tylko do odłączenia drukarki, a tryb lock task całkowicie blokuje to okno dialogowe.\n\nDrukarki udostępniające interfejs USB specyficzny dla producenta zamiast standardowej klasy drukarki nadal drukują, ale nie mogą zgłaszać poziomu papieru."
     }
   },
   "screens": {
@@ -1649,7 +1649,8 @@
         "dashboard": "Pulpit",
         "display": "Wyświetlanie",
         "security": "Bezpieczeństwo",
-        "advanced": "Zaawansowane"
+        "advanced": "Zaawansowane",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "Wymagany PIN",
       "pinRequiredMessage": "Przed zapisaniem ustaw PIN w Ogólne > Hasło. Chroni on wyjście z trybu kiosku.",
@@ -1665,7 +1666,7 @@
       "allFilesOpenSettings": "Otwórz ustawienia",
       "allFilesCancel": "Anuluj",
       "allFilesUnavailableTitle": "Plik poza folderem Home Hub",
-      "allFilesUnavailableMessage": "Ta wersja Home Hub nie może odczytywać plików spoza własnego folderu. Skopiuj plik do Android/data/com.freekiosk/files/ na urządzeniu lub wybierz go przez „Wybierz lokalny plik HTML”.",
+      "allFilesUnavailableMessage": "Ta wersja Home Hub nie może odczytywać plików spoza własnego folderu. Skopiuj plik do Android/data/io.github.phoenixdatasolutions.homehub/files/ na urządzeniu lub wybierz go przez „Wybierz lokalny plik HTML”.",
       "passwordNotSavedTitle": "Hasło nie zostało zapisane",
       "basicAuthNotSavedMessage": "Nie udało się zapisać hasła HTTP Basic Auth w bezpiecznej pamięci tego urządzenia. Wszystkie pozostałe ustawienia na tym ekranie zostały zapisane. Zdarza się to w oprogramowaniu, w którym Android Keystore jest uszkodzony.",
       "downloadProgress": "{{percent}}% ({{done}} / {{total}} MB)",

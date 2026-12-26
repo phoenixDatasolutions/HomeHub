@@ -15,6 +15,10 @@ import { ApiService } from './utils/ApiService';
 const Hub = NativeModules.HomeHub;
 const START = '@homehub_start';
 
+/** The group of settings a page of the hub asked for. KioskScreen takes it along when it opens them. */
+let group: string | undefined;
+export const askedGroup = (): string | undefined => { const g = group; group = undefined; return g; };
+
 /** Is this a page of the hub on this device? */
 export const isHubPage = (url: string | null | undefined): boolean => /^http:\/\/127\.0\.0\.1:8090(\/|$)/.test(url ?? '');
 export const hubPath = (url: string): string => url.replace(/^http:\/\/[^/]+/, '').split(/[?#]/)[0] || '/';
@@ -74,7 +78,8 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
   };
   useEffect(() => {
     begin();
-    const asked = DeviceEventEmitter.addListener('homehub', (e: { what: string; on: boolean }) => {
+    const asked = DeviceEventEmitter.addListener('homehub', (e: { what: string; on: boolean; text?: string }) => {
+      if (e.what === 'settings') group = e.text;
       if (e.what === 'camera') camera(e.on).catch(() => {});
     });
     const looks = DeviceEventEmitter.addListener('onCameraStreamState', (e: { streaming: boolean }) => setSeen(e.streaming));
@@ -111,7 +116,12 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
           allowsProtectedMedia
           setSupportMultipleWindows={false}
           onMessage={(e) => {
-            try { setVideo(JSON.parse(e.nativeEvent.data).view === true); } catch {}
+            try {
+              const told = JSON.parse(e.nativeEvent.data);
+              if ('view' in told) setVideo(told.view === true);
+              // light, dark or automatic: chosen once, in the settings of the hub
+              if (told.theme) StorageService.saveAppTheme(told.theme === 'auto' ? 'system' : told.theme).catch(() => {});
+            } catch {}
           }}
           onRenderProcessGone={() => setLives((n) => n + 1)}
         />

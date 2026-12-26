@@ -464,10 +464,7 @@ const AdvancedTab: React.FC<AdvancedTabProps> = ({
       {/* Certificates trusted in advance by fingerprint - WebView only */}
       {displayMode === 'webview' && <TrustedCertificatesSection />}
       
-      {/* Home Hub: the REST API is the hub's own way to this device, so there is nothing to set */}
-
-      {/* MQTT - Home Assistant Integration */}
-      <MqttSettingsSection />
+      {/* Home Hub: everything for Home Assistant is on a page of its own */}
 
       {/* Scheduled reboot (#312) - Device Owner only, shown disabled otherwise */}
       <ScheduledRebootSection isDeviceOwner={isDeviceOwner} />
@@ -825,8 +822,8 @@ const makeStyles = ({ Colors, Typography, pick }: ThemeTokens) => StyleSheet.cre
     borderColor: Colors.border,
   },
   betaToggleActive: {
-    backgroundColor: pick('#E8F5E9', Colors.successLight),
-    borderColor: pick('#4CAF50', Colors.success),
+    backgroundColor: Colors.successLight,
+    borderColor: Colors.success,
   },
   betaToggleText: {
     ...Typography.label,
@@ -834,7 +831,7 @@ const makeStyles = ({ Colors, Typography, pick }: ThemeTokens) => StyleSheet.cre
     color: Colors.textHint,
   },
   betaToggleTextActive: {
-    color: pick('#2E7D32', Colors.successDark),
+    color: Colors.successDark,
   },
 });
 

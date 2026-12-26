@@ -254,7 +254,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 username = if (configMap.hasKey("username")) configMap.getString("username") else null,
                 password = if (configMap.hasKey("password")) configMap.getString("password") else null,
                 clientId = if (configMap.hasKey("clientId")) configMap.getString("clientId") else null,
-                baseTopic = if (configMap.hasKey("baseTopic")) configMap.getString("baseTopic") ?: "freekiosk" else "freekiosk",
+                baseTopic = if (configMap.hasKey("baseTopic")) configMap.getString("baseTopic") ?: "homehub" else "homehub",
                 discoveryPrefix = if (configMap.hasKey("discoveryPrefix")) configMap.getString("discoveryPrefix") ?: "homeassistant" else "homeassistant",
                 statusInterval = if (configMap.hasKey("statusInterval")) configMap.getInt("statusInterval").toLong() else 30000L,
                 allowControl = if (configMap.hasKey("allowControl")) configMap.getBoolean("allowControl") else true,
@@ -673,7 +673,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
         // Device
         val deviceStatus = JSONObject().apply {
             put("ip", getLocalIpAddress())
-            put("hostname", "freekiosk")
+            put("hostname", "homehub")
             put("version", com.freekiosk.BuildConfig.VERSION_NAME)
             val dpm = reactContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
             put("isDeviceOwner", dpm.isDeviceOwnerApp(reactContext.packageName))

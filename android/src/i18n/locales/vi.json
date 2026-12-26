@@ -113,7 +113,7 @@
       "dashboardModeHint": "Thay một URL đơn bằng bảng điều khiển gồm nhiều URL",
       "dashboardActive": "Chế độ bảng điều khiển đang bật. Cấu hình các ô trong tab Bảng điều khiển.",
       "placeholder": "https://example.com",
-      "hint": "Ví dụ: https://www.freekiosk.app",
+      "hint": "Ví dụ: https://www.example.com",
       "pickLocalFile": "Chọn tệp HTML trên máy",
       "pickLocalFileHint": "Tệp được đọc ngay tại chỗ, nên trang mà ứng dụng khác ghi lại sẽ luôn hiện bản mới. Ảnh và script nằm cạnh tệp không tải được: hãy dùng một tệp tự chứa đủ, hoặc gõ địa chỉ file:// trỏ tới thư mục.",
       "httpWarning": "BẢO MẬT: URL này dùng HTTP (không mã hóa).\nDữ liệu có thể bị chặn bắt. Hãy dùng HTTPS thay thế."
@@ -242,7 +242,7 @@
       "windowTitle": "In bằng window.print()",
       "silentTitle": "In im lặng",
       "silentEnable": "Bật in im lặng",
-      "silentEnableHint": "Cho phép trang web in tới máy in USB ESC/POS mà không hiện hộp thoại, thông qua window.FreeKiosk.silentPrinter",
+      "silentEnableHint": "Cho phép trang web in tới máy in USB ESC/POS mà không hiện hộp thoại, thông qua window.HomeHub.silentPrinter",
       "silentWindowPrint": "Gửi window.print() tới máy in này",
       "silentWindowPrintHint": "Các trang gọi window.print(), hoặc in một frame ẩn như react-to-print, sẽ in tại đây mà không hiện hộp thoại. Được ưu tiên hơn tính năng in bằng window.print()."
     },
@@ -766,7 +766,7 @@
       "successTitle": "Thành công",
       "successEnabled": "Đã tự động bật dịch vụ trợ năng thông qua Device Owner.",
       "permissionRequiredTitle": "Cần cấp quyền",
-      "permissionRequiredMessage": "Để tự động bật dịch vụ trợ năng, cần cấp quyền WRITE_SECURE_SETTINGS qua ADB (chỉ cần thiết lập một lần):\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\nHoặc chạm \"Mở cài đặt trợ năng\" bên dưới để bật thủ công.",
+      "permissionRequiredMessage": "Để tự động bật dịch vụ trợ năng, cần cấp quyền WRITE_SECURE_SETTINGS qua ADB (chỉ cần thiết lập một lần):\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\nHoặc chạm \"Mở cài đặt trợ năng\" bên dưới để bật thủ công.",
       "failedEnable": "Không thể bật thông qua Device Owner"
     },
     "androidSettings": {
@@ -1506,11 +1506,11 @@
       "cut": "Cắt giấy",
       "cutHint": "Tự động cắt sau mỗi lệnh in (không ảnh hưởng đến máy in không có bộ phận cắt)",
       "restrictOrigins": "Giới hạn in theo nguồn gốc",
-      "restrictOriginsHint": "Chỉ các trang thuộc nguồn gốc được liệt kê mới có thể dùng window.FreeKiosk.silentPrinter",
+      "restrictOriginsHint": "Chỉ các trang thuộc nguồn gốc được liệt kê mới có thể dùng window.HomeHub.silentPrinter",
       "noOrigins": "Chưa cho phép nguồn gốc nào",
       "noOriginsHint": "Không trang nào có thể in cho đến khi thêm một nguồn gốc",
       "printTestPage": "In trang thử",
-      "info": "Trang web in im lặng bằng cách gọi window.FreeKiosk.silentPrinter.print() hoặc printImage(). print() dàn trang sao cho một pixel CSS tương ứng một chấm.\n\nwindow.print() không bị ảnh hưởng: hàm này mở hộp thoại in của Android khi bật In bằng window.print(), và không làm gì nếu tắt.\n\nĐể quyền truy cập được giữ sau khi khởi động lại: cắm máy in vào, rồi chọn Home Hub và đánh dấu \"Luôn mở\". Nút phía trên chỉ cấp quyền truy cập cho đến khi rút máy in, và chế độ lock task chặn hoàn toàn hộp thoại đó.\n\nMáy in cung cấp giao diện USB riêng của nhà sản xuất thay vì lớp máy in chuẩn vẫn in được, nhưng không thể báo cáo mức giấy."
+      "info": "Trang web in im lặng bằng cách gọi window.HomeHub.silentPrinter.print() hoặc printImage(). print() dàn trang sao cho một pixel CSS tương ứng một chấm.\n\nwindow.print() không bị ảnh hưởng: hàm này mở hộp thoại in của Android khi bật In bằng window.print(), và không làm gì nếu tắt.\n\nĐể quyền truy cập được giữ sau khi khởi động lại: cắm máy in vào, rồi chọn Home Hub và đánh dấu \"Luôn mở\". Nút phía trên chỉ cấp quyền truy cập cho đến khi rút máy in, và chế độ lock task chặn hoàn toàn hộp thoại đó.\n\nMáy in cung cấp giao diện USB riêng của nhà sản xuất thay vì lớp máy in chuẩn vẫn in được, nhưng không thể báo cáo mức giấy."
     }
   },
   "screens": {
@@ -1647,7 +1647,8 @@
         "dashboard": "Bảng điều khiển",
         "display": "Hiển thị",
         "security": "Bảo mật",
-        "advanced": "Nâng cao"
+        "advanced": "Nâng cao",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "Cần có mã PIN",
       "pinRequiredMessage": "Hãy đặt mã PIN trong Chung > Mật khẩu trước khi lưu. Mã này bảo vệ lối thoát khỏi chế độ kiosk.",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "Mở cài đặt",
       "allFilesCancel": "Huỷ",
       "allFilesUnavailableTitle": "Tệp nằm ngoài thư mục của Home Hub",
-      "allFilesUnavailableMessage": "Phiên bản Home Hub này không đọc được tệp ngoài thư mục riêng. Hãy chép tệp vào Android/data/com.freekiosk/files/ trên thiết bị, hoặc chọn bằng \"Chọn tệp HTML trên máy\".",
+      "allFilesUnavailableMessage": "Phiên bản Home Hub này không đọc được tệp ngoài thư mục riêng. Hãy chép tệp vào Android/data/io.github.phoenixdatasolutions.homehub/files/ trên thiết bị, hoặc chọn bằng \"Chọn tệp HTML trên máy\".",
       "passwordNotSavedTitle": "Chưa lưu mật khẩu",
       "basicAuthNotSavedMessage": "Không thể ghi mật khẩu HTTP Basic Auth vào bộ nhớ bảo mật trên thiết bị này. Mọi cài đặt khác trên màn hình này đã được lưu. Lỗi này xảy ra trên các firmware có Android Keystore bị hỏng.",
       "downloadProgress": "{{percent}}% ({{done}} / {{total}} MB)",

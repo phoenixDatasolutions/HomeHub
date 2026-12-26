@@ -113,7 +113,7 @@
       "dashboardModeHint": "用多 URL 仪表板替代单个 URL",
       "dashboardActive": "仪表板模式已启用。请在“仪表板”选项卡中配置磁贴。",
       "placeholder": "https://example.com",
-      "hint": "示例：https://www.freekiosk.app",
+      "hint": "示例：https://www.example.com",
       "pickLocalFile": "选择本地 HTML 文件",
       "pickLocalFileHint": "文件在原位置读取，因此被其他应用重写的页面会显示最新内容。其旁边的图片和脚本不会加载：请使用单个独立文件，或为文件夹输入 file:// 地址。",
       "httpWarning": "安全提示：此 URL 使用 HTTP（未加密）。\n数据可能被截获。请改用 HTTPS。"
@@ -242,7 +242,7 @@
       "windowTitle": "窗口打印",
       "silentTitle": "静默打印",
       "silentEnable": "启用静默打印",
-      "silentEnableHint": "允许网页通过 window.FreeKiosk.silentPrinter 无对话框地打印到 USB ESC/POS 打印机",
+      "silentEnableHint": "允许网页通过 window.HomeHub.silentPrinter 无对话框地打印到 USB ESC/POS 打印机",
       "silentWindowPrint": "将 window.print() 发送到此打印机",
       "silentWindowPrintHint": "调用 window.print() 或像 react-to-print 那样打印隐藏框架的页面，会无对话框地在此打印。优先于窗口打印。"
     },
@@ -766,7 +766,7 @@
       "successTitle": "成功",
       "successEnabled": "已通过 Device Owner 自动启用无障碍服务。",
       "permissionRequiredTitle": "需要权限",
-      "permissionRequiredMessage": "要自动启用无障碍服务，必须通过 ADB 授予 WRITE_SECURE_SETTINGS 权限（一次性设置）：\n\nadb shell pm grant com.freekiosk android.permission.WRITE_SECURE_SETTINGS\n\n也可以点按下方的“打开无障碍设置”手动启用。",
+      "permissionRequiredMessage": "要自动启用无障碍服务，必须通过 ADB 授予 WRITE_SECURE_SETTINGS 权限（一次性设置）：\n\nadb shell pm grant io.github.phoenixdatasolutions.homehub android.permission.WRITE_SECURE_SETTINGS\n\n也可以点按下方的“打开无障碍设置”手动启用。",
       "failedEnable": "无法通过 Device Owner 启用"
     },
     "androidSettings": {
@@ -1506,11 +1506,11 @@
       "cut": "切纸",
       "cutHint": "每个打印作业后自动切纸（对没有切刀的打印机无影响）",
       "restrictOrigins": "按来源限制打印",
-      "restrictOriginsHint": "只有来自所列来源的页面才能使用 window.FreeKiosk.silentPrinter",
+      "restrictOriginsHint": "只有来自所列来源的页面才能使用 window.HomeHub.silentPrinter",
       "noOrigins": "未允许任何来源",
       "noOriginsHint": "添加来源之前，任何页面都无法打印",
       "printTestPage": "打印测试页",
-      "info": "网页通过调用 window.FreeKiosk.silentPrinter.print() 或 printImage() 进行静默打印。print() 会将页面排版为一个 CSS 像素对应一个点。\n\n默认情况下，启用窗口打印时，window.print() 会打开 Android 打印对话框，否则不执行任何操作。开启“将 window.print() 发送到此打印机”后，它会改为无对话框地在 ESC/POS 打印机上打印。\n\n要获得重启后仍然有效的访问权限：插入打印机，然后选择 Home Hub 并勾选“始终打开”。上方按钮授予的访问权限仅在打印机拔出前有效，而 lock task 模式会完全屏蔽该对话框。\n\n使用厂商专用 USB 接口而非标准打印机类的打印机仍可打印，但无法报告纸量。"
+      "info": "网页通过调用 window.HomeHub.silentPrinter.print() 或 printImage() 进行静默打印。print() 会将页面排版为一个 CSS 像素对应一个点。\n\n默认情况下，启用窗口打印时，window.print() 会打开 Android 打印对话框，否则不执行任何操作。开启“将 window.print() 发送到此打印机”后，它会改为无对话框地在 ESC/POS 打印机上打印。\n\n要获得重启后仍然有效的访问权限：插入打印机，然后选择 Home Hub 并勾选“始终打开”。上方按钮授予的访问权限仅在打印机拔出前有效，而 lock task 模式会完全屏蔽该对话框。\n\n使用厂商专用 USB 接口而非标准打印机类的打印机仍可打印，但无法报告纸量。"
     }
   },
   "screens": {
@@ -1647,7 +1647,8 @@
         "dashboard": "仪表板",
         "display": "显示",
         "security": "安全",
-        "advanced": "高级"
+        "advanced": "高级",
+        "assistant": "Home Assistant"
       },
       "pinRequiredTitle": "需要 PIN",
       "pinRequiredMessage": "保存前请在“常规 > 密码”中设置 PIN。它用于保护退出自助终端模式的入口。",
@@ -1663,7 +1664,7 @@
       "allFilesOpenSettings": "打开设置",
       "allFilesCancel": "取消",
       "allFilesUnavailableTitle": "文件位于 Home Hub 文件夹之外",
-      "allFilesUnavailableMessage": "此版本的 Home Hub 无法读取自己文件夹之外的文件。请将文件复制到设备上的 Android/data/com.freekiosk/files/，或使用“选择本地 HTML 文件”选择它。",
+      "allFilesUnavailableMessage": "此版本的 Home Hub 无法读取自己文件夹之外的文件。请将文件复制到设备上的 Android/data/io.github.phoenixdatasolutions.homehub/files/，或使用“选择本地 HTML 文件”选择它。",
       "passwordNotSavedTitle": "密码未保存",
       "basicAuthNotSavedMessage": "无法将 HTTP Basic Auth 密码写入此设备的安全存储。此界面上的其他设置均已保存。这种情况出现在 Android Keystore 损坏的固件上。",
       "downloadProgress": "{{percent}}%（{{done}} / {{total}} MB）",

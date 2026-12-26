@@ -263,7 +263,7 @@ class DeviceControlServiceClass {
 
     return {
       ip,
-      hostname: 'freekiosk',
+      hostname: 'homehub',
       uptime,
       version: this.appVersion,
       isDeviceOwner,

@@ -111,7 +111,7 @@ object IntentUriLauncher {
         val target = intent.component?.packageName ?: intent.`package` ?: resolved?.activityInfo?.packageName
         if (intent.component == null && resolved == null) return noApp()
         if (target == context.packageName) {
-            return failure(ERROR_OWN_APP, "An intent URI cannot open FreeKiosk itself")
+            return failure(ERROR_OWN_APP, "An intent URI cannot open Home Hub itself")
         }
 
         lockTaskRefusal(context, target)?.let { return it }

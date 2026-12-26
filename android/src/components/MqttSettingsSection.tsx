@@ -18,7 +18,7 @@ import SettingsSection from './settings/SettingsSection';
 import SettingsSwitch from './settings/SettingsSwitch';
 import SettingsInput from './settings/SettingsInput';
 import Icon from './Icon';
-import { useThemedStyles, type ThemeTokens } from '../theme';
+import { useTheme, useThemedStyles, type ThemeTokens } from '../theme';
 import { StorageService } from '../utils/storage';
 import { mqttClient } from '../utils/MqttModule';
 import { getSecureMqttPassword, saveSecureMqttPassword } from '../utils/secureStorage';
@@ -34,6 +34,7 @@ interface MqttSettingsSectionProps {
 export const MqttSettingsSection: React.FC<MqttSettingsSectionProps> = ({
   onSettingsChanged,
 }) => {
+  const { Colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { t } = useTranslation();
   const [mqttEnabled, setMqttEnabled] = useState(false);
@@ -42,7 +43,7 @@ export const MqttSettingsSection: React.FC<MqttSettingsSectionProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [clientId, setClientId] = useState('');
-  const [baseTopic, setBaseTopic] = useState('freekiosk');
+  const [baseTopic, setBaseTopic] = useState('homehub');
   const [discoveryPrefix, setDiscoveryPrefix] = useState('homeassistant');
   const [statusInterval, setStatusInterval] = useState('30');
   const [allowControl, setAllowControl] = useState(true);
@@ -585,7 +586,7 @@ export const MqttSettingsSection: React.FC<MqttSettingsSectionProps> = ({
                     style={[styles.connectButton, styles.disconnectButton]}
                     onPress={handleDisconnect}
                   >
-                    <Icon name="lan-disconnect" size={16} color="#FFF" />
+                    <Icon name="lan-disconnect" size={16} color={Colors.textOnPrimary} />
                     <Text style={styles.connectButtonText}>{t('components.mqtt.disconnect')}</Text>
                   </TouchableOpacity>
                 ) : brokerUrl.trim().length > 0 ? (
@@ -593,7 +594,7 @@ export const MqttSettingsSection: React.FC<MqttSettingsSectionProps> = ({
                     style={styles.connectButton}
                     onPress={handleConnect}
                   >
-                    <Icon name="lan-connect" size={16} color="#FFF" />
+                    <Icon name="lan-connect" size={16} color={Colors.textOnPrimary} />
                     <Text style={styles.connectButtonText}>{t('components.mqtt.connect')}</Text>
                   </TouchableOpacity>
                 ) : (
@@ -614,14 +615,14 @@ export const MqttSettingsSection: React.FC<MqttSettingsSectionProps> = ({
                 {t('components.mqtt.dozeText')}
               </Text>
               <TouchableOpacity style={styles.dozeButton} onPress={handleRequestBatteryExemption}>
-                <Icon name="shield-check" size={16} color="#FFF" />
+                <Icon name="shield-check" size={16} color={Colors.textOnPrimary} />
                 <Text style={styles.connectButtonText}>{t('components.mqtt.dozeExempt')}</Text>
               </TouchableOpacity>
               <Text style={styles.dozeText}>
                 {t('components.mqtt.dozeAdbHint')}
               </Text>
               <Text style={styles.dozeCommand}>
-                adb shell dumpsys deviceidle whitelist +com.freekiosk
+                adb shell dumpsys deviceidle whitelist +io.github.phoenixdatasolutions.homehub
               </Text>
             </View>
           )}
@@ -884,7 +885,7 @@ const makeStyles = ({ Colors, pick }: ThemeTokens) => StyleSheet.create({
     backgroundColor: '#F44336',
   },
   connectButtonText: {
-    color: '#FFF',
+    color: Colors.textOnPrimary,
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 8,

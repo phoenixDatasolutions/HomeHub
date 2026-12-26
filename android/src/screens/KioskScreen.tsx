@@ -45,7 +45,7 @@ import { revokeSettingsAccess } from '../utils/authState';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { CloudSyncService, CONFIG_UPDATED_EVENT, FORCE_UNENROLL_EVENT } from '../utils/CloudSyncService';
 import { CLOUD_ENABLED } from '../config/features';
-import { isHubPage, hubPath, hubHome } from '../homehub';
+import { isHubPage, hubPath, hubHome, askedGroup } from '../homehub';
 import { armScheduledReboot } from '../utils/scheduledReboot';
 
 const { HttpServerModule } = NativeModules;
@@ -963,7 +963,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
           }
           setIsScreensaverActive(false);
           OverlayServiceModule.stopOverlayService().catch(() => {});
-          navigation.navigate('Pin');
+          navigation.navigate('Pin', { initialTab: askedGroup() });
         },
         onRemoteKey: async (key: string) => {
           try {
