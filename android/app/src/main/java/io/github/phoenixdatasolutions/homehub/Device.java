@@ -155,7 +155,9 @@ public class Device implements SensorEventListener {
     private void turn(boolean want) { on = want; show(); ui.post(() -> { passing = false; ui.removeCallbacks(dark); }); }
 
     private boolean passing;                            // on only because somebody walked by. Used on the thread of the window.
-    private final Runnable dark = () -> { passing = false; on = false; eyes.close(); show(); };
+    private final Runnable dark = this::rest;
+
+    private void rest() { passing = false; on = false; eyes.close(); show(); }
 
     /** Somebody walks by. The screen goes on for a while, as if it had never been anything but dark. */
     void stir() {
