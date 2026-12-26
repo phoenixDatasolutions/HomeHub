@@ -77,14 +77,14 @@ function earlier() {                                              // photos of t
 /* By date: the oldest first. It goes on after the last photo that was really on the screen, also after a restart. */
 const dated = () => S.order === 'date', LAST = 'homehub-last-photo', line = () => [...photos.values()].sort((a, b) => (a.taken || 9e12) - (b.taken || 9e12));
 let last; try { last = localStorage.getItem(LAST); } catch {}
-function keep(p) { last = p?.id; try { localStorage.setItem(LAST, last || ''); } catch {} }
+function reached(p) { last = p?.id; try { localStorage.setItem(LAST, last || ''); } catch {} }
 function next() {
   if (!deck.length) { deck = line(); const at = deck.findIndex(p => p.id === last) + 1; if (at < deck.length) deck = deck.slice(at); }
   return deck[0];
 }
 function redo() {                                                 // the screen was turned: the same photos once more, in groups that fit
   const g = past[at]?.g, all = line(); if (!dated() || !g || !photos.has(g[0].id)) return;
-  deck = []; keep(all[all.findIndex(p => p.id === g[0].id) - 1]);
+  deck = []; reached(all[all.findIndex(p => p.id === g[0].id) - 1]);
 }
 function draw1() {
   if (dated()) return next();
@@ -225,7 +225,7 @@ function film(first, me) {
   const track = h('div', {class: 'track'}), el = h('div', {class: 'scene film'}, track), speed = Math.max(12, Math.min(60, innerHeight * .8 / seconds()));
   let moving, over = false; const gone = [];       // the last photos that ran out of the picture, for the way back
   const length = () => [...track.children].reduce((s, t) => s + t.offsetWidth + 3, 0);
-  const fill = async p => { for (let tries = 0; !over && tries < 30 && length() < innerWidth * 2.2; tries++) { p ||= draw1(); used(p); if (dated()) keep(p); const im = await picture(p, .5).catch(() => null); if (im && !over) { const t = tile(p, im, true); t.style.width = Math.round(innerHeight * p.ar) + 'px'; track.append(t); } p = null; } };
+  const fill = async p => { for (let tries = 0; !over && tries < 30 && length() < innerWidth * 2.2; tries++) { p ||= draw1(); used(p); if (dated()) reached(p); const im = await picture(p, .5).catch(() => null); if (im && !over) { const t = tile(p, im, true); t.style.width = Math.round(innerHeight * p.ar) + 'px'; track.append(t); } p = null; } };
   const roll = () => {
     const t = track.firstElementChild; if (over || !t) return;
     const w = t.offsetWidth + 3;
@@ -271,7 +271,7 @@ function step(by) {
   const good = ahead && (ahead.k === look() || ['wall', 'clip'].includes(ahead.k)); if (!good && dated()) deck = [];
   const view = good ? ahead : make(); ahead = null;
   past.push(view); if (past.length > 40) past.shift(); at = past.length - 1;
-  if (dated() && view.k !== 'clip' && view.k !== 'film') keep(view.g.at(-1));
+  if (dated() && view.k !== 'clip' && view.k !== 'film') reached(view.g.at(-1));
   show(view);
 }
 
