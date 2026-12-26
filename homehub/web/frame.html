@@ -268,15 +268,15 @@ function film(first, me) {
 }
 let ahead = null;
 function make() {
-  let k = look(), first = null;
+  let k = look(), first = null, star = null;
   const can = clips.filter(p => !cannot.has(p.id));
   if (can.length && k !== 'film' && (!photos.size || ++since > Math.min(8, Math.max(3, photos.size / can.length / 2)))) {      // now and then a video, but never two in a row
     since = 0; clipDeck = clipDeck.filter(p => can.includes(p)); if (!clipDeck.length) clipDeck = shuffle([...can]);
     return {k: 'clip', g: [clipDeck.shift()]};
   }
   if (k === 'film' && !wide()) k = 'wall';
-  if (k === 'cinema') { const s = innerWidth / innerHeight, big = (dated() ? [next()] : [...photos.values()]).filter(p => (whole() ? Math.min(p.ar / s, s / p.ar) > .5 : wide() && p.ar >= room() * .52 && p.ar >= 1.15) && (dated() || !recent.includes(p.id))); first = shuffle(big)[0]; if (first) used(first); else k = 'wall'; }
-  return {k, g: k === 'cinema' ? [first] : k === 'film' ? [draw1()] : group(draw1())};
+  if (k === 'cinema') { const s = innerWidth / innerHeight, big = (dated() ? [next()] : [...photos.values()]).filter(p => (whole() ? Math.min(p.ar / s, s / p.ar) > .5 : wide() && p.ar >= room() * .52 && p.ar >= 1.15) && (dated() || !recent.includes(p.id))); star = dated() ? null : party() || earlier() || loved(); first = big.includes(star) ? star : star?.party ? null : shuffle(big)[0]; if (first) used(first); else k = 'wall'; }      // a birthday photo that does not fill the screen hangs on the wall
+  return {k, g: k === 'cinema' ? [first] : k === 'film' ? [draw1()] : group(star || draw1())};
 }
 function plan() { ahead = make(); if (!['film', 'clip'].includes(ahead.k)) ahead.g.forEach(p => picture(p, takes(p) / room()).catch(() => {})); }
 function step(by) {

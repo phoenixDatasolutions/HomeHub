@@ -249,7 +249,7 @@ function dusk(on){if(on){if(S&&!S.night){began(true);act('night',true)}}else if(
 /* Past the first and the last page come the photos of the photo frame, so that a swipe goes round. */
 const FRAMED=parent!==window;
 function photoframe(to){dusk(false);if(L.page==='night')look({page:'clock'});FRAMED?parent.postMessage({hub:'photos',to},'*'):location.href=SCREEN==='phone'?'/frame?name=This%20phone&light=phone':'/frame'}
-let from=null;$('#pages').addEventListener('touchstart',e=>{const p=$('#pages'),t=e.touches[0];from=e.touches.length===1?{x:t.clientX,y:t.clientY,first:p.scrollLeft<2,last:p.scrollLeft>p.scrollWidth-p.clientWidth-2}:null},{passive:true});
+let from=null;$('#pages').addEventListener('touchstart',e=>{const p=$('#pages'),t=e.touches[0];from=e.touches.length===1?{x:t.clientX,y:t.clientY,first:at(p,true)===0,last:at(p,true)===PAGES().length-1}:null},{passive:true});
 addEventListener('touchend',e=>{if(!from)return;const t=e.changedTouches[0],x=t.clientX-from.x,y=t.clientY-from.y,f=from;from=null;if(Math.abs(x)<50||Math.abs(x)<Math.abs(y)||!API.startsWith('/api/addons'))return;if(x>0&&f.first)photoframe(1);if(x<0&&f.last)photoframe(-1)},{passive:true});
 let ms;const moved=()=>{if(first)return;touched=Date.now();mine=Date.now();clearTimeout(ms);ms=setTimeout(settled,220);dots()};$('#pages').addEventListener('scroll',moved);for(const e of document.querySelectorAll('.stack'))e.addEventListener('scroll',moved);
 function dots(){const p=PAGES()[at($('#pages'),true)];$('#dots').replaceChildren(...[...p.querySelectorAll('.stack')].map(s=>{const r=s.getBoundingClientRect(),i=at(s);return h('div',{style:`left:${Math.min(innerWidth,r.right)-3}px;top:${r.top+r.height/2}px`},[...s.children].map((_,j)=>h('i',{className:j===i?'on':''})))}))}

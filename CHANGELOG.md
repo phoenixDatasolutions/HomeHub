@@ -9,6 +9,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **The camera of the phone on the home page.** One tap for the front or the back camera, and one tap from one to the other. It is off until you switch it on at the phone, and the phone shows a sign with Stop while somebody looks.
 - **An Update button** in Settings. In the Android app it loads the new version over Wi-Fi, checks it, and Android asks you before it goes over the old one. Photos and settings stay. You can also put a version in the File box from another device and install it on the phone. On a computer the button shows whether there is something newer. Nothing is looked up before you tap.
 - **Turning the phone** gives the photos on the frame their new places at once. Before, two photos could stay above each other in a narrow strip for a while.
+- Repaired: photos of a birthday, of this day in other years and favourites also come more often in the Cinema style.
+- Repaired: a quick second swipe also leads from StandBy back to the photos. Before, it did nothing while the page was still gliding into its place.
 - Repaired: while the menu of the photo frame is open, the photo stays, also in the moving film. Before, the next one could slide in, and "Hide this photo" then hid that one. The same happened when the bars of Android came up with the tap and changed the size of the page.
 - Repaired: on the photo frame, a video could lie over the button that starts it, for 20 minutes at a time. And a page whose controls did not arrive, because the Wi-Fi dropped just then, loads again by itself.
 - **Music goes on** when you leave the photo frame for the home page, the music page or the settings of the phone that runs the hub.

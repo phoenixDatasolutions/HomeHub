@@ -527,8 +527,13 @@ def test_photos_have_their_sources_on_their_page(look, place):
         place.save_addon("immich", on=False)
 
 
-def test_a_birthday_and_a_caption_on_the_photo_frame(look, place):
-    agenda, some = place.addons["calendar"].agenda, [p["id"] for p in place.photos()][:2]
+@pytest.mark.parametrize("style", ["wall", "cinema"])
+def test_a_birthday_and_a_caption_on_the_photo_frame(look, place, style):
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": style})
+    agenda = place.addons["calendar"].agenda
+    some = [p["id"] for p in place.photos() if style == "wall" or p["ar"] < 1][:2]          # upright ones do not fill the screen in Cinema, and still have to come
+    assert len(some) == 2
     cal, frame = look("/a/calendar", "hub phone upright"), look("/frame", "tablet")
     try:
         for id in some:
@@ -553,6 +558,7 @@ def test_a_birthday_and_a_caption_on_the_photo_frame(look, place):
         place_wait(lambda: not agenda.parties())
         frame.until("!document.querySelector('#special').innerText.includes('Maya')")
     finally:
+        place.save_hub_settings({"look": before})
         place.marks.set("captions", {})
         agenda.data["own"] = [o for o in agenda.data["own"] if o["title"] != "Maya"]
 
@@ -616,11 +622,12 @@ def test_a_change_of_size_does_not_change_the_photo_under_the_menu(look, place):
         p.until("document.querySelectorAll('.scene').length === 1 && document.querySelector('.scene.on')")
         p.js("document.querySelector('#shade').click()")
         old = p.js(shown)
+        p.js("window.was = document.querySelector('.scene:last-child'); 1")
         p.call("Emulation.setDeviceMetricsOverride", width=360, height=590, deviceScaleFactor=1, mobile=True)
         time.sleep(1.5)
         assert p.js(shown) == old and p.js("innerHeight") == 590
         p.js("document.querySelector('#shade').click()")
-        p.until(f"{shown} !== '{old}'")                 # now the photos that fit the new size
+        p.until("document.querySelector('.scene:last-child') !== was")      # now the photos that fit the new size, by chance maybe the same one first
     finally:
         place.save_hub_settings({"look": before})
 
@@ -1644,6 +1651,24 @@ def test_the_app_has_a_player_that_stays(look, place):
         assert p.js("document.querySelector('#where').value") == "this-phone"
     finally:
         place.music.command("clear", {})
+
+
+def test_a_quick_second_swipe_leaves_standby_too(look, place):
+    """The last page is still gliding into its place when the next finger comes. That swipe counts as well."""
+    place.addons["standby"].bed.change("main", {"page": "clock"})
+    p = look("/frame", "hub phone")
+    try:
+        for end, dx in (("p.scrollWidth - p.clientWidth - 40", -300), ("40", 300)):
+            p.until("document.querySelector('.scene.on') && !document.querySelector('#standby').hidden && !document.querySelector('#over')")
+            p.js("document.querySelector('#standby').click()")
+            p.until("document.querySelector('#over')?.contentWindow.eval(\"first === false && L.page === 'clock'\")")
+            p.js("""document.querySelector('#over').contentWindow.eval("(() => { const p = document.querySelector('#pages'); p.style.scrollSnapType = 'none'; p.scrollTo({left: %s, behavior: 'instant'});"
+                + "const touch = (n, x) => { const t = new Touch({identifier: 1, target: p, clientX: x, clientY: 200}); p.dispatchEvent(new TouchEvent(n, {bubbles: true, touches: n === 'touchend' ? [] : [t], changedTouches: [t]})); };"
+                + "touch('touchstart', 450); touch('touchend', 450 + %d); })()")""" % (end, dx))
+            p.until("!document.querySelector('#over')", 5)
+    finally:
+        place.addons["standby"].bed.change("main", {"page": "clock"})
+        place.lights.command({"night": False})
 
 
 def test_a_swipe_goes_round_all_the_modes(look, place):
