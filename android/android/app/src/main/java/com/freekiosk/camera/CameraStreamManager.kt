@@ -97,21 +97,26 @@ class CameraStreamManager(private val context: Context) {
                 return StreamResult.Error("Camera streaming is disabled in settings")
             }
 
-            if (clients.size >= MAX_CLIENTS) {
-                return StreamResult.Error("Too many stream clients (max $MAX_CLIENTS)")
+            // Home Hub: the newest look wins. A page that went away is noticed only at its next frame, and
+            // until then it must not keep the other camera, or a new page, from being served.
+            val switching = source != null && activeParams?.facing != params.facing
+            if (switching) {
+                Log.i(TAG, "Switching from the ${activeParams?.facing} to the ${params.facing} camera")
+                clients.forEach { it.markClosed() }
+                clients.clear()
+                source?.stop()
+                source = null
+                activeParams = null
             }
+            while (clients.size >= MAX_CLIENTS) clients.removeAt(0).markClosed()
 
             if (source == null) {
-                if (!startSource(params)) {
+                if (!startSource(params, switching)) {
                     return StreamResult.Error(
                         "Camera unavailable. It is likely in use by motion detection."
                     )
                 }
                 activeParams = params
-            } else if (activeParams?.facing != params.facing) {
-                return StreamResult.Error(
-                    "Another client is already streaming the ${activeParams?.facing} camera"
-                )
             }
 
             val client = StreamClient()
@@ -121,7 +126,7 @@ class CameraStreamManager(private val context: Context) {
         }
     }
 
-    private fun startSource(params: StreamParams): Boolean {
+    private fun startSource(params: StreamParams, switching: Boolean): Boolean {
         val waitMs = try {
             prepareCamera?.invoke() ?: 0L
         } catch (e: Exception) {
@@ -135,7 +140,7 @@ class CameraStreamManager(private val context: Context) {
 
         // When something else was holding the camera, releasing it is asynchronous: retry a
         // few times rather than failing on a single unlucky attempt.
-        val attempts = if (waitMs > 0) OPEN_ATTEMPTS_WHEN_BUSY else 1
+        val attempts = if (waitMs > 0 || switching) OPEN_ATTEMPTS_WHEN_BUSY else 1
         for (attempt in 1..attempts) {
             if (attempt > 1) {
                 Log.d(TAG, "Camera still busy, retrying ($attempt/$attempts)")
@@ -255,8 +260,12 @@ class CameraStreamManager(private val context: Context) {
 
         /** Next frame, or null when the stream ended or timed out. */
         fun nextFrame(): ByteArray? {
-            if (closed) return null
-            return queue.poll(FRAME_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            // Home Hub: in short waits, so that a viewer who was closed ends at once
+            val end = System.currentTimeMillis() + FRAME_TIMEOUT_MS
+            while (!closed && System.currentTimeMillis() < end) {
+                queue.poll(200, TimeUnit.MILLISECONDS)?.let { return it }
+            }
+            return null
         }
 
         fun close() {

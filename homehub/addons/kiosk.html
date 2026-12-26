@@ -8,16 +8,14 @@
 <div class="line"><button id="frame">Photo frame</button><button id="standby">StandBy</button></div></section>
 <section class="card"><h2>Talk to the room</h2>
 <form id="say" class="line"><input name="text" placeholder="Dinner is ready" aria-label="What the phone should say" maxlength="300" autocomplete="off" required><button>Say it out loud</button></form></section>
-<section class="card" id="camera" hidden><h2>Camera</h2>
-<div id="off"><p class="soft">The camera is off. Switch it on at the phone itself: This device, Screen and camera.</p></div>
-<div id="live" hidden><div id="view"></div><div class="line"><button id="front">Front camera</button><button id="back">Back camera</button><button id="stop" hidden>Stop looking</button></div>
-<p class="soft">The phone shows a sign while you look. No picture is kept.</p></div></section>
+<section class="card" id="look" hidden><div id="camera"></div></section>
 <section class="card" id="more" hidden><h2>On the phone</h2>
 <div class="line"><button data-do="saver">Dark until touched</button><button data-do="wake">Wake it</button><button data-do="beep">Beep</button><button data-do="reload">Load the page again</button></div></section>
 </div>
 <p class="soft" style="margin-top:20px">Night dimming and the light sensor are in the <a href="/settings#kiosk">settings</a>.</p>
 </main><script src="/web/controls.js"></script><script type="module">
 import {$, h, get, post, act, bar, listen, toast, controls} from '/web/hub.js';
+import {camera} from '/web/camera.js';
 bar();
 const api = '/api/addons/kiosk/', hub = controls();
 Controls.mount($('#phone'), 'phone', {size: 'page'});
@@ -25,12 +23,7 @@ const desk = () => { const s = Controls.get('phone'); $('#desk').hidden = !s || 
 $('#frame').onclick = act(async () => { await post(api + 'frame'); toast('The photo frame is opening on the phone'); });
 $('#standby').onclick = act(async () => { await post(api + 'frame', {page: 'standby'}); toast('StandBy is opening on the phone'); });
 $('#say').onsubmit = act(async e => { e.preventDefault(); const i = e.target.elements.text; await post(api + 'say', {text: i.value}); i.value = ''; toast('Said on the phone'); });
-const look = async side => { const t = side && (await post(api + 'look')).ticket, img = side && h('img', {src: api + 'camera?side=' + side + '&ticket=' + t, alt: 'What the ' + side + ' camera sees', style: 'display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:16px;margin-bottom:12px'});
-  if (img) img.onerror = () => { if (img.isConnected) { look(); toast('The camera gives no picture. Is Home Hub open on the phone, and may it use the camera?'); } };
-  $('#view img')?.removeAttribute('src'); $('#view').replaceChildren(...(img ? [img] : [])); $('#stop').hidden = !img; };
-$('#front').onclick = act(() => look('front')); $('#back').onclick = act(() => look('back')); $('#stop').onclick = () => look();
 document.querySelectorAll('[data-do]').forEach(b => b.onclick = act(() => post(api + 'do', {what: b.dataset.do})));
-const extras = async () => { const e = await get(api + 'extras'); $('#camera').hidden = $('#more').hidden = !e.own; $('#off').hidden = e.camera; $('#live').hidden = !e.camera; if (!e.camera && $('#view img')) look(); };
-extras(); setInterval(() => { if (!document.hidden) extras().catch(() => {}); }, 4000); addEventListener('pagehide', () => look());
+get(api + 'extras').then(e => { $('#look').hidden = $('#more').hidden = !e.own; if (e.own) camera($('#camera')); }, () => {});
 listen({open: () => hub.start({kiosk: true, timers: false}).catch(e => toast(e.message)), ...hub.events}); setInterval(desk, 400);
 </script></body></html>

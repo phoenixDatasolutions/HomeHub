@@ -22,7 +22,7 @@
 <section id="likes" class="card" hidden><h2>Favourites</h2><ul id="liked" class="rows"></ul><button id="playlikes" style="margin-top:14px">Play favourite songs</button></section>
 <section id="before" class="card" hidden><h2>Played lately</h2><ul id="lately" class="rows"></ul></section>
 </main><script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, bar, listen, clock, toast, screenId, controls, sendFiles} from '/web/hub.js';
+import {$, h, get, post, icon, act, bar, listen, clock, toast, screenId, inApp, controls, sendFiles} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 import {sources} from '/web/sources.js';
 bar();
@@ -33,9 +33,9 @@ const hub = controls(); Controls.mount($('#deck'), 'music', {size: 'page'});
 let M = {liked: []};
 function draw(s) {
   M = s; hub.events.music(s); hearts();
-  const w = $('#where');
+  const w = $('#where'), player = s.screens.some(x => x.kind === 'player');      // in the app the music has a player of its own
   w.replaceChildren(...(s.screens.some(x => x.id === s.speaker) ? [] : [h('option', {value: ''}, 'Pick a screen')]),
-    ...s.screens.filter(x => x.kind === 'frame').map(x => h('option', {value: x.id}, x.name)), h('option', {value: screenId}, 'This device'));
+    ...s.screens.filter(x => x.kind === 'player' || x.kind === 'frame' && !(x.own && player)).map(x => h('option', {value: x.id}, x.name)), ...(inApp && player ? [] : [h('option', {value: screenId}, 'This device')]));
   w.value = s.speaker || '';
   $('#sleep').replaceChildren(h('option', {value: ''}, s.sleep_at ? 'Stops at ' + clock(new Date(s.sleep_at * 1000)) : 'Keep playing'), ...(s.sleep_at ? [h('option', {value: 0}, 'Keep playing')] : []), ...[15, 30, 45, 60, 90].map(m => h('option', {value: m}, m + ' minutes')));
   $('#here').hidden = !(s.playing && s.queue.length && !s.speaker);            // nowhere to play yet, so offer the nearest place

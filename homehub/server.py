@@ -346,7 +346,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return find_cities(text)
 
     def get_api_frame(self, req):
-        return {"remote": self.remote(req), "settings": self.hub.hub_settings(), "photos": self.hub.photos(videos=True), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice}
+        return {"remote": self.remote(req), "settings": self.hub.hub_settings(), "photos": self.hub.photos(videos=True), "clocks": self.hub.clocks(), "today": self.hub.today(), "screens": self.hub.lights.state(), "notice": self.hub.notice, "standby": any(a.id == "standby" for a in self.hub.active())}
 
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())
@@ -372,7 +372,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def events(self, req):
         """Server-sent events: how open pages hear about changes at once."""
         kind = req.query.get("kind", "")
-        q = self.hub.connect(req.query.get("id", "")[:40], req.query.get("name", "Screen")[:40], kind[:20])
+        q = self.hub.connect(req.query.get("id", "")[:40], req.query.get("name", "Screen")[:40], kind[:20], "own" in req.query)
         self.close_connection = True
         try:
             self.send_response(200)

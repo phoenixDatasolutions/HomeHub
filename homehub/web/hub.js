@@ -85,9 +85,25 @@ export function there(zone, d = new Date()) {
   }
   const f = zones.get(zone); if (!f) return null;
   const p = Object.fromEntries(f[1].formatToParts(d).map(x => [x.type, +x.value])), date = Date.UTC(p.year, p.month - 1, p.day), today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  return {time: f[0].format(d), day: Math.round((date - today) / 864e5), ahead: (date - today) / 6e4 + (p.hour - d.getHours()) * 60 + p.minute - d.getMinutes()};
+  return {time: f[0].format(d), hour: p.hour, min: p.minute, day: Math.round((date - today) / 864e5), ahead: (date - today) / 6e4 + (p.hour - d.getHours()) * 60 + p.minute - d.getMinutes()};
 }
+/** A small round clock for another city: a full disc while it is day there, an empty one at night. It takes the colour of the text around it. */
+export function dial(t, e) {
+  const NS = 'http://www.w3.org/2000/svg', day = t && t.hour >= 6 && t.hour < 18, ink = day ? 'var(--dial,#0a1a33)' : 'currentColor';
+  if (!e) { e = document.createElementNS(NS, 'svg'); e.setAttribute('viewBox', '0 0 40 40'); e.setAttribute('class', 'dial'); e.setAttribute('aria-hidden', 'true'); e.append(document.createElementNS(NS, 'circle'), document.createElementNS(NS, 'path')); }
+  const hand = (part, long) => `M20 20l${(long * Math.sin(part * 2 * Math.PI)).toFixed(1)} ${(-long * Math.cos(part * 2 * Math.PI)).toFixed(1)}`, [c, p] = e.children;
+  for (const [k, v] of Object.entries({cx: 20, cy: 20, r: 18.5, style: `fill:currentColor;fill-opacity:${day ? 1 : .16};stroke:currentColor;stroke-width:1.6;stroke-opacity:${day ? 1 : .55}`})) c.setAttribute(k, v);
+  p.setAttribute('d', t ? hand((t.hour % 12 + t.min / 60) / 12, 8.5) + hand(t.min / 60, 13) : ''); p.setAttribute('style', `fill:none;stroke:${ink};stroke-width:2.6;stroke-linecap:round`);
+  return e;
+}
+/** "5:30 PM" with a small PM, as two pieces for replaceChildren. */
+export const pieces = time => { const m = /^(.*\d)(\D+)$/.exec(time); return m ? [m[1], h('small', {class: 'half'}, m[2])] : [time]; };
 export const dayName = t => ({'-1': 'yesterday', 1: 'tomorrow'}[t.day] || '');
+/** The same in short, for narrow rows: "+9\u00bd h". */
+export function offset(t) {
+  const a = Math.abs(t.ahead), part = {15: '\u00bc', 30: '\u00bd', 45: '\u00be'}[a % 60] || '';
+  return a ? `${t.ahead > 0 ? '+' : '\u2212'}${Math.floor(a / 60) || ''}${part} h` : 'same time';
+}
 export function apart(t) {
   const a = Math.abs(t.ahead), hr = Math.floor(a / 60), m = a % 60;
   return a ? [hr && hr + ' h', m && m + ' min', t.ahead > 0 ? 'ahead' : 'behind'].filter(Boolean).join(' ') : 'same time as here';
@@ -114,10 +130,13 @@ const heard = {};
     const same = noNews(), d = await get('/api/frame'); if (same('notice')) notice(d.notice); */
 export const noNews = () => { const then = {...heard}; return event => heard[event] === then[event]; };
 
+/** Is this page inside the app, on the phone the hub runs on? There /web/speaker.html plays the music. */
+export const inApp = !!window.ReactNativeWebView && location.hostname === '127.0.0.1';
+
 export function listen(on, {kind = 'page', name = 'Screen', id = ''} = {}) {
   let s;
   const connect = () => {
-    s = new EventSource('/api/events?' + new URLSearchParams({kind, name, id}));
+    s = new EventSource('/api/events?' + new URLSearchParams({kind, name, id, ...(inApp ? {own: 1} : {})}));
     for (const [event, fn] of Object.entries(on)) s.addEventListener(event, event === 'open' ? () => fn() : e => { heard[event] = (heard[event] || 0) + 1; fn(JSON.parse(e.data)); });
   };
   connect();

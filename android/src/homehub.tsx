@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { DeviceEventEmitter, NativeModules, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { WebView } from 'react-native-webview';
 import { StorageService } from './utils/storage';
 import { saveSecureApiKey } from './utils/secureStorage';
 import { SETUP_DONE_KEY } from './utils/setupWizard';
@@ -15,12 +16,12 @@ const Hub = NativeModules.HomeHub;
 const START = '@homehub_start';
 
 /** Is this a page of the hub on this device? */
-export const isHubPage = (url: string | null | undefined): boolean => /^http:\/\/127\.0\.0\.1:809[01](\/|$)/.test(url ?? '');
+export const isHubPage = (url: string | null | undefined): boolean => /^http:\/\/127\.0\.0\.1:8090(\/|$)/.test(url ?? '');
 export const hubPath = (url: string): string => url.replace(/^http:\/\/[^/]+/, '').split(/[?#]/)[0] || '/';
 export const hubHome = (url: string): string => `${url.split('/').slice(0, 3).join('/')}/`;
 
 /** Once the hub runs: what FreeKiosk needs to know about it. Settings that somebody changed in FreeKiosk stay. */
-async function prepare(): Promise<void> {
+async function prepare(): Promise<string> {
   const hub: { url: string; start: string; port: number; key: string } = await Hub.ready();
   const K = StorageService.KEYS;
   const before = await AsyncStorage.getItem(START);
@@ -36,18 +37,20 @@ async function prepare(): Promise<void> {
       [K.INACTIVITY_RETURN_DELAY, '300'],
     ]);
   }
-  if (before !== hub.start) {
+  const first = hub.url + hub.start;
+  if (before !== first) {
     // Another first page was chosen. After five minutes without a touch the photo frame or StandBy comes back.
-    await StorageService.saveUrl(hub.url + hub.start);
+    await StorageService.saveUrl(first);
     await AsyncStorage.multiSet([
       [K.INACTIVITY_RETURN_ENABLED, JSON.stringify(/^\/(frame|a\/standby)/.test(hub.start))],
-      [START, hub.start],
+      [START, first],
     ]);
   }
   await saveSecureApiKey(hub.key);
   await StorageService.saveRestApiPort(hub.port);
   await StorageService.saveRestApiAllowControl(true);
   await StorageService.saveRestApiEnabled(true);
+  return hub.url;
 }
 
 async function camera(on: boolean): Promise<void> {
@@ -60,10 +63,17 @@ async function camera(on: boolean): Promise<void> {
 export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<'starting' | 'ready' | string>('starting');
   const [seen, setSeen] = useState(false);
+  const [hub, setHub] = useState('');
+  const [video, setVideo] = useState(false);
+  const [lives, setLives] = useState(0);
   const dark = useColorScheme() === 'dark';
 
+  const begin = () => {
+    setState('starting');
+    prepare().then((url) => { setHub(url); setState('ready'); }).catch((e) => setState(String(e?.message ?? 'The hub could not start.').replace(/^\w+Error: /, '')));
+  };
   useEffect(() => {
-    prepare().then(() => setState('ready')).catch((e) => setState(`The hub could not start. ${e?.message ?? ''}`));
+    begin();
     const asked = DeviceEventEmitter.addListener('homehub', (e: { what: string; on: boolean }) => {
       if (e.what === 'camera') camera(e.on).catch(() => {});
     });
@@ -78,12 +88,34 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
     return (
       <View style={[styles.wait, dark && styles.night]}>
         <Text style={[styles.say, dark && styles.pale]}>{state === 'starting' ? 'Starting your hub' : state}</Text>
+        {state !== 'starting' && (
+          <TouchableOpacity accessibilityRole="button" style={styles.again} onPress={begin}>
+            <Text style={styles.againWord}>Try again</Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   }
   return (
     <View style={styles.all}>
       {children}
+      {/* The music has a page of its own, so that a song goes on while the page in front changes. It stands next to the
+          screen, and comes into view only for a video on the photo frame. It has to come after the kiosk's own WebView,
+          because FreeKiosk takes the first one it finds. */}
+      <View style={[styles.player, video ? styles.inView : styles.aside]} pointerEvents={video ? 'auto' : 'none'} importantForAccessibility={video ? 'auto' : 'no-hide-descendants'}>
+        <WebView
+          key={lives}
+          source={{ uri: `${hub}/web/speaker.html` }}
+          style={styles.film}
+          mediaPlaybackRequiresUserAction={false}
+          allowsProtectedMedia
+          setSupportMultipleWindows={false}
+          onMessage={(e) => {
+            try { setVideo(JSON.parse(e.nativeEvent.data).view === true); } catch {}
+          }}
+          onRenderProcessGone={() => setLives((n) => n + 1)}
+        />
+      </View>
       {seen && (
         <View style={styles.sign}>
           <Text style={styles.words}>Somebody is looking through the camera of this device</Text>
@@ -97,11 +129,17 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 
 const styles = StyleSheet.create({
-  all: { flex: 1 },
+  all: { flex: 1, overflow: 'hidden' },
+  player: { position: 'absolute', width: 320, height: 200, overflow: 'hidden', backgroundColor: '#000000' },
+  aside: { left: -340, top: 0 },
+  inView: { right: 16, top: 16, borderRadius: 12 },
+  film: { flex: 1, backgroundColor: '#000000' },
   wait: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: '#F2F6FC' },
   night: { backgroundColor: '#0A111E' },
   say: { fontSize: 21, textAlign: 'center', color: '#13203A' },
   pale: { color: '#E9EFF9' },
+  again: { marginTop: 24, borderRadius: 24, paddingVertical: 14, paddingHorizontal: 28, backgroundColor: '#1C5DD0' },
+  againWord: { fontSize: 18, fontWeight: '600', color: '#FFFFFF' },
   sign: { position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 24, paddingVertical: 10, paddingLeft: 20, paddingRight: 10, backgroundColor: '#1C5DD0' },
   words: { flex: 1, fontSize: 16, color: '#FFFFFF' },
   stop: { borderRadius: 18, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: '#FFFFFF' },

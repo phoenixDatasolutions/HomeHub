@@ -730,6 +730,24 @@ def test_a_closed_screen_is_noticed_at_once(hub, web):
     until(lambda: not hub.screens(), 5)
 
 
+def test_the_player_of_the_app_keeps_the_music(hub):
+    """In the app the music has a page of its own. It plays, whatever the page in front shows."""
+    hub.save_addon("youtube", on=True)
+    frame = hub.connect("f1", "This phone", "frame", own=True)
+    hub.music.command("play", {"tracks": [some("a"), some("b")]})
+    assert hub.music.speaker == "f1", "there is no player yet"
+    player = hub.connect("this-phone", "This phone", "player", own=True)
+    assert hub.music.speaker == "this-phone"
+    hub.disconnect(frame)
+    assert hub.music.state()["speaker"] == "this-phone" and hub.music.playing, "the photo frame was left, and the song goes on"
+    kitchen = hub.connect("k", "Kitchen", "frame")
+    assert hub.music.speaker == "this-phone"
+    hub.music.command("speaker", {"id": "k"})
+    hub.connect("f2", "This phone", "frame", own=True)
+    assert hub.music.speaker == "k", "what somebody chose stays"
+    hub.disconnect(kitchen), hub.disconnect(player)
+
+
 def wait_for(q, kind, seconds=5):
     """The next event of this kind. Add-ons work in the background and send events of their own at any time, so skip those."""
     end = time.time() + seconds

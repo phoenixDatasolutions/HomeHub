@@ -489,6 +489,8 @@ def test_world_clock_shows_the_right_times(look):
     for time_there in ("1:00 PM", "2:30 AM", "11:30 PM", "7:30 AM"):
         assert time_there in text
     assert "yesterday" in text
+    full = p.js("[...document.querySelectorAll('#world div')].map(e => [e.dataset.name, e.querySelector('.dial circle').getAttribute('style').includes('fill-opacity:1;')])")
+    assert dict(full) == {"Ahmedabad": True, "New York": False, "Los Angeles": False, "London": True}, "a full disc where it is day"
 
 
 def place_wait(what, seconds=8):
@@ -1169,12 +1171,67 @@ def test_standby_digits_stay_in_the_middle_upright(look, place, face):
         rows, text = p.js(f"""(() => {{ const e = document.querySelector('.{face}'), rows = {{}};
             FACES.{face}.draw(e, {{h: '{h}', m: '{m}', d: new Date()}});
             const all = [...e.querySelectorAll('.n')];
-            for (const n of all) {{ const b = n.getBoundingClientRect(); (rows[b.top + b.height / 2 < innerHeight * .47 ? 0 : 1] ||= []).push(b); }}
+            for (const n of all) {{ const b = n.getBoundingClientRect(); (rows[Math.round((b.top + b.height / 2) / 40)] ||= []).push(b); }}
             return [Object.values(rows).map(r => [r.length, Math.round((Math.min(...r.map(b => b.left)) + Math.max(...r.map(b => b.right))) / 2 - innerWidth / 2)]), all.filter(n => n.classList.contains('n1')).length]; }})()""")
-        assert [r[0] for r in rows] == [len(h), 2] and text == (h + m).count("1"), (h, m, rows)
+        assert [r[0] for r in rows] == [len(h) + 2] and text == (h + m).count("1"), (h, m, rows)
         assert all(abs(r[1]) <= 6 for r in rows), (h, m, rows)
         if (h, m) == ("7", "19"):
             p.shot(f"StandBy {face} upright with a 1 and a 9")
+
+
+def test_the_app_has_a_player_that_stays(look, place):
+    """The page the app keeps beside the others. The music page offers it by name, and it is the one that plays."""
+    track = {"title": "A song", "artist": "Somebody", "art": "", "source": "music_folder", "play": {"type": "audio", "url": "/nothing.mp3"}}
+    player = look("/web/speaker.html", "small phone")
+    player.until("document.readyState === 'complete'")
+    for _ in range(100):
+        if any(s["kind"] == "player" for s in place.screens()):
+            break
+        player.js("new Promise(r => setTimeout(r, 50))")
+    try:
+        place.music.queue, place.music.index, place.music.playing = [track], 0, False
+        place.music.command("speaker", {"id": "this-phone"})
+        p = look("/music", "hub phone")
+        p.until("[...document.querySelectorAll('#where option')].some(o => o.value === 'this-phone' && o.textContent === 'This phone')")
+        assert p.js("document.querySelector('#where').value") == "this-phone"
+    finally:
+        place.music.command("clear", {})
+
+
+def test_a_swipe_goes_round_all_the_modes(look, place):
+    """Photos, the pages of StandBy, the night, and photos again. The page with the photos stays underneath, so its music goes on."""
+    inside = lambda code: f"document.querySelector('#over')?.contentWindow.eval({json.dumps(code)})"
+    place.addons["standby"].bed.change("main", {"page": "timers", "face": "digital"})
+    p = look("/frame", "hub phone upright")
+    try:
+        p.until("document.querySelector('.scene.on') && !document.querySelector('#standby').hidden")
+        p.js("window.same = 1")
+        p.swipe(-220)
+        p.until(inside("first === false && L.page === 'clock' && at(document.querySelector('#pages'), true) === 0"))
+        p.shot("StandBy in front of the photo frame")
+        for _ in range(4):
+            p.js(inside("goTo(document.querySelector('#pages'), at(document.querySelector('#pages'), true) + 1, true)"))
+            p.js("new Promise(r => setTimeout(r, 420))")
+        p.until(inside("L.page === 'night' && document.body.classList.contains('dark') && S.night"))
+        p.shot("The night, a swipe away")
+        assert place.lights.night()
+        p.swipe(-220)
+        p.until("!document.querySelector('#over')")
+        assert p.js("window.same") == 1 and p.js("location.pathname") == "/frame"
+        for _ in range(60):
+            if not place.lights.night():
+                break
+            p.js("new Promise(r => setTimeout(r, 50))")
+        assert not place.lights.night(), "the night that began with the swipe ends with it"
+        p.swipe(220)
+        p.until(inside("L.page === 'night' && S && S.night"))
+        p.js("history.back()")
+        p.until("!document.querySelector('#over')")
+        p.swipe(0, -260)
+        p.until("document.querySelector('#mode').classList.contains('on')")
+        assert p.js("document.querySelector('#mode').textContent") == "Side by side" and p.js("sessionStorage.look") == "wall"
+    finally:
+        place.lights.command({"night": False})
 
 
 def test_standby_swipe_keeps_the_face(look, place):

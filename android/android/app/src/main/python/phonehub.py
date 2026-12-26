@@ -3,6 +3,7 @@ camera are FreeKiosk's: Device.ask() talks to its REST API on this device, so th
 import io
 import json
 import os
+import socket
 import sys
 import threading
 import urllib.request
@@ -100,6 +101,10 @@ def start(java, code, data, port=PORT):
     """code: the folder with the homehub package. data: where the settings and photos are."""
     if run["server"]:
         return Device.port
+    with socket.socket() as s:
+        s.settimeout(2)
+        if s.connect_ex(("127.0.0.1", port)) == 0:          # before anything is opened: the address stays the same, so only one can run
+            raise RuntimeError("Another Home Hub is running on this phone. Stop it first: pull down the notifications and tap Stop at the other Home Hub.")
     Device.port = port
     if code not in sys.path:
         sys.path.insert(0, code)

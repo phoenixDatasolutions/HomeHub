@@ -135,7 +135,8 @@ def test_the_camera_is_off_until_it_is_switched_on_at_the_phone(phone):
         if on or java.asked[-1:] != []:
             call("/api/addons/thisphone/set", {"camera": on})
             assert java.asked[-1] == ("/app/camera", {"on": on})
-        assert call("/api/addons/kiosk/extras") == {"own": True, "camera": on} and call("/api/addons/thisphone/state")["camera"] is on
+        e = call("/api/addons/kiosk/extras")
+        assert (e["own"], e["camera"], e["here"]) == (True, on, True) and call("/api/addons/thisphone/state")["camera"] is on
         if on:
             with pytest.raises(urllib.error.HTTPError) as e:
                 urllib.request.urlopen(look, timeout=5)
@@ -150,6 +151,36 @@ def test_the_camera_is_off_until_it_is_switched_on_at_the_phone(phone):
         with pytest.raises(urllib.error.HTTPError) as e:
             call("/api/addons/kiosk/look", {})
         assert e.value.code == 403
+
+
+@pytest.mark.skipif(not find_browser(), reason="needs Chrome or Edge")
+def test_the_camera_is_on_the_home_page(phone, browser):
+    """One tap for each camera, and one tap from one to the other."""
+    hub, java, where = phone
+    p = browser.page("hub phone upright").go(f"http://127.0.0.1:{PORT}/")
+    shows = "document.querySelector('#c-camera img.on')?.src.includes('side=%s') && document.querySelectorAll('#c-camera img').length === 1"
+    try:
+        p.until("!document.querySelector('#c-camera').hidden && document.querySelector('#c-camera').textContent.includes('Switch the camera on')")
+        p.click("Switch the camera on")
+        p.until("document.querySelector('#c-camera').textContent.includes('Back camera')")
+        assert java.asked[-1] == ("/app/camera", {"on": True})
+        p.click("Front camera")
+        p.until(shows % "front")
+        p.click("Switch to the back camera")
+        p.until(shows % "back")
+        p.click("Switch to the front camera")
+        p.until(shows % "front")
+        assert call("/api/addons/kiosk/extras")["side"] == "front"
+        p.no_sideways()
+        p.click("Stop")
+        p.until("document.querySelectorAll('#c-camera img').length === 0")
+        p.click("Switch off")
+        p.until("document.querySelector('#c-camera').textContent.includes('The camera is off')")
+    finally:
+        errors = list(p.errors)
+        p.close()
+        call("/api/addons/thisphone/set", {"camera": False})
+    assert not errors
 
 
 def test_other_devices_only_when_allowed(phone):

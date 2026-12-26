@@ -39,7 +39,7 @@ public class Device {
     private Device(Context c) { this.c = c; keep = c.getSharedPreferences("link", Context.MODE_PRIVATE); }
 
     /** Where FreeKiosk listens to the hub. The app FreeKiosk itself uses 8080, and may be on the same device. */
-    public int port() { return HubService.port(c) + 2; }
+    public int port() { return HubService.PORT + 2; }
 
     /** Other apps on this device cannot use that door without it. */
     public synchronized String key() {

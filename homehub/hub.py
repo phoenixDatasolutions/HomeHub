@@ -16,6 +16,7 @@ from .addon import Addon, HubError, MusicSource, PhotoSource, Setting
 from .backup import Backups
 from .tools import on_this_day
 
+PLAYS = ["player", "frame"]         # the kinds of screens that can make sound, the first one is taken first
 LOOKS = [["mix", "Mix of all"], ["wall", "Side by side"], ["film", "Moving film"], ["cinema", "Cinema"], ["gallery", "Gallery"]]
 
 THEMES = [["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]]
@@ -210,8 +211,8 @@ class Music:
         """Keep the chosen speaker while it is connected, else take a screen that shows the photo frame."""
         screens = self.hub.screens()
         if self.speaker not in [s["id"] for s in screens]:
-            frames = [s for s in screens if s["kind"] == "frame"]
-            self.speaker = frames[0]["id"] if frames else None
+            able = sorted((s for s in screens if s["kind"] in PLAYS), key=lambda s: PLAYS.index(s["kind"]))
+            self.speaker = able[0]["id"] if able else None
 
     def go(self, index):
         self.index, self.position, self.duration, self.seek, self.error = index, 0.0, 0.0, None, ""
@@ -703,18 +704,21 @@ class Hub:
                 self.music.hush(False)
 
     # -- screens that are open now --------------------------------------------
-    def connect(self, id, name, kind):
+    def connect(self, id, name, kind, own=False):
+        """`own`: a page inside the app on the phone the hub runs on. There the music has a player of its own, which stays while the pages change."""
         q = queue.Queue(200)
         with self._lock:
-            self._clients[q] = {"id": id, "name": name, "kind": kind}
+            self._clients[q] = {"id": id, "name": name, "kind": kind, **({"own": True} if own else {})}
         m = self.music
         with m.lock:
             new = id not in self._seen
             self._seen.append(id)
             if m.playing and m.speaker is None:
                 m.pick_speaker()                # Play was pressed before a photo frame was open
-            elif m.playing and new and kind == "frame" and m.speaker not in [s["id"] for s in self.screens()]:
+            elif m.playing and new and kind in PLAYS and m.speaker not in [s["id"] for s in self.screens()]:
                 m.speaker = id                  # the page that played was closed, and this frame was opened instead
+            elif kind == "player" and any(s["id"] == m.speaker and s.get("own") for s in self.screens()):
+                m.speaker = id                  # the photo frame in the app was quicker than the player of the app
         self.music.tell()
         return q
 

@@ -23,8 +23,9 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #here b{display:block;font-weight:200;font-size:clamp(58px,17vmin,190px);line-height:.95;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#here span{font-size:clamp(16px,3.2vmin,34px)}
 .other #clock{text-align:right}
 #world{display:grid;grid-template-columns:repeat(var(--n),auto);justify-content:start;gap:clamp(6px,1.6vmin,18px) clamp(20px,4.4vmin,56px);margin-top:clamp(8px,1.8vmin,20px)}.other #world{justify-content:end}
-#world b{display:block;font-weight:400;font-size:clamp(22px,5.4vmin,58px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#world span{display:block;font-size:clamp(14px,2.7vmin,28px);line-height:1.25}
-@media(orientation:portrait){#world{grid-template-columns:repeat(2,auto)}}
+#world div{display:grid;grid-template-columns:auto 1fr;column-gap:clamp(10px,1.8vmin,20px);align-items:center;text-align:left}#world .dial{grid-row:1/3;width:clamp(36px,7.6vmin,82px);height:auto;filter:drop-shadow(0 1px 8px #0006)}
+#world b{align-self:end;font-weight:500;font-size:clamp(20px,4.6vmin,50px);line-height:1.1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}#world .half{font-size:.62em;font-weight:500;letter-spacing:0}#world span{align-self:start;font-size:clamp(14px,2.5vmin,26px);line-height:1.25;opacity:.88}
+@media(orientation:portrait){#world{grid-template-columns:repeat(2,auto);row-gap:clamp(12px,2.4vmin,24px)}}
 #corner{display:grid;gap:10px;justify-items:end;max-width:min(100%,420px)}.other #corner{justify-items:start}@media(orientation:portrait){#corner{width:100%;max-width:none}}
 /* What plays: only the name of the song and its buttons, in the corner across from the clock. A tap on the name opens the large player, with the video when there is one. */
 #song.control{display:grid;gap:4px;justify-items:end;padding:0;max-width:min(100%,460px);color:var(--glow,#fff);text-shadow:0 1px 14px #0009;--k:#0a111e8c;--on:#fff}.other #song.control{justify-items:start}#song[hidden]{display:none!important}
@@ -40,6 +41,8 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #remote{position:absolute;left:var(--edge);top:var(--edge);display:flex;align-items:center;gap:14px;max-width:min(calc(100% - 2*var(--edge)),440px);padding:12px;border-radius:20px;background:#0a111ef2;color:#e9eff9;visibility:hidden;opacity:0;transition:.25s}.menu #remote:not(:empty){visibility:visible;opacity:1}#remote .code{flex:none;width:clamp(132px,34vmin,240px);height:clamp(132px,34vmin,240px);border-radius:8px;overflow:hidden}#remote svg{display:block;width:100%;height:100%}#remote p{margin:0;font-size:clamp(15px,2.4vmin,22px);line-height:1.35}#remote b{display:block;margin-top:6px;overflow-wrap:anywhere}
 #notice{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:#0a111ef5;color:#e9eff9}
 #notice h1{font-size:clamp(40px,12vmin,120px);margin:0;overflow-wrap:anywhere}#nm{min-height:60px;padding:0 34px;border-radius:30px;font-size:20px}#notice .main{background:var(--lamp);color:var(--on-lamp);font-size:24px;min-height:72px;padding:0 54px;border-radius:36px}
+#over{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:4}#stage,#shade,#foot,#empty{touch-action:none}
+#mode{position:absolute;left:50%;top:var(--edge);z-index:3;padding:10px 22px;border-radius:24px;background:#0a111ed9;color:#e9eff9;font-size:clamp(17px,2.8vmin,26px);font-weight:600;transform:translateX(-50%);opacity:0;transition:opacity .3s;pointer-events:none}#mode.on{opacity:1}
 #empty{position:absolute;inset:0;background:linear-gradient(160deg,#0d1b36,#1c4a9c 65%,#7fb0ff);display:grid;place-content:center;padding:30px;text-align:center}#empty p{margin:0 auto 8px;font-size:clamp(17px,3vmin,28px)}
 </style></head><body>
 <div id="empty" hidden><p>No photos yet.</p><p>Open <b id="addr"></b> on your phone to add some.</p></div>
@@ -48,11 +51,12 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 <div id="song" hidden></div></div></div>
 <div id="big" role="dialog" aria-label="Music"><div id="spot"></div><div id="deck"></div><p id="then"></p><button id="small">Back to photos</button></div>
 <div id="night"></div>
-<div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
+<div id="mode" role="status"></div>
+<div id="menu"><a class="button" href="/">Home</a><button id="standby" hidden>StandBy</button><button id="dusk" hidden>Night</button><button id="look">Photo style</button><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
 <div id="remote"></div>
 <div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
 <script src="/web/controls.js"></script><script type="module">
-import {$, h, get, post, icon, act, listen, noNews, clock, there, dayName, screenId, toast, controls, drawing} from '/web/hub.js';
+import {$, h, get, post, icon, act, listen, noNews, clock, there, dial, pieces, dayName, screenId, inApp, toast, controls, drawing} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let S = {}, L = {}, photos = new Map(), clips = [], deck = [], recent = [], past = [], at = -1, shownAt = 0, scene = null, turn = 0;
@@ -89,7 +93,8 @@ function group(first) {
   return shuffle(g);
 }
 const LOOKS = ['wall', 'film', 'cinema', 'wall', 'gallery'];
-const look = () => { const k = Q.get('look') || S.look; return LOOKS.includes(k) ? k : LOOKS[Math.floor(Date.now() / 240000) % LOOKS.length]; };
+let mine = ''; try { mine = sessionStorage.look || ''; } catch {}           // the style somebody swiped to on this screen
+const look = () => { const k = mine || Q.get('look') || S.look; return LOOKS.includes(k) ? k : LOOKS[Math.floor(Date.now() / 240000) % LOOKS.length]; };
 const seconds = () => Math.max(4, S.seconds || 14);
 
 /* ---- pictures ---- */
@@ -245,19 +250,19 @@ function step(by) {
 function tick() {
   const d = new Date(); midnight();
   $('#time').textContent = clock(d); $('#date').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
-  document.querySelectorAll('#world div').forEach(e => { const t = there(e.dataset.zone); e.firstChild.textContent = t ? t.time : '?'; e.lastChild.textContent = [e.dataset.name, t && dayName(t)].filter(Boolean).join(', '); });
+  document.querySelectorAll('#world div').forEach(e => { const t = there(e.dataset.zone); dial(t, e.firstChild); e.children[1].replaceChildren(...(t ? pieces(t.time) : ['?'])); e.lastChild.textContent = [e.dataset.name, t && dayName(t)].filter(Boolean).join(', '); });
   document.body.classList.toggle('other', Math.floor(Date.now() / 1200000) % 2 === 1);
   const film = scene?.classList.contains('film');
-  if (photos.size + clips.length && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.until ? scene.until / 1000 : scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
+  if (!over && photos.size + clips.length && !L.paused && (film ? look() !== 'film' : Date.now() - shownAt > (scene?.until ? scene.until / 1000 : scene?.classList.contains('cinema') ? Math.max(seconds(), 14) : seconds()) * 1000)) step(1);
 }
-function settings(s) { const other = S.look && (S.look !== s.look || S.whole !== s.whole); S = s; $('#here').hidden = !s.clock; document.body.classList.toggle('video', s.video === true); tick(); if (other) { ahead = null; step(1); } }
+function settings(s) { const other = S.look && (S.look !== s.look || S.whole !== s.whole); if (S.look && S.look !== s.look) keep(''); S = s; $('#here').hidden = !s.clock; document.body.classList.toggle('video', s.video === true); tick(); if (other) { ahead = null; step(1); } }
 
 const special = d => { $('#special').textContent = d.today.join(', '); $('#special').hidden = !d.today.length; };
 let date;                                       // a new day has other holidays
 function midnight() { const d = new Date().toDateString(); if (date && d !== date) load().catch(() => {}); date = d; }
 function world(list) {
   $('#world').hidden = !list.length; $('#world').style.setProperty('--n', list.length > 5 ? Math.ceil(list.length / 2) : list.length || 1);
-  $('#world').replaceChildren(...list.map(c => h('div', {'data-zone': c.zone, 'data-name': c.name}, h('b'), h('span')))); tick();
+  $('#world').replaceChildren(...list.map(c => h('div', {'data-zone': c.zone, 'data-name': c.name}, dial(), h('b'), h('span')))); tick();
 }
 
 /* The hub decides when it is night. A phone with a light sensor (opened with ?light=phone) stays bright while the lamps are on. */
@@ -302,13 +307,44 @@ function ding() {
   [659, 784, 988].forEach((f, i) => { const o = sound.createOscillator(), v = sound.createGain(), t = sound.currentTime + i * .22; o.frequency.value = f; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.3, t + .02); v.gain.exponentialRampToValueAtTime(.001, t + 1.1); o.connect(v).connect(sound.destination); o.start(t); o.stop(t + 1.2); });
 }
 function notice(n) {
-  clearInterval(chime); $('#notice').hidden = !n;
+  clearInterval(chime); if (over) n = null;         // StandBy in front of this page says it itself
+  $('#notice').hidden = !n;
   if (!n) return;
   $('#nt').textContent = n.title; $('#nx').textContent = n.text; $('#nb').textContent = n.button;
   $('#nb').onclick = act(async () => { if (n.post) await post(`/api/addons/${n.addon}/${n.post}`, n.body); else notice(null); });
   $('#nm').hidden = !n.more; if (n.more) { $('#nm').textContent = n.more.label; $('#nm').onclick = act(() => post(`/api/addons/${n.addon}/${n.more.post}`)); }
   if (n.sound) { ding(); chime = setInterval(ding, 2500); }
 }
+
+/* ---- other modes ---- a swipe to the side goes round: the photos, the pages of StandBy, the night, and the photos again. A swipe up or down changes the style of the photos.
+   StandBy opens in front of this page and not instead of it, so the music goes on. */
+let over = null, away = 1, modeTimer, modes = false;
+const EASE = {duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both'}, side = n => ({transform: `translateX(${n * 100}%)`}), STYLES = [['mix', 'Mix of all'], ['wall', 'Side by side'], ['film', 'Moving film'], ['cinema', 'Cinema'], ['gallery', 'Gallery']];
+function keep(k) { mine = k; try { sessionStorage.look = k; } catch {} }
+function mode(text) { $('#mode').textContent = text; $('#mode').classList.add('on'); clearTimeout(modeTimer); modeTimer = setTimeout(() => $('#mode').classList.remove('on'), 1800); }
+function style(by) {
+  const can = STYLES.filter(([k]) => k !== 'film' || wide()), now = Math.max(0, can.findIndex(([k]) => k === (mine || Q.get('look') || S.look))), [k, name] = can[(now + by + can.length) % can.length];
+  keep(k); mode(name); ahead = null; past = past.slice(0, at + 1); step(1);
+}
+function standby(page) {
+  if (over || !modes) return;
+  document.body.classList.remove('menu'); clearInterval(chime);
+  over = h('iframe', {id: 'over', title: 'StandBy', src: '/a/standby?' + new URLSearchParams({screen: inApp || Q.get('light') === 'phone' ? 'phone' : 'main', page}), allow: 'autoplay; screen-wake-lock'});
+  document.body.append(over); over.animate([side(page === 'night' ? -1 : 1), side(0)], EASE);
+  history.pushState({over: 1}, '');               // so that Back leads to the photos
+}
+addEventListener('popstate', () => { if (!over) return; const o = over; over = null; o.animate([side(0), side(away)], EASE).onfinish = () => o.remove(); away = 1; shownAt = Date.now(); load().catch(() => {}); });
+addEventListener('message', e => { if (over && e.source === over.contentWindow && e.data?.hub === 'photos') { away = e.data.to < 0 ? -1 : 1; history.back(); } });
+let from = null;
+addEventListener('touchstart', e => { const t = e.touches[0]; from = e.touches.length === 1 && !e.target.closest('#big,#notice,#menu,#remote,#song,#tap') && !document.body.classList.contains('big') ? {x: t.clientX, y: t.clientY, at: Date.now()} : null; }, {passive: true});
+addEventListener('touchcancel', () => { from = null; });
+addEventListener('touchend', e => {
+  if (!from) return;
+  const t = e.changedTouches[0], x = t.clientX - from.x, y = t.clientY - from.y, long = Date.now() - from.at; from = null;
+  if (long > 1000 || Math.max(Math.abs(x), Math.abs(y)) < 50) return;
+  if (Math.abs(x) > Math.abs(y)) standby(x < 0 ? 'clock' : 'night'); else style(y < 0 ? 1 : -1);
+}, {passive: true});
+$('#standby').onclick = () => standby('clock'); $('#dusk').onclick = () => standby('night'); $('#look').onclick = () => style(1);
 
 /* ---- touch, keys, start ---- */
 let menuTimer;
@@ -328,7 +364,7 @@ async function load() {
   const same = noNews(), d = await get('/api/frame'), before = photos.size + clips.length;
   clips = d.photos.filter(p => p.video); yore = []; photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   const some = photos.size + clips.length; $('#empty').hidden = some > 0; $('#addr').textContent = location.host + '/a/photos';
-  world(d.clocks);
+  world(d.clocks); modes = d.standby; $('#standby').hidden = $('#dusk').hidden = !modes;
   for (const [event, draw, news] of [['today', special, d], ['screens', lights, d.screens], ['settings', settings, d.settings], ['notice', notice, d.notice]]) if (same(event)) draw(news);      // an alarm that rang meanwhile keeps ringing
   remote(d.remote);
   if (!some) { scene?.stop?.(); scene?.remove(); scene = null; } else if (!before || !scene) step(1);

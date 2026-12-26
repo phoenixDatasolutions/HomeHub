@@ -40,8 +40,8 @@ public class HubService extends Service {
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock wifi;
 
-    /** The test version runs next to the real one, so it has a number of its own. */
-    public static int port(Context c) { return c.getPackageName().endsWith(".test") ? 8091 : 8090; }
+    /** The same number in every version, so the address of the hub never changes. Two apps of Home Hub cannot run at the same time. */
+    public static final int PORT = 8090;
 
     public static void start(Context c) {
         Intent i = new Intent(c, HubService.class);
@@ -103,7 +103,7 @@ public class HubService extends Service {
             Device device = Device.get(this);
             if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
             PyObject hub = Python.getInstance().getModule("phonehub");
-            hub.callAttr("start", device, unpack().getPath(), getFilesDir().getPath(), port(this));
+            hub.callAttr("start", device, unpack().getPath(), getFilesDir().getPath(), PORT);
             problem = null;
             ready = true;
         } catch (Throwable e) {

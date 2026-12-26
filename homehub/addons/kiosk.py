@@ -28,7 +28,7 @@ class Kiosk(Addon):
 
     def __init__(self, hub):
         super().__init__(hub)
-        self.tickets = {}
+        self.tickets, self.side = {}, ""
         if hub.device:                  # the hub runs on the phone itself, so there is nothing to fill in
             self.name, self.enabled = "This phone", True
             self.about = "Controls the phone the hub runs on: battery, brightness, volume, screen, and what it shows."
@@ -250,8 +250,9 @@ class Kiosk(Addon):
             raise HubError("Open the camera on the page of the phone", 403)
         if req.method == "HEAD":
             return Response(type="image/jpeg")
+        self.side = "back" if req.query.get("side") == "back" else "front"          # who else looks goes along
         try:
-            r = d.camera("back" if req.query.get("side") == "back" else "front")
+            r = d.camera(self.side)
         except OSError:
             raise HubError("The camera gives no picture. Is Home Hub open on the phone, and may it use the camera?", 502)
         with r:
@@ -259,7 +260,7 @@ class Kiosk(Addon):
 
     @route("GET", "extras")
     def extras(self, req):
-        return {"own": bool(self.hub.device), "camera": self.sees()}
+        return {"own": bool(self.hub.device), "camera": self.sees(), "side": self.side, "here": req.client in ("127.0.0.1", "::1")}
 
     @route("POST", "do")
     def do(self, req):

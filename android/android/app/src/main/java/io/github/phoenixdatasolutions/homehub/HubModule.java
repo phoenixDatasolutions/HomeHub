@@ -27,7 +27,7 @@ public class HubModule extends ReactContextBaseJavaModule {
                     Thread.sleep(100);
                 }
                 WritableMap m = Arguments.createMap();
-                m.putString("url", "http://127.0.0.1:" + HubService.port(getReactApplicationContext()));
+                m.putString("url", "http://127.0.0.1:" + HubService.PORT);
                 m.putString("start", Python.getInstance().getModule("phonehub").callAttr("first_page").toString());
                 m.putInt("port", Device.get(getReactApplicationContext()).port());
                 m.putString("key", Device.get(getReactApplicationContext()).key());

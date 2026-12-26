@@ -21,7 +21,7 @@ async function load() {
   $('#devices').replaceChildren(...(d.internet == null ? [] : [li(d.internet, 'Internet', said(d.internet))]), ...d.devices.map(x => li(x.up, x.name, `${said(x.up)}, ${x.host}${x.port ? ':' + x.port : ''}`,
     h('button', {class: 'bare', 'aria-label': 'Stop watching ' + x.name, onclick: act(() => post(api + 'remove', {id: x.id}))}, icon('cross')))));
   if (!$('#devices').children.length) $('#devices').append(h('li', {class: 'soft'}, 'Add your router, a NAS or a camera, and the home page tells you when it stops answering.'));
-  $('#screens').replaceChildren(...(d.screens.length ? d.screens.map(s => li(undefined, s.name, s.kind === 'frame' && s.name !== 'Photo frame' && 'Photo frame')) : [h('li', {class: 'soft'}, 'No photo frame is open.')]));
+  $('#screens').replaceChildren(...(d.screens.length ? d.screens.map(s => li(undefined, s.name, s.kind === 'player' ? 'Plays the music' : s.kind === 'frame' && s.name !== 'Photo frame' && 'Photo frame')) : [h('li', {class: 'soft'}, 'No photo frame is open.')]));
   $('#computer').replaceChildren(li(undefined, 'Disk with your photos and settings', `${gb(d.disk.free)} free of ${gb(d.disk.total)}`), li(undefined, 'The hub has been running for', hours < 1 ? 'less than an hour' : hours < 48 ? Math.floor(hours) + ' h' : Math.floor(hours / 24) + ' days'));
   $('#past').hidden = !d.events.length;
   $('#events').replaceChildren(...d.events.map(e => li(e.up, e.name + (e.up ? ' answers again' : ' stopped answering'), new Date(e.at * 1000).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'}))));

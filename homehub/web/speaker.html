@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Music</title><link rel="icon" href="/web/icon.svg">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#box{position:absolute;inset:0;margin:auto;overflow:hidden}#box[hidden]{display:none}</style></head><body><div id="box" hidden></div>
+<script type="module">
+/* Only in the Android app: a page of its own that plays the music, next to the page people look at. So a song goes on while they go from the photo frame to Home, Music or the settings.
+   The app keeps it out of sight. It brings it into view for a video on the photo frame (a setting of YouTube), or when a song waits for a tap. */
+import {get, listen} from '/web/hub.js';
+import {Speaker} from '/web/player.js';
+const ID = 'this-phone', box = document.querySelector('#box');
+let M = {screens: [], queue: []}, video = false, late = false, told;
+function view() {
+  const on = !box.hidden && M.playing && (late || (video && M.screens.some(s => s.kind === 'frame' && s.own)));
+  if (on !== told) { told = on; window.ReactNativeWebView?.postMessage(JSON.stringify({view: !!on})); }
+}
+const speaker = new Speaker({id: ID, box, blocked: () => {}, late: fn => { late = !!fn; view(); }});
+const music = m => { M = m; speaker.update(m).then(view, view); view(); }, settings = s => { video = s.video === true; view(); };
+new MutationObserver(view).observe(box, {attributes: true});
+listen({open: async () => { settings((await get('/api/frame')).settings); music(await get('/api/music')); }, music, settings}, {kind: 'player', name: 'This phone', id: ID});
+</script></body></html>
