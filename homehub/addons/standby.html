@@ -87,7 +87,7 @@ dialog{border:0;border-radius:26px;background:#202226;color:var(--ink);width:min
 </style></head><body data-color="lamp">
 <div id="dawn"></div><div id="all"><div id="pages"><section class="page" data-page="clock"><div class="stack" id="faces"></div></section><section class="page duo" data-page="widgets"><div class="stack" id="left"></div><div class="stack" id="right"></div></section><section class="page" data-page="photos" id="photos"><div class="shot"></div><div class="shot"></div><div id="over"></div></section><section class="page" data-page="timers"><div class="stack" id="tools"></div></section></div></div>
 <div id="red"></div><div id="dots"></div><nav id="menu" aria-label="StandBy"></nav><div id="remote"></div><div id="black"></div><div id="call" role="alertdialog" aria-labelledby="ct" hidden></div><dialog id="sheet"></dialog><div id="note" role="status" hidden></div>
-<script src="/web/controls.js"></script>
+<script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script>
 <script>
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),SCREEN=Q.get('screen')||'main',API=location.pathname.startsWith('/a/')?'/api/addons/standby/':'/api/standby/';
 const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,b]of Object.entries(p)){if(b==null||b===false)continue;a.startsWith('on')?e.addEventListener(a.slice(2),b):a in e&&a!=='style'?e[a]=b:e.setAttribute(a,b)}e.append(...k.flat(9).filter(x=>x!=null&&x!==false));return e};

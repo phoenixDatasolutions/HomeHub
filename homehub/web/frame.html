@@ -51,7 +51,8 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 <div id="menu"><a class="button" href="/">Home</a><button id="back">Previous photo</button><button id="on">Next photo</button><button id="full">Full screen</button></div>
 <div id="remote"></div>
 <div id="notice" role="alertdialog" aria-labelledby="nt" hidden><h1 id="nt"></h1><p id="nx"></p><p id="nh" hidden>Tap here once, then this screen can also ring.</p><button class="main" id="nb"></button><button id="nm" hidden></button></div>
-<script src="/web/controls.js"></script><script type="module">
+<!-- nobody stands next to a screen on the wall: when a part did not arrive, it tries again by itself -->
+<script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script><script type="module" onerror="setTimeout(() => location.reload(), 3000)">
 import {$, h, get, post, icon, act, listen, noNews, clock, there, dayName, screenId, toast, controls, drawing, ding} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 const Q = new URLSearchParams(location.search), shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };

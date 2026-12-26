@@ -934,6 +934,21 @@ def test_the_strip_of_photos_goes_back(look, place):
         send(place, "/api/settings", json.dumps({"look": was}).encode())
 
 
+@pytest.mark.parametrize("path, part, shown", [("/frame", "controls.js", "#time"), ("/frame", "hub.js", "#time"), ("/a/standby", "controls.js", "#pages")])
+def test_a_screen_on_the_wall_whose_page_came_only_half(browser, place, path, part, shown):
+    """The Wi-Fi was away for a moment while the page loaded. Without a person it stayed broken."""
+    p = browser.page("hub phone")
+    try:
+        p.call("Network.enable")
+        p.call("Network.setBlockedURLs", urls=["*/web/" + part])
+        p.go(place.url + path)
+        p.js("window.half = true")
+        p.call("Network.setBlockedURLs", urls=[])
+        p.until("!window.half && window.Controls && document.querySelector('" + shown + "')?.innerText.trim()", 8)
+    finally:
+        p.close()
+
+
 def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):
     """The answer with the photos was made before the alarm began, and says that nothing rings."""
     timers = place.addons["timers"]
