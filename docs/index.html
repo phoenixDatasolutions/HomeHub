@@ -66,6 +66,7 @@ ol{margin:0 0 20px;padding-left:1.3em}ol li{padding:5px 0 5px 6px;max-width:64ch
 pre{margin:8px 0 6px;padding:14px 16px;border-radius:10px;background:var(--ground);overflow-x:auto;font:15px/1.6 ui-monospace,"Cascadia Mono",Consolas,monospace;max-width:100%}
 [hidden]{display:none!important}
 .note{font-size:16px;color:var(--soft)}
+.files{display:flex;flex-wrap:wrap;gap:10px}
 
 .build{display:grid;grid-template-columns:1fr 1.15fr;gap:28px 56px;align-items:center}.build pre{background:var(--raised);padding:22px}
 details{border-top:1px solid var(--line);padding:4px 0}details:last-of-type{border-bottom:1px solid var(--line)}
@@ -113,6 +114,7 @@ footer .by{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;c
     <div><dt>Music from your phone to the room</dt><dd>Your own songs, internet radio, Spotify and YouTube Music, all on one page. Switch on what you use, and paste a link to play it.</dd></div>
     <div><dt>One set of controls</dt><dd>Play, pause, volume and brightness look and work the same on every page and every screen. Change one, and the others follow.</dd></div>
     <div><dt>The small things on the fridge door</dt><dd>Timers, alarms, shopping list, to-do list and weather, on every screen in the house.</dd></div>
+    <div><dt>A look through the camera</dt><dd>See what the camera of the hub phone sees, from the home page. It is off until you switch it on at that phone, and the phone shows a sign while somebody looks.</dd></div>
     <div><dt>Your printer</dt><dd>Send a PDF or a picture to it from any device at home.</dd></div>
   </dl>
 </section>
@@ -148,11 +150,20 @@ footer .by{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;c
       <p class="note">30 MB, for 64-bit Windows 10 and 11. Nothing else to install. Windows may warn that it does not know the file, because it is not signed: choose More info, then Run anyway. You can compare the file with the <a href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest">checksum on the release page</a>.</p>
     </div>
     <div role="tabpanel" id="p-unix" aria-labelledby="t-unix" hidden>
-      <p>You need Python 3.10 or newer and git. Then run this in a terminal:</p>
-      <pre tabindex="0">git clone https://github.com/phoenixDatasolutions/HomeHub
-cd HomeHub
-sh start.sh</pre>
-      <p class="note">The first start takes a minute. Later, the last two lines are enough.</p>
+      <p><b>Mac</b> with macOS 11 or newer</p>
+      <p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-apple.dmg">Mac with an Apple chip</a> <a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-intel.dmg">Mac with an Intel chip</a></p>
+      <ol>
+        <li>Open the file and drag <b>Home Hub</b> into Applications.</li>
+        <li>Open it there. The first time macOS stops it, because the app is not registered with Apple. Choose Done, then <b>Open Anyway</b> in System Settings, Privacy &amp; Security.</li>
+        <li>A small window shows the address for your other devices. If macOS asks about incoming connections, allow them.</li>
+      </ol>
+      <p><b>Linux</b>, 64-bit, from 2019 or newer</p>
+      <p class="files"><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-x64.tar.gz">Linux on a PC</a> <a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-arm64.tar.gz">Linux on ARM, like a Raspberry Pi</a></p>
+      <ol>
+        <li>Extract the file and open the folder in a terminal.</li>
+        <li>Run <b>./start-home-hub</b>. The hub opens in your browser.</li>
+      </ol>
+      <p class="note">Nothing else to install. Your photos, music and settings are kept outside the program, so a new version finds them again. Did you use start.sh until now? The file Read me.txt says how to bring your data along.</p>
     </div>
     <div role="tabpanel" id="p-docker" aria-labelledby="t-docker" hidden>
       <p>For a home server or NAS:</p>
@@ -162,7 +173,7 @@ docker compose up -d</pre>
       <p class="note">Then open port 8090 of that computer. Set your time zone and photo folders in <a href="https://github.com/phoenixDatasolutions/HomeHub/blob/main/compose.yaml">compose.yaml</a>.</p>
     </div>
     <div role="tabpanel" id="p-android" aria-labelledby="t-android" hidden>
-      <p><b>No computer needed.</b> With the Android app, one spare phone or tablet is the hub and the screen at the same time: photo frame, StandBy, music, timers and lists. Your other devices can open it too, if you let them.</p>
+      <p><b>No computer needed.</b> With the Android app, one spare phone or tablet is the hub and the screen at the same time: photo frame, StandBy, music, timers and lists. It keeps the screen on, dims it at night and can lock it to Home Hub, so you need no second app. Your other devices can open it too, if you let them.</p>
       <p><a class="button" href="https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-android.apk">Download for Android</a></p>
       <ol>
         <li>Open this page on the phone or tablet and tap the button.</li>
@@ -219,7 +230,7 @@ class Hello(Addon):
   <details><summary>Do my photos leave my home?</summary><p>No. Your photos and settings stay on your computer. The hub only goes online for what you use: the weather, radio stations, YouTube and Spotify.</p></details>
   <details><summary>Will YouTube and Spotify have adverts?</summary><p>They play in their own official players, so it depends on the account that browser is signed in to. Without a Spotify sign-in you hear short previews.</p></details>
   <details><summary>Can I open it away from home?</summary><p>There is no login, so do not put it on the open internet. A private network such as Tailscale is the safe way in.</p></details>
-  <details><summary>Does it work with Home Assistant?</summary><p>Not yet. It would make a good add-on, and help is welcome.</p></details>
+  <details><summary>Does it work with Home Assistant?</summary><p>Yes, with the Android app from version 1.2.0. The phone or tablet appears in Home Assistant with its sensors and buttons through MQTT. It is off until you switch it on in Settings.</p></details>
 </section>
 </main>
 

@@ -11,6 +11,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Swipe on the photo frame**: to the side for StandBy and the night, up or down for another photo style. The music goes on.
 - **Settings of this device**: brightness, screensaver, waking by movement, times for a dark screen, lock, PIN, other pages and apps, printing and more, in Settings on the phone and in the look of Home Hub.
 - **Home Assistant**: the phone appears there with its sensors and buttons through MQTT, or answers its commands. Both are off until you switch them on.
+- **An app for Mac**, for Apple and Intel chips, and **a download for Linux**, for PCs and ARM computers such as a Raspberry Pi. There is nothing else to install, and updates keep your photos, music and settings.
 - A new world clock: a small round clock for each city, full while it is day there and empty at night.
 
 ### Changed

@@ -9,6 +9,14 @@ SITE = "https://phoenixdatasolutions.github.io/HomeHub/"
 TEST_APP = "0.7.2"                      # the only version that had a test version of the Android app
 
 
+def computers(n, files):
+    """Mac and Linux have downloads of their own since 1.2.0. Before, they started from the source."""
+    if tuple(map(int, n.split("."))) < (1, 2, 0):
+        return f'<a class="button quiet" href="{REPO}/archive/refs/tags/v{n}.zip">Mac and Linux</a>'
+    return "".join(f'<a class="button" href="{files}/HomeHub-{f}">{name}</a>' for f, name in (
+        ("mac-apple.dmg", "Mac, Apple chip"), ("mac-intel.dmg", "Mac, Intel chip"), ("linux-x64.tar.gz", "Linux, PC"), ("linux-arm64.tar.gz", "Linux, ARM")))
+
+
 def text(s):
     """The little Markdown of the changelog as HTML."""
     s = html.escape(s, quote=False)
@@ -32,7 +40,7 @@ def page():
         out.append(f'''<section class="version" id="v{n}">
 <h2>{n}{' <small>newest</small>' if not i else ''}</h2>
 <p class="soft">{day}</p>
-<p class="files"><a class="button" href="{files}/HomeHub-windows.zip">Windows</a>{f'<a class="button" href="{files}/HomeHub-android{"-test" * (n == TEST_APP)}.apk">Android{", test version" * (n == TEST_APP)}</a>' if app else ''}<a class="button quiet" href="{REPO}/archive/refs/tags/v{n}.zip">Mac and Linux</a><a class="button quiet" href="{REPO}/releases/tag/v{n}">Release page</a></p>
+<p class="files"><a class="button" href="{files}/HomeHub-windows.zip">Windows</a>{f'<a class="button" href="{files}/HomeHub-android{"-test" * (n == TEST_APP)}.apk">Android{", test version" * (n == TEST_APP)}</a>' if app else ''}{computers(n, files)}<a class="button quiet" href="{REPO}/releases/tag/v{n}">Release page</a></p>
 <details{' open' if not i else ''}><summary>What is new in {n}</summary>{changes}</details>
 </section>''')
     about = "Every version of Home Hub to download: the Android app, the Windows program and the files for Mac and Linux, with what changed in each."

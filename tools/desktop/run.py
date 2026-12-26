@@ -18,7 +18,7 @@ def certificates():
 
 def follow():
     """The Mac app holds the other end of this line. When the app is gone, also after a crash, the hub stops too."""
-    while sys.stdin.buffer.read(4096):
+    while os.read(0, 4096):             # not sys.stdin: Python cannot end while a thread waits in there
         pass
     _thread.interrupt_main()
 

@@ -26,7 +26,8 @@ final class App: NSObject, NSApplicationDelegate {
         for s in [SIGTERM, SIGINT] {
             signal(s, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: s, queue: .main)
-            source.setEventHandler { NSApp.terminate(nil) }
+            // Not from here directly: quitting waits for the main queue, and this is the main queue.
+            source.setEventHandler { NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0) }
             source.resume(); signals.append(source)
         }
         start()

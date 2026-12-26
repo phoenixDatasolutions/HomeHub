@@ -36,7 +36,11 @@ Install it on a computer that is usually on. Every other screen only needs a bro
 
 **Windows 10 and 11:** [download HomeHub-windows.zip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-windows.zip), extract it, and double-click **Start Home Hub**. There is nothing else to install. The file is not signed, so Windows may warn you: choose More info, then Run anyway.
 
-**Mac and Linux**, with [Python](https://www.python.org/downloads/) 3.10 or newer:
+**Mac**, macOS 11 or newer: download it for an [Apple chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-apple.dmg) or an [Intel chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-intel.dmg), and drag Home Hub into Applications. The app is not registered with Apple, so the first time choose Open Anyway in System Settings, Privacy & Security.
+
+**Linux**, 64-bit: download it for a [PC](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-x64.tar.gz) or for [ARM](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-arm64.tar.gz), extract it and run `./start-home-hub`.
+
+**From the source**, with [Python](https://www.python.org/downloads/) 3.10 or newer:
 
 ```
 git clone https://github.com/phoenixDatasolutions/HomeHub
@@ -81,7 +85,7 @@ Every version, the newest first. The [changelog](CHANGELOG.md) has every change,
 
 | Version | What it brings |
 |---|---|
-| **1.2.0**<br>in preparation | **One app for the phone on the wall.** The camera on the home page, music that goes on while you look at other pages, swipes between photo frame, StandBy and night, and every setting of the screen in one place, also for Home Assistant. |
+| **1.2.0**<br>in preparation | **One app for the phone on the wall.** The camera on the home page, music that goes on while you look at other pages, swipes between photo frame, StandBy and night, and every setting of the screen in one place, also for Home Assistant. New downloads for Mac and Linux that need nothing else. |
 | **1.1.0**<br>26 December 2026 | **Search YouTube Music.** Type a song or an artist and tap it to play. Playlists, favourites, played lately and similar songs. The photo frame shows the name of the song and its buttons. The code for your other devices is on the home page and the photo frame. Well-known songs that YouTube refused before now play. Also small repairs in StandBy and in the Android app. |
 | **1.0.0**<br>25 December 2026 | **A new look, all your music in one place, and updates that keep your data.** A calm design in white and blue with a dark theme, photos shown whole, 24 included photos, and your own songs. The Android app can now be updated without losing anything, and on Windows your photos and settings are kept outside the program folder. |
 | **0.7.2**<br>25 December 2026 | **The Android app to download,** as a test version. It also shows a code to join your Wi-Fi. Backups now include the calendar and the looks of StandBy. |
