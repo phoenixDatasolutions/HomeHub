@@ -1,4 +1,5 @@
-# A quick Android test app for a real phone, from each push to a branch next-*. Nothing else is built or tested here.
+# The app for a real phone, from each push to a branch next-*, and its update from the version before it. The app has the real name but no key:
+# the key of the releases is only given to version tags and the branch android. Whoever has it signs the file, and only when the update works.
 name: try
 on:
   push:
@@ -29,32 +30,92 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Android installs an update only when it has the same key as the app before it. This is a key for test apps and nothing else.
-      - id: key
-        uses: actions/cache@v6
-        with:
-          path: ~/.android/debug.keystore
-          key: key-of-the-test-app-1
-      - name: Make the key of the test app, the first time
-        if: steps.key.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/.android && rm -f ~/.android/debug.keystore
-          keytool -genkeypair -keystore ~/.android/debug.keystore -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Home Hub Test"
       - run: npm ci --ignore-scripts --no-audit --no-fund && npx patch-package && npx tsc --noEmit
         working-directory: android
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - run: chmod +x gradlew && ANDROID_USER_HOME="$HOME/.android" ./gradlew --no-daemon --stacktrace assembleRelease -Ptrial -PreactNativeArchitectures=arm64-v8a
+      # arm64 for phones, x86_64 for the virtual phone below
+      - run: chmod +x gradlew && ./gradlew --no-daemon --stacktrace assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
         working-directory: android/android
-      - name: Which key the app has
-        run: |
-          mv android/android/app/build/outputs/apk/release/app-release.apk app-debug.apk
-          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$signer" verify --print-certs app-debug.apk | tee certs.txt
-          grep -q "CN=Home Hub Test" certs.txt
-          ls -l app-debug.apk
+      - run: |
+          mv android/android/app/build/outputs/apk/release/app-release-unsigned.apk HomeHub-android-unsigned.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$tools/zipalign" -c -P 16 4 HomeHub-android-unsigned.apk
+          "$tools/aapt2" dump badging HomeHub-android-unsigned.apk | head -1
+          sha256sum HomeHub-android-unsigned.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: HomeHub-android-try
-          path: app-debug.apk
+          name: HomeHub-android-unsigned
+          path: HomeHub-android-unsigned.apk
           retention-days: 14
           if-no-files-found: error
+  before:                               # 1.1.0, the version people have
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 5845b7f2f041b4c39f3f6ee25ceaed8490de4351
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.4.1"
+      - run: gradle --no-daemon --stacktrace assembleRelease && mv app/build/outputs/apk/release/app-release-unsigned.apk ../HomeHub-before-unsigned.apk
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HomeHub-before-unsigned
+          path: HomeHub-before-unsigned.apk
+          retention-days: 14
+          if-no-files-found: error
+  update:
+    needs: [app, before]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install Pillow
+      - name: Sign both with a key that is made here and thrown away
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          keytool -genkeypair -keystore once.p12 -storetype PKCS12 -storepass android -alias once -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Home Hub Once"
+          for a in android before; do "$signer" sign --ks once.p12 --ks-pass pass:android --out $a.apk HomeHub-$a-unsigned.apk; done
+          rm once.p12
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - id: first
+        name: The update on a virtual phone
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with: &phone
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python android/test_app.py before.apk shots --update=android.apk
+      - name: The app or its update failed
+        if: steps.first.outcome == 'failure' && hashFiles('shots/phone-is-gone.txt') == ''
+        run: exit 1
+      - name: The virtual phone itself crashed, so once more on a new one
+        if: steps.first.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with: *phone
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-update
+          path: shots
+          retention-days: 14

@@ -1,6 +1,6 @@
 """Tries the app on a connected phone or emulator. usage: test_app.py <app.apk> [folder for pictures] [--real]
 It removes the test version of the app first, never the real one, except with --update=<a later version of the real app, signed with the same key>:
-this tries the real app and then the update, so use it only on an empty virtual phone.
+this tries the real app, fills it with made-up data of every kind, and then puts the update over it. Use it only on an empty virtual phone.
 --real is for a phone somebody uses: no restart, the volume goes back, and the app is stopped at the end and does not start by itself."""
 import json
 import os
@@ -129,6 +129,61 @@ def awake():
     return call("/api/addons/kiosk/status")["on"]
 
 
+def version():
+    return re.search(r"versionName=(\S+)", adb("shell", f"dumpsys package {APP}"))[1]
+
+
+def fill():
+    """Made-up data of every kind, so that an update has something to lose."""
+    hour = (int(adb("shell", "date +%H")) + 12) % 24
+    call("/api/settings", {"home": "Test home", "seconds": 21, "look": "gallery", "night": False})
+    call("/api/addon", {"id": "clocks", "settings": {"cities": [{"name": "Tokyo", "region": "Japan", "zone": "Asia/Tokyo"}, {"name": "Lima", "region": "Peru", "zone": "America/Lima"}]}})
+    call("/api/addon", {"id": "messages", "on": False})
+    call("/api/addons/timers/alarm", {"time": f"{hour:02d}:30", "days": [0, 2, 4], "label": "School"})
+    call("/api/addons/lists/add", {"list": "shopping", "text": "Milk"})
+    call("/api/addons/thisphone/wifi", {"name": "Made-up", "password": "not-a-real-one", "hidden": False})
+    call("/api/screens", {"brightness": 70})
+    call("/api/addons/kiosk/set", {"brightness": 40})
+    assert call("/api/backup", {})["made"], "no backup was made"
+
+
+def kept():
+    """Everything an update must not change."""
+    t, s, f = call("/api/addons/thisphone/state"), call("/api/settings"), call("/api/frame")
+    alarms = call("/api/addons/timers/state")
+    return {**{k: t[k] for k in ("photos", "own", "shared", "start", "boot", "home")}, "names of the photos": sorted(p["id"] for p in f["photos"]), "settings of the hub": f["settings"], "clocks": f["clocks"],
+            "add-ons that are on": sorted(a["id"] for a in s["addons"] if a["on"]), "backups": [b["name"] for b in s["backups"]], "alarms": alarms["alarms"], "timers": alarms["timers"],
+            "lists": call("/api/addons/lists/all"), "Wi-Fi code": call("/api/addons/thisphone/wifi?show=1")["code"], "light of the screens": f["screens"]["brightness"],
+            "brightness": {k: call("/api/addons/kiosk/status")[k] for k in ("brightness", "follow")}}
+
+
+def words():
+    """The texts Android shows now, with their places."""
+    adb("shell", "uiautomator", "dump", "/data/local/tmp/window.xml", check=False)
+    try:
+        return [(n.get("text"), n.get("bounds")) for n in ElementTree.fromstring(adb("shell", "cat", "/data/local/tmp/window.xml", check=False)).iter("node") if n.get("text")]
+    except ElementTree.ParseError:
+        return []
+
+
+def press(text):
+    place = wait(lambda: next((b for t, b in words() if t.casefold() == text.casefold()), None), 20, f"'{text}' is on the screen")
+    l, t, r, b = map(int, re.findall(r"\d+", place))
+    adb("shell", "input", "tap", str((l + r) // 2), str((t + b) // 2))
+
+
+def kiosk_settings(look):
+    """Each group of the settings that come from FreeKiosk opens from the hub, and Back leaves it."""
+    for group, title in (("display", "Screen"), ("security", "Lock"), ("assistant", "Home Assistant"), ("general", "Pages and apps"), ("dashboard", "Tiles"), ("advanced", "More")):
+        call("/api/addons/thisphone/set", {"all": group})
+        wait(lambda: {"This device", title} <= {t for t, _ in words()}, 30, f"the settings '{title}' open")
+        time.sleep(1.5)
+        shot(f"8 settings {title}, {look}")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        press("Leave without saving")
+        time.sleep(3)
+
+
 def tidy():
     """Leave a real phone as it was."""
     for path, body in (("/api/addons/kiosk/set", {"volume": loud}), ("/api/addons/thisphone/set", {"shared": False, "boot": False})):
@@ -227,11 +282,34 @@ try:
 
     healthy()
     if UPDATE:
+        fill()
+        time.sleep(3)
+        before, old = kept(), version()
         adb("install", "-r", UPDATE)
+        assert version() != old, old
         adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
         wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 90, "the photos are still there after the update")
-        assert call("/api/addons/thisphone/state")["shared"] and "later" in adb("shell", f"dumpsys package {APP} | grep versionName")
-        step("an update keeps the photos and the settings")
+        wait(lambda: call("/api/addons/kiosk/status").get("brightness") is not None, 60, "the screen answers the hub")
+        time.sleep(8)
+        shot("7 after the update")
+        after = kept()
+        lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else v != after[k])}
+        assert not lost_data, f"The update changed this: {lost_data}"
+        step(f"the update from {old} to {version()} keeps everything: {', '.join(before)}")
+        call("/api/addons/kiosk/set", {"on": False})
+        time.sleep(3)
+        assert not call("/api/addons/kiosk/status")["on"]
+        adb("shell", "input", "tap", "200", "300")
+        wait(awake, 25, "a touch wakes the screen after the update")
+        for look in ("light", "dark"):
+            call("/api/settings", {"theme": look})
+            for page in ("home", "standby"):
+                call("/api/addons/thisphone/go", {"page": page})
+                time.sleep(6)
+                shot(f"7 {page}, {look}")
+            kiosk_settings(look)
+        step("all six groups of settings open in light and dark, and Back leaves them")
+        healthy()
 
     if REAL:
         adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")

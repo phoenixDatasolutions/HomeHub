@@ -1,5 +1,7 @@
 package io.github.phoenixdatasolutions.homehub;
 
+import android.content.SharedPreferences;
+
 import com.chaquo.python.Python;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
@@ -31,6 +33,11 @@ public class HubModule extends ReactContextBaseJavaModule {
                 m.putString("start", Python.getInstance().getModule("phonehub").callAttr("first_page").toString());
                 m.putInt("port", Device.get(getReactApplicationContext()).port());
                 m.putString("key", Device.get(getReactApplicationContext()).key());
+                SharedPreferences old = getReactApplicationContext().getSharedPreferences("screen", 0);        // where 1.1.0 kept the brightness
+                if (old.contains("follow")) {
+                    m.putBoolean("follow", old.getBoolean("follow", true));
+                    m.putInt("light", old.getInt("light", 60));
+                }
                 answer.resolve(m);
             } catch (Throwable e) {
                 answer.reject("hub", String.valueOf(e.getMessage()));

@@ -186,6 +186,22 @@ def test_the_camera_is_on_the_home_page(phone, browser):
     assert not errors
 
 
+def test_a_photo_for_home_assistant_shows_a_sign():
+    """The app itself runs only on a phone, so this reads its code: one way to the camera for photos, and the sign comes before the camera opens."""
+    root = os.path.join(ROOT, "android", "android", "app", "src", "main", "java", "com", "freekiosk")
+    code = {}
+    for folder, _, names in os.walk(root):
+        for n in names:
+            if n.endswith(".kt"):
+                with open(os.path.join(folder, n), encoding="utf-8") as f:
+                    code[n] = f.read()
+    assert sorted(n for n, t in code.items() if ".openCamera(" in t) == ["Camera2MjpegSource.kt", "CameraPhotoModule.kt"]
+    body = code["CameraPhotoModule.kt"].split("fun capturePhoto(", 1)[1]
+    assert "stays: Boolean = false" in body.split("{")[0] and 0 < body.index("if (!stays) io.github.phoenixdatasolutions.homehub.Device.photoSign()") < body.index(".openCamera(")
+    asks = [line for t in code.values() for line in t.splitlines() if ".capturePhoto(" in line]
+    assert len(asks) == 3 and sum("stays = true" in line for line in asks) == 1, "only motion detection, whose pictures stay on the device"
+
+
 @pytest.mark.skipif(not find_browser(), reason="needs Chrome or Edge")
 @pytest.mark.parametrize("path", ["/settings", "/a/thisphone"])
 def test_every_group_of_settings_of_the_device_opens(phone, browser, path):

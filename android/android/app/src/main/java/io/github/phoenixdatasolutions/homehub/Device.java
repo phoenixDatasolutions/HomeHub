@@ -48,6 +48,13 @@ public class Device {
     /** The address FreeKiosk's REST API listens at: only this device, or the home network too. */
     public static String door(Context c) { return get(c).open() ? "0.0.0.0" : "127.0.0.1"; }
 
+    /** Home Assistant takes a photo with the camera of this device: say so on the screen, when Home Hub is open there. */
+    public static void photoSign() {
+        try {
+            HubModule.tell("photo", true);
+        } catch (Exception ignored) { }
+    }
+
     /** Other apps on this device cannot use that door without it. */
     public synchronized String key() {
         String k = keep.getString("key", "");

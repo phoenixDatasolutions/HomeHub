@@ -61,10 +61,13 @@ class CameraPhotoModule(private val context: Context) {
      * @param rotation clockwise degrees applied to the pixels (0, 90, 180, 270),
      *   [ROTATION_AUTO] or [ROTATION_DEFAULT]. Default 0: the raw sensor frame, which is
      *   what motion detection wants, with no re-encoding cost.
+     * @param stays Home Hub: true only for motion detection, whose pictures never leave this device.
+     *   Every other photo shows a sign on the screen for a few seconds.
      * @return ByteArrayInputStream of JPEG data, or null on failure
      */
-    fun capturePhoto(cameraFacing: String = "back", quality: Int = 80, rotation: Int = 0): ByteArrayInputStream? {
+    fun capturePhoto(cameraFacing: String = "back", quality: Int = 80, rotation: Int = 0, stays: Boolean = false): ByteArrayInputStream? {
         lastError = null
+        if (!stays) io.github.phoenixdatasolutions.homehub.Device.photoSign()
         // Check camera permission
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) 
             != PackageManager.PERMISSION_GRANTED) {

@@ -26,13 +26,14 @@ export const hubHome = (url: string): string => `${url.split('/').slice(0, 3).jo
 
 /** Once the hub runs: what FreeKiosk needs to know about it. Settings that somebody changed in FreeKiosk stay. */
 async function prepare(): Promise<string> {
-  const hub: { url: string; start: string; port: number; key: string } = await Hub.ready();
+  const hub: { url: string; start: string; port: number; key: string; follow?: boolean; light?: number } = await Hub.ready();
   const K = StorageService.KEYS;
   const before = await AsyncStorage.getItem(START);
   if (before === null) {
     await AsyncStorage.multiSet([
       [SETUP_DONE_KEY, 'true'], // the hub has a welcome page of its own
-      [K.AUTO_BRIGHTNESS_ENABLED, 'true'],
+      [K.AUTO_BRIGHTNESS_ENABLED, JSON.stringify(hub.follow !== false)], // as it was in Home Hub 1.1.0
+      [K.DEFAULT_BRIGHTNESS, JSON.stringify((hub.light ?? 60) / 100)],
       [K.AUTO_BRIGHTNESS_MIN, '0.1'],
       [K.AUTO_BRIGHTNESS_MAX, '1'],
       [K.SCREENSAVER_INACTIVITY_ENABLED, 'false'], // the photo frame stays on
@@ -67,6 +68,7 @@ async function camera(on: boolean): Promise<void> {
 export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<'starting' | 'ready' | string>('starting');
   const [seen, setSeen] = useState(false);
+  const [photo, setPhoto] = useState(0);
   const [hub, setHub] = useState('');
   const [video, setVideo] = useState(false);
   const [lives, setLives] = useState(0);
@@ -80,6 +82,7 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
     begin();
     const asked = DeviceEventEmitter.addListener('homehub', (e: { what: string; on: boolean; text?: string }) => {
       if (e.what === 'settings') group = e.text;
+      if (e.what === 'photo') setPhoto(Date.now());
       if (e.what === 'camera') camera(e.on).catch(() => {});
     });
     const looks = DeviceEventEmitter.addListener('onCameraStreamState', (e: { streaming: boolean }) => setSeen(e.streaming));
@@ -88,6 +91,13 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
       looks.remove();
     };
   }, []);
+
+  // Home Assistant took a photo: the sign stays for a few seconds
+  useEffect(() => {
+    if (!photo) return;
+    const later = setTimeout(() => setPhoto(0), 6000);
+    return () => clearTimeout(later);
+  }, [photo]);
 
   if (state !== 'ready') {
     return (
@@ -126,12 +136,12 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
           onRenderProcessGone={() => setLives((n) => n + 1)}
         />
       </View>
-      {seen && (
+      {(seen || photo > 0) && (
         <View style={styles.sign}>
-          <Text style={styles.words}>Somebody is looking through the camera of this device</Text>
-          <TouchableOpacity accessibilityRole="button" style={styles.stop} onPress={() => Hub.cameraOff()}>
+          <Text style={styles.words}>{seen ? 'Somebody is looking through the camera of this device' : 'Home Assistant takes a photo with the camera of this device'}</Text>
+          {seen && <TouchableOpacity accessibilityRole="button" style={styles.stop} onPress={() => Hub.cameraOff()}>
             <Text style={styles.stopWord}>Stop</Text>
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </View>
       )}
     </View>

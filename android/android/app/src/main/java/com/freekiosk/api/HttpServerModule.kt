@@ -401,7 +401,7 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                 // Upright from the sensor and the screen, like the CameraX path (ROTATION_AUTO, not the Camera
                 // Rotation setting of the stream, which would turn it again): the face check only finds
                 // upright faces, and the raw sensor frame is usually turned 90°
-                val inputStream = cameraPhotoModule?.capturePhoto(cameraFacing, quality, CameraPhotoModule.ROTATION_AUTO)
+                val inputStream = cameraPhotoModule?.capturePhoto(cameraFacing, quality, CameraPhotoModule.ROTATION_AUTO, stays = true)
                 if (inputStream == null) {
                     promise.reject("CAPTURE_FAILED", "Camera2 photo capture returned null")
                     return@Thread
