@@ -261,10 +261,17 @@ public class MainActivity extends Activity {
         cover.setVisibility(d.lit() ? View.GONE : View.VISIBLE);
     }
 
+    /** The words on the dark screen move a little now and then: some screens keep a trace of what stands at the same place for hours. */
+    private void elsewhere() {
+        int gap = Math.round(28 * getResources().getDisplayMetrics().density);
+        cover.setPadding(gap, gap, gap, gap + (int) (Math.random() * cover.getHeight() * .6));
+    }
+
     /** After five minutes without a touch, back to the photo frame or StandBy when that is what the phone starts with. */
     private void rest() {
         if (isDestroyed()) return;
         ui.postDelayed(this::rest, 30000);
+        if (cover.getVisibility() == View.VISIBLE) elsewhere();
         if (web == null || first == null || picked != null || SystemClock.elapsedRealtime() - touched < REST) return;
         new Thread(() -> {
             String page = Python.getInstance().getModule("phonehub").callAttr("first_page").toString();

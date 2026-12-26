@@ -321,6 +321,49 @@ def test_the_camera_only_when_it_is_on_there(main, tablet):
     assert not any(JPEG[:20] in open(os.path.join(d, f), "rb").read() for d, _, names in os.walk(main.dir) for f in names), "no picture is ever written to disk"
 
 
+def test_dark_at_set_times(main, tablet):
+    """Only when a time begins or ends, so what somebody chooses by hand in between stays."""
+    s, id = main.addons["screens"], joined(main, tablet)
+    s.run = None                                    # this test says what time it is
+    at = lambda hour, minute=0: s.times(time.mktime((2026, 12, 26, hour, minute, 0, 0, 0, -1)))
+    orders = lambda: [d for d in tablet.done if "on" in d]
+    for wrong in (["23:00"], ["23:00", "23:00"], ["24:00", "07:00"], ["7:00", "08:00"], "23:00", [23, 7], ["23:00\n", "07:00"]):
+        assert ask(main, "times", {"id": id, "dark": wrong})[0] == 400, wrong
+    assert ask(main, "times", {"id": "nobody", "dark": None})[0] == 404
+    s.edit(id, dark=["23:00", "07:00"])
+    assert ask(main, "list", None)[1]["screens"][0]["dark"] == ["23:00", "07:00"]
+    at(22, 59)
+    at(23)
+    until(lambda: orders() == [{"on": False}])
+    ask(main, "set", {"id": id, "on": True})        # somebody still reads
+    until(lambda: orders() == [{"on": False}, {"on": True}])
+    at(23, 5)
+    at(3)
+    at(6, 59)
+    time.sleep(.2)
+    assert len(orders()) == 2
+    s.live[id]["seen"] -= 60                        # away while the time ends
+    s.live[id]["talk"] = None
+    at(7)
+    tablet.screen.retry()
+    until(lambda: s.there(id) and s.live[id].get("talk"))
+    at(7, 1)
+    until(lambda: orders()[2:] == [{"on": True}])
+    at(23, 30)
+    until(lambda: orders()[3:] == [{"on": False}])
+    s.live[id]["back"] = True                       # the app was started again in the night, and then its screen is lit
+    at(23, 40)
+    until(lambda: orders()[4:] == [{"on": False}])
+    s.edit(id, dark=["13:00", "14:30"])             # within one day
+    at(23, 50)
+    until(lambda: orders()[5:] == [{"on": True}])
+    at(14, 29)
+    until(lambda: orders()[6:] == [{"on": False}])
+    s.edit(id, dark=None)
+    at(14, 29)
+    until(lambda: orders()[7:] == [{"on": True}])
+
+
 def test_find_it_is_only_for_one(main, tablet):
     id = joined(main, tablet)
     assert ask(main, "set", {"id": "all", "find": True})[0] == 400 and ask(main, "set", {"id": id, "find": True, "torch": True})[0] == 200

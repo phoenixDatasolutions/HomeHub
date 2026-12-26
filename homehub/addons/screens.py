@@ -2,6 +2,7 @@
 How they join and how the messages are signed is in homehub/link.py. The other side is homehub/screen.py."""
 import ipaddress
 import os
+import re
 import threading
 import time
 
@@ -34,8 +35,11 @@ class Screens(Addon):
         self.change, self.live = threading.Condition(), {}         # live: what is known about a screen while the hub runs
         self.code, self.joining, self.wrong = None, {}, []
         self.keep = Store(os.path.join(self.hub.path("screens"), "screens.keys"))       # not a .json file, so it is in no backup
+        self.run = object()
+        threading.Thread(target=self.watch_times, args=(self.run,), daemon=True, name="screen times").start()
 
     def stop(self):
+        self.run = None
         with self.change:
             self.live.clear()
             self.change.notify_all()
@@ -50,7 +54,7 @@ class Screens(Addon):
         return time.monotonic() - self.live.get(id, {}).get("seen", -1e9) < GONE
 
     def public(self, s):
-        return {"id": s["id"], "name": s["name"], "there": self.there(s["id"]), "state": self.live.get(s["id"], {}).get("state") or {}}
+        return {"id": s["id"], "name": s["name"], "dark": s.get("dark"), "there": self.there(s["id"]), "state": self.live.get(s["id"], {}).get("state") or {}}
 
     def card(self):
         all = self.known()
@@ -132,11 +136,44 @@ class Screens(Addon):
             if not on:
                 raise HubError(f"{to[0]['name']} does not answer" if len(to) == 1 else "No screen answers", 409)
             for s in on:
-                self.live[s["id"]]["do"].update(do)
-                self.live[s["id"]]["state"].update({k: v for k, v in do.items() if k in KEPT})
-            self.change.notify_all()
+                self.order(s["id"], do)
         self.tell()
         return {"done": [s["name"] for s in on], "gone": [s["name"] for s in to if s not in on]}
+
+    def order(self, id, do):
+        self.live[id]["do"].update(do)
+        self.live[id]["state"].update({k: v for k, v in do.items() if k in KEPT})
+        self.change.notify_all()
+
+    # -- dark at set times -------------------------------------------------------
+    @route("POST", "times")
+    def set_times(self, req):
+        """{"id": one screen, "dark": ["23:00", "07:00"]}, or null for a screen that has no times."""
+        b = req.json()
+        dark = b.get("dark")
+        if dark is not None and not (isinstance(dark, list) and len(dark) == 2 and dark[0] != dark[1] and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in dark)):
+            raise HubError("Choose two different times")
+        self.edit(str(b.get("id")), dark=dark)
+        self.times()
+
+    def watch_times(self, run):
+        while self.run is run:
+            self.times()
+            time.sleep(5)
+
+    def times(self, now=None):
+        """Only when a time begins or ends, so what somebody chooses by hand in between stays. A screen that was away then gets it when it is back."""
+        at = time.strftime("%H:%M", time.localtime(now))
+        with self.change:
+            for s in self.known():
+                a, b = s.get("dark") or ("", "")
+                dark = (a <= at < b if a < b else at >= a or at < b) if a else False
+                if not self.there(s["id"]):
+                    continue
+                back = self.live[s["id"]].pop("back", False)            # its app may have started again, and then it is lit
+                if dark != s.get("is_dark", False) or dark and back:
+                    self.order(s["id"], {"on": not dark})
+                    self.edit(s["id"], is_dark=dark)
 
     # -- the camera of a screen. It must be switched on at that device. Pictures are only in memory, and only the newest one.
     @route("POST", "watch")
@@ -269,6 +306,8 @@ class Screens(Addon):
                 live["do"], live["sent"] = {**live["sent"][1], **live["do"]}, None
             live["state"] = {**clean(b.get("state")), **{k: v for k, v in live["do"].items() if k in KEPT}}
             live["seen"] = time.monotonic()
+            if not was[0]:
+                live["back"] = True
             if live.get("eye") and live["eye"]["side"] not in live["state"]["eyes"]:
                 live.pop("eye")                         # switched off at the device
                 self.change.notify_all()

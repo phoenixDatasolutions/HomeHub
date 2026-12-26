@@ -714,6 +714,25 @@ def test_the_page_with_all_screens(look, place, tablets, size):
 
 
 @pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_the_times_of_a_screen_on_the_page(look, place, tablets, size):
+    p, s, first = look("/a/screens", size), place.addons["screens"], "[data-screen='" + tablets[0].id + "'] "
+    p.until("document.querySelectorAll('#list .card').length === 2")
+    hours, tick = "document.querySelector(\"" + first + ".hours\")", first + "label.tick:has(+ .hours)"
+    assert p.js(hours + ".hidden")
+    p.click(tick)
+    p.until("!" + hours + ".hidden")
+    assert s.one(tablets[0].id)["dark"] == ["23:00", "07:00"] and not s.one(tablets[1].id).get("dark")
+    p.js(f"(i => {{ i.focus(); i.value = '22:15'; i.dispatchEvent(new Event('input')); }})({hours}.querySelector('[name=from]'))")
+    place_wait(lambda: s.one(tablets[0].id)["dark"] == ["22:15", "07:00"])
+    p.no_sideways()
+    p.shot(f"times of a screen {size}")
+    p.js("document.activeElement.blur()")
+    p.click(tick)
+    p.until(hours + ".hidden")
+    assert s.one(tablets[0].id)["dark"] is None
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
 def test_the_camera_on_the_page_of_the_screens(look, place, tablets, size):
     """A picture that lies on its side is turned right, it is live, and closing or hiding the page ends it."""
     import io
@@ -1441,8 +1460,7 @@ def test_standby_goes_black_and_wakes(look, place):
     p = look("/a/standby?screen=phone")
     p.until("S && L.sleep === 1")
     felt = place.phone.felt
-    p.js("touched -= 61000")
-    p.until("asleep()")
+    p.until("asleep() || (touched -= 61000, false)")          # the page may still settle, and that counts as a touch
     end = time.time() + 20
     while place.phone.felt < felt + 2 and time.time() < end:           # the hub knows how the phone lies
         time.sleep(.1)
