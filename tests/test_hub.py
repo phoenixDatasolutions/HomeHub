@@ -1303,3 +1303,11 @@ def test_own_music_next_to_a_music_folder(web, hub, songs, tmp_path):
         assert "Choose music" in m.trouble()
     finally:
         hub.device = None
+
+
+def test_the_hub_answers_at_once_without_looking_for_a_name(tmp_path, monkeypatch):
+    """Python's web server asks the network for the name of this computer. On a Mac that can take longer than a page waits."""
+    import socket
+    from homehub.server import make_server
+    monkeypatch.setattr(socket, "getfqdn", lambda *a: pytest.fail("it looks for a name"))
+    make_server(Hub(tmp_path), "0.0.0.0", 0).server_close()

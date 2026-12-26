@@ -157,6 +157,15 @@ def kept():
             "brightness": {k: call("/api/addons/kiosk/status")[k] for k in ("brightness", "follow")}}
 
 
+def same(old, new):
+    """Every value is still there and unchanged. A new version may add settings of its own."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        return all(k in new and same(v, new[k]) for k, v in old.items())
+    if isinstance(old, list) and isinstance(new, list):
+        return len(old) == len(new) and all(map(same, old, new))
+    return old == new
+
+
 def words():
     """The texts Android shows now, with their places."""
     adb("shell", "uiautomator", "dump", "/data/local/tmp/window.xml", check=False)
@@ -293,7 +302,7 @@ try:
         time.sleep(8)
         shot("7 after the update")
         after = kept()
-        lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else v != after[k])}
+        lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else not same(v, after[k]))}
         assert not lost_data, f"The update changed this: {lost_data}"
         step(f"the update from {old} to {version()} keeps everything: {', '.join(before)}")
         call("/api/addons/kiosk/set", {"on": False})

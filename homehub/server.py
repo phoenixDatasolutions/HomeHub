@@ -9,6 +9,7 @@ import os
 import queue
 import re
 import socket
+import socketserver
 import sys
 import time
 import traceback
@@ -433,6 +434,11 @@ class Server(http.server.ThreadingHTTPServer):
     def __init__(self, *args):
         self.open = {}                  # every connection, and who is at the other end
         super().__init__(*args)
+
+    def server_bind(self):
+        """Python asks the network for this computer's name here. Nobody needs it, and on a Mac the hub does not answer until that is over."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def process_request(self, request, client_address):
         self.open[request] = client_address[0]
