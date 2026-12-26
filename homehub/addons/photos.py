@@ -55,6 +55,8 @@ class Photos(PhotoSource):
                 Setting("pick", "Leave out blurry, dark and double photos", "toggle", True, help="Only from the extra folder. The photos themselves stay as they are."),
                 Setting("live", "Live Photos move for a moment", "toggle", True)]
 
+    writing = threading.Lock()          # one for all, also while the add-on starts again with other settings
+
     def summary(self):
         return self.card()["value"]
 
@@ -101,9 +103,10 @@ class Photos(PhotoSource):
         return bool(todo)
 
     def remember(self):
-        with open(self.index + ".tmp", "w", encoding="utf-8") as f:
-            json.dump(self.known, f, ensure_ascii=False)
-        os.replace(self.index + ".tmp", self.index)
+        with self.writing:                          # looking at the photos and an upload can end at the same moment
+            with open(self.index + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(self.known, f, ensure_ascii=False)
+            os.replace(self.index + ".tmp", self.index)
 
     @property
     def index(self):
@@ -184,7 +187,15 @@ class Photos(PhotoSource):
             found = {k: v for k, v in found.items() if k in some or v["taken"] and datetime.date.fromtimestamp(v["taken"]) in then}
         new = time.strftime("%Y%m%d", time.localtime(time.time() - 7 * 86400))          # the name of an added photo begins with the day it came
         fresh = lambda v: v["path"].startswith(self.added) and re.match(r"\d{8}-", os.path.basename(v["path"])) and os.path.basename(v["path"])[:8] > new
-        return [{"id": k, "ar": v["ar"], "taken": v["taken"], "place": "", **({"fresh": True} if fresh(v) else {}), **({"video": v["secs"]} if "secs" in v else {"live": True} if "clip" in v else {})}
+        folder = os.path.abspath(self.setting("folder")) if self.setting("folder") else ""
+
+        def album(path):
+            """The first folder inside the extra folder. Added photos are one album."""
+            if not folder or path.startswith(self.added):
+                return "Added photos"
+            inside = os.path.relpath(path, folder).split(os.sep)
+            return inside[0] if len(inside) > 1 else os.path.basename(folder) or "Folder"
+        return [{"id": k, "ar": v["ar"], "taken": v["taken"], "place": "", "album": album(v["path"]), **({"fresh": True} if fresh(v) else {}), **({"video": v["secs"]} if "secs" in v else {"live": True} if "clip" in v else {})}
                 for k, v in found.items()]
 
     def photo(self, id, width):

@@ -21,6 +21,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Favourites and new photos come up more often.** New are the photos of the last 7 days. You can switch it off.
 - **Routines**: Morning, Evening and Good night set light, music and volume in one go, at a set time or with one tap on the home page. Nothing starts by itself until you switch it on.
 - **The overview of the day** on every photo frame: the date, the weather, holidays, your calendar and your to-do list. The hub phone can read it out, when you switch that on.
+- **Other photos on every screen**: tap the photo frame and pick an album for this screen. Every folder inside your photo folder is an album.
 - **Birthdays and anniversaries** in the calendar. On the day, the photo frame says "Happy birthday, Maya", and photos of Maya come up more often: photos with the name in their caption and, from Immich, photos of that person.
 - **Captions**: write a few words under a photo on the Photos page. Photos from Immich bring their description along.
 - **File box**: put a file or a text in on one device and take it out on another. Everything stays on the hub.

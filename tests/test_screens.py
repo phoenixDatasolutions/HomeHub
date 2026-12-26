@@ -593,6 +593,39 @@ def test_the_menu_is_about_the_photo_that_is_on_the_screen(look, place):
         place.save_hub_settings({"look": before})
 
 
+def test_a_screen_with_photos_of_its_own(look, place):
+    photos = place.addons["photos"]
+    real, before = photos.photos, place.hub_settings()["look"]
+    photos.photos = lambda: [dict(p, album="Cats" if n < 2 else "Italy") for n, p in enumerate(real())]
+    cats = {"photos/" + p["id"] for p in photos.photos() if p["album"] == "Cats"}
+    place.save_hub_settings({"look": "wall"})
+    p, on = look("/frame", "small phone"), "[...document.querySelectorAll('.scene:last-child [data-id]')].map(e => e.dataset.id)"
+    try:
+        p.until("document.querySelector('.scene.on')")
+        p.js("document.querySelector('#shade').click()")
+        p.until("document.querySelector('.menu') && document.querySelectorAll('#which option').length === 3")
+        time.sleep(.4)
+        p.no_sideways()
+        p.shot("which photos this screen shows")
+        p.js("(() => { const s = document.querySelector('#which select'); s.value = 'Cats'; s.dispatchEvent(new Event('change')); })()")
+        p.until(f"{on}.length && {on}.every(i => {json.dumps(sorted(cats))}.includes(i))")
+        for _ in range(4):
+            place.emit("step", {"by": 1})
+            time.sleep(.5)
+            assert set(p.js(on)) <= cats
+        p.go(place.url + "/frame")
+        p.until(f"{on}.length")
+        assert set(p.js(on)) <= cats, "the device remembers it"
+        photos.photos = real                # the album is gone
+        place.emit("photos", {})
+        p.until("document.querySelector('#which select').value === ''")
+        assert set(p.js("[...document.querySelectorAll('.scene:last-child [data-id]')].map(e => e.dataset.id)")), "then all photos are shown"
+    finally:
+        photos.photos = real
+        p.js("localStorage.removeItem('album')")
+        place.save_hub_settings({"look": before})
+
+
 def test_write_a_caption_on_the_photos_page(look, place):
     p = look("/a/photos", "small phone")
     try:

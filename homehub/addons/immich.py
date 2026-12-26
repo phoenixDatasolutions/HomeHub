@@ -78,7 +78,7 @@ class Immich(PhotoSource):
             except (ValueError, OverflowError):
                 taken = 0
             if re.fullmatch(r"[0-9a-f\-]{36}", a.get("id", "")):
-                items[a["id"]] = {"ar": round(w / h, 3), "taken": int(taken), "place": ex.get("city") or "", "caption": " ".join(str(ex.get("description") or "").split())[:140],
+                items[a["id"]] = {"ar": round(w / h, 3), "taken": int(taken), "place": ex.get("city") or "", "album": {"album": self.setting("album"), "favourites": "Immich favourites"}.get(self.setting("which")) or "Immich", "caption": " ".join(str(ex.get("description") or "").split())[:140],
                                   "people": [str(p["name"]) for p in a.get("people") or [] if p.get("name")]}
         if not items:
             raise HubError("Immich has no photos that fit this choice")

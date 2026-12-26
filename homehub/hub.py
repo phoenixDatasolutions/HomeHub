@@ -646,7 +646,7 @@ class Hub:
     def photos(self, videos=False):
         own, filler, waiting = [], [], False
         for a in self.active(PhotoSource):
-            (filler if a.filler else own).extend(dict(p, id=a.id + "/" + p["id"]) for p in self._guard(a, a.photos, []) or [])
+            (filler if a.filler else own).extend({"album": a.name, **p, "id": a.id + "/" + p["id"]} for p in self._guard(a, a.photos, []) or [])
             waiting = waiting or self._guard(a, a.waiting, False)
         hidden, liked, new = self.marks.get("hidden", {}), self.marks.get("liked", {}), time.time() - 7 * 86400
         kept = [[p for p in some if p["id"] not in hidden] for some in (own, filler)]

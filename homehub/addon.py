@@ -170,6 +170,7 @@ class PhotoSource(Addon):
     def photos(self):
         """A list of {"id": str, "ar": width/height, "taken": unix time or 0, "place": str}.
 
+        "album": str lets every screen choose what it shows; without it, that is the name of the add-on.
         "people": ["Maya"] names who is on it, "caption": str is shown with the date.
         "live": True says that video() has a few moving seconds for this photo.
         "video": seconds makes it a video instead of a photo. Only the photo frame gets those."""

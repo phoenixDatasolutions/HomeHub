@@ -1630,3 +1630,32 @@ def test_internet_speed(web, hub, monkeypatch):
     assert [s["up"] for s in web("GET", "/api/addons/status/all").data["speeds"]] == [41.0]
     with status.measuring:
         assert web("POST", "/api/addons/status/speed", {}).status == 400
+
+
+def test_every_photo_belongs_to_an_album(web, hub, tmp_path):
+    own = tmp_path / "Pictures"
+    for path in ("beach.jpg", "Italy 2024/a.jpg", "Italy 2024/Rome/b.jpg", "Cats/c.jpg"):
+        (own / path).parent.mkdir(parents=True, exist_ok=True)
+        (own / path).write_bytes(picture(400 + len(path), 300))
+    web("POST", "/api/addons/photos/add", picture(300, 200))
+    hub.save_addon("photos", settings={"pick": False, "folder": str(own)})
+    hub.addons["photos"].scan()
+    shown = [p["album"] for p in web("GET", "/api/frame").data["photos"]]
+    assert sorted(shown) == ["Added photos", "Cats", "Italy 2024", "Italy 2024", "Pictures"]
+    hub.addons["photos"].photos = lambda: [{"id": "x", "ar": 1.5, "taken": 0, "place": ""}]
+    assert [p["album"] for p in web("GET", "/api/frame").data["photos"]] == [hub.addons["photos"].name]
+
+
+def test_two_at_once_save_the_list_of_photos(hub):
+    photos, wrong = hub.addons["photos"], []
+
+    def save():
+        try:
+            for _ in range(40):
+                photos.remember()
+        except OSError as e:
+            wrong.append(e)
+    photos.known = {str(n): {"ar": 1} for n in range(3000)}
+    some = [threading.Thread(target=save) for _ in range(4)]
+    [t.start() for t in some], [t.join() for t in some]
+    assert not wrong and len(json.load(open(photos.index, encoding="utf-8"))) == 3000
