@@ -6,7 +6,8 @@
 <p class="soft">They go straight to the photo frame. The photos that came with Home Hub then make room for yours.</p>
 <div class="line"><label class="button main">Choose photos<input id="files" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple hidden></label><span id="busy" role="status"></span></div>
 <ul id="mine" class="shots"></ul>
-<details id="removed" hidden><summary>Removed photos</summary><p class="soft">They stay here for 30 days. After that they are deleted.</p><ul id="gone" class="shots"></ul></details></section>
+<details id="removed" hidden><summary>Removed photos</summary><p class="soft">They stay here for 30 days. After that they are deleted.</p><ul id="gone" class="shots"></ul></details>
+<details id="hidden" hidden><summary>Hidden photos</summary><p class="soft">Somebody hid them on the photo frame. The photos themselves are not changed.</p><ul id="away" class="shots"></ul></details></section>
 <section class="card"><div id="show"></div>
 <p style="margin-top:18px"><a class="button" href="/frame">Open the photo frame here</a></p>
 <details id="how"><summary>How photos are shown</summary></details></section>
@@ -19,7 +20,7 @@ bar();
 const api = '/api/addons/photos/', hub = controls();
 const from = sources($('#sources'), 'photos', {order: ['photos', 'immich', 'included'], fixed: ['photos'], rooms: {included: s => [h('p', {class: 'soft'}, s.about), h('div', {}, h('a', {class: 'button', href: s.page}, 'See them all'))]}});
 const again = () => from.again().catch(e => toast(e.message));
-$('#how summary').append(icon('fold')); $('#removed summary').append(icon('fold')); get('/api/settings').then(d => $('#how').append(group('Photo frame', d.hub, v => post('/api/settings', v)))).catch(() => {});
+$('#how summary').append(icon('fold')); for (const k of ['#removed', '#hidden']) $(k + ' summary').append(icon('fold')); get('/api/settings').then(d => $('#how').append(group('Photo frame', d.hub, v => post('/api/settings', v)))).catch(() => {});
 listen({open: () => { hub.start({kiosk: false, timers: false}).catch(e => toast(e.message)); again(); }, cards: again, ...hub.events});
 $('#files').onchange = act(async e => {
   const {done, bad} = await sendFiles(e.target.files, () => api + 'add', t => { $('#busy').textContent = t; });
@@ -35,6 +36,9 @@ async function load() {
   const gone = await get(api + 'removed'); $('#removed').hidden = !gone.length; $('#removed summary').firstChild.data = `Removed photos (${gone.length})`;
   $('#gone').replaceChildren(...gone.map(p => { const b = h('button', {class: 'word'}, 'Bring back'); b.onclick = act(async () => { await post(api + 'back', {id: p.id}); toast('The photo is back'); await load(); });
     return tile(p, b); }));
+  const away = await get('/api/photos/hidden'); $('#hidden').hidden = !away.length; $('#hidden summary').firstChild.data = `Hidden photos (${away.length})`;
+  $('#away').replaceChildren(...away.map(p => { const b = h('button', {class: 'word'}, 'Show again'); b.onclick = act(async () => { await post('/api/photos/mark', {id: p.id, do: 'show'}); toast('The photo is back on the frame'); await load(); });
+    return h('li', {style: `aspect-ratio:${p.ar || 1}`}, p.video ? h('p', {class: 'soft'}, 'A video') : h('img', {src: `/photo/${p.id}?w=400`, alt: '', loading: 'lazy'}), b); }));
 }
 load().catch(e => toast(e.message)).then(() => Controls.mount($('#show'), 'photos', {size: 'page'}));      // after the photos above it, or they would push it away under a finger
 </script></body></html>

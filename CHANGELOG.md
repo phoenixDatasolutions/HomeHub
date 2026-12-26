@@ -17,6 +17,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Timers you named come back**: one tap starts "Pasta" with the same time again.
 - **Lists remember**: something you bought before comes back when you add it again, instead of standing there twice. The home page shows the shopping list and the to-do list apart from each other.
 - A new world clock: a small round clock for each city, full while it is day there and empty at night.
+- **Hide a photo, or make it a favourite**, right on the photo frame: tap the photo, then the button. A hidden photo is gone from every screen, is never deleted, and comes back from the Photos page.
+- **Favourites and new photos come up more often.** New are the photos of the last 7 days. You can switch it off.
 - **Turn a photo** with one tap, on the Photos page. For portraits that earlier versions laid on their side.
 - **Removed photos can come back** for 30 days. Before, they were deleted at once.
 - **Only good photos from your folder**: blurry and very dark ones, pictures of papers, and all but the best of the same picture stay off the photo frame. Nothing is changed or deleted, photos you added yourself are always shown, and you can switch it off.

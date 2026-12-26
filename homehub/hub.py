@@ -32,6 +32,7 @@ HUB_SETTINGS = [
     Setting("captions", "Date and place on the photos", "toggle", True),
     Setting("video", "Video of YouTube on the photos", "toggle", False, help="Off: only the name of the song and its buttons. Tap the name to see the video, for example to skip an advert."),
     Setting("memories", "On this day: photos from earlier years more often", "toggle", True),
+    Setting("often", "Favourites and new photos more often", "toggle", True, help="Tap a photo on the photo frame to make it a favourite. New: from the last 7 days."),
     Setting("night", "Dim the photos at night", "toggle", True),
     Setting("night_level", "How dark at night", "choice", "dim", choices=[["soft", "Slightly dim"], ["dim", "Dim"], ["dark", "Very dark"], ["black", "Black"]]),
     Setting("night_from", "Dim from (hour)", "number", 22, low=0, high=23.75),
@@ -445,6 +446,7 @@ class Hub:
         self._stores, self._clients, self._lock = {}, {}, threading.RLock()
         self._seen = collections.deque(maxlen=200)      # the screens that were open before: one that comes back is not a new one
         self.config = self.store("hub")
+        self.marks = self.store("photo_marks")          # hidden photos and favourites, from every source
         self.addons: dict[str, Addon] = {}
         self.problems: dict[str, str] = {}
         self.music = Music(self)
@@ -646,7 +648,35 @@ class Hub:
         for a in self.active(PhotoSource):
             (filler if a.filler else own).extend(dict(p, id=a.id + "/" + p["id"]) for p in self._guard(a, a.photos, []) or [])
             waiting = waiting or self._guard(a, a.waiting, False)
-        return on_this_day([p for p in own or ([] if waiting else filler) if videos or not p.get("video")])
+        hidden, liked, new = self.marks.get("hidden", {}), self.marks.get("liked", {}), time.time() - 7 * 86400
+        kept = [[p for p in some if p["id"] not in hidden] for some in (own, filler)]
+        for p in kept[0]:
+            p.update({k: True for k, on in (("liked", p["id"] in liked), ("fresh", p.get("fresh") or (p.get("taken") or 0) > new)) if on})
+        return on_this_day([p for p in kept[0] or ([] if waiting and not own else kept[1]) if videos or not p.get("video")])
+
+    def mark_photo(self, id, what):
+        """From the photo frame: hide a photo or bring it back, or show it more often. The photo itself stays as it is."""
+        name, on = {"hide": ("hidden", True), "show": ("hidden", False), "like": ("liked", True), "unlike": ("liked", False)}.get(what, ("", False))
+        if not name or not isinstance(id, str):
+            raise HubError("Could not read the request")
+        if on and id not in [p["id"] for p in self.photos(videos=True)]:
+            raise HubError("This photo is gone", 404)
+        with self._lock:
+            marks = {k: v for k, v in self.marks.get(name, {}).items() if k != id}
+            self.marks.set(name, {**marks, id: int(time.time())} if on else marks)
+        self.emit("photos", {})
+
+    def photo_moved(self, old, new):
+        """The same photo has another name now."""
+        with self._lock:
+            for name in ("hidden", "liked"):
+                self.marks.set(name, {new if k == old else k: v for k, v in self.marks.get(name, {}).items()})
+
+    def hidden_photos(self):
+        """The newest first. Photos that no longer exist, or whose source is off, are left out."""
+        hidden = self.marks.get("hidden", {})
+        found = {f"{a.id}/{p['id']}": p for a in self.active(PhotoSource) for p in self._guard(a, a.photos, []) or []} if hidden else {}
+        return [{"id": id, "ar": found[id]["ar"], "video": bool(found[id].get("video"))} for id in sorted(hidden, key=hidden.get, reverse=True) if id in found]
 
     def clocks(self):
         return [c for a in self.active() for c in self._guard(a, a.clocks, []) or []]

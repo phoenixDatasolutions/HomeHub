@@ -352,6 +352,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())
 
+    def post_api_photos_mark(self, req):
+        b = req.json()
+        self.hub.mark_photo(b.get("id"), b.get("do"))
+
+    def get_api_photos_hidden(self, req):
+        return self.hub.hidden_photos()
+
     def post_api_frame_step(self, req):
         self.hub.emit("step", {"by": -1 if req.json().get("by") == -1 else 1})
 

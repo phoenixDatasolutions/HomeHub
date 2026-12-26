@@ -518,6 +518,37 @@ def test_photos_have_their_sources_on_their_page(look, place):
         place.save_addon("immich", on=False)
 
 
+@pytest.mark.parametrize("style, size", [("wall", "tablet"), ("film", "hub phone"), ("cinema", "small phone")])
+def test_hide_a_photo_on_the_frame(look, place, style, size):
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": style})
+    p = look("/frame", size)
+    try:
+        p.until("document.querySelector('.scene.on [data-id]')")
+        p.js("(() => { const t = document.querySelector('.scene:last-child [data-id]').getBoundingClientRect(); const x = Math.max(2, Math.min(innerWidth - 2, t.x + t.width / 2)), y = t.y + t.height / 3; document.querySelector('#shade').dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: x, clientY: y})); })()")
+        p.until("document.querySelector('.tile.aimed') && !document.querySelector('#this').hidden")
+        id = p.js("document.querySelector('.tile.aimed').dataset.id")
+        assert p.js("document.querySelectorAll('.aimed').length === 1 && getComputedStyle(document.querySelector('.aimed'), '::after').borderTopWidth === '5px'"), "one can see which photo it is about"
+        p.click("#like")
+        p.until("document.querySelector('#like').textContent.startsWith('Favourite')")
+        assert id in place.marks.get("liked")
+        time.sleep(.4)
+        p.no_sideways()
+        p.shot(f"the menu for one photo, {style} on {size}")
+        p.click("#hide")
+        p.until(f"![...document.querySelectorAll('.scene:last-child [data-id]')].some(e => e.dataset.id === '{id}') && !document.querySelector('#unhide').hidden")
+        assert id in place.marks.get("hidden") and id not in [x["id"] for x in place.photos()]
+        page = look("/a/photos", size)
+        page.until("document.querySelector('#hidden summary')?.innerText.includes('(1)')")
+        p.click("#unhide")
+        p.until("document.querySelector('#unhide').hidden")
+        assert not place.marks.get("hidden") and id in [x["id"] for x in place.photos()]
+    finally:
+        place.marks.set("hidden", {})
+        place.marks.set("liked", {})
+        place.save_hub_settings({"look": before})
+
+
 @pytest.mark.parametrize("size", ["computer", "small phone"])
 def test_turn_a_photo_remove_it_and_bring_it_back(look, place, size):
     photos = place.addons["photos"]

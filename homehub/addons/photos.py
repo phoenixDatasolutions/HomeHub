@@ -5,6 +5,7 @@ import io
 import json
 import os
 import random
+import re
 import threading
 import time
 import uuid
@@ -84,7 +85,7 @@ class Photos(PhotoSource):
         """Look at the photos of the extra folder themselves, once and in no hurry: on a phone this makes warm."""
         if not self.setting("pick"):
             return False
-        todo = [(v["path"], v["key"]) for v in list(self.found.values()) if "secs" not in v and "seen" not in v and not v["path"].startswith(self.added)]
+        todo = [(v["path"], v.get("key")) for v in list(self.found.values()) if "secs" not in v and "seen" not in v and not v["path"].startswith(self.added)]
         for path, key in todo:
             if self.run is not run or not self.setting("pick"):
                 return False
@@ -181,7 +182,9 @@ class Photos(PhotoSource):
             then = years_back(today, 3)
             some = set(random.Random(today.toordinal()).sample(list(found), SHOWN))
             found = {k: v for k, v in found.items() if k in some or v["taken"] and datetime.date.fromtimestamp(v["taken"]) in then}
-        return [{"id": k, "ar": v["ar"], "taken": v["taken"], "place": "", **({"video": v["secs"]} if "secs" in v else {"live": True} if "clip" in v else {})}
+        new = time.strftime("%Y%m%d", time.localtime(time.time() - 7 * 86400))          # the name of an added photo begins with the day it came
+        fresh = lambda v: v["path"].startswith(self.added) and re.match(r"\d{8}-", os.path.basename(v["path"])) and os.path.basename(v["path"])[:8] > new
+        return [{"id": k, "ar": v["ar"], "taken": v["taken"], "place": "", **({"fresh": True} if fresh(v) else {}), **({"video": v["secs"]} if "secs" in v else {"live": True} if "clip" in v else {})}
                 for k, v in found.items()]
 
     def photo(self, id, width):
@@ -251,6 +254,7 @@ class Photos(PhotoSource):
         p = self.one_added(req)
         if "secs" in p:
             raise HubError("A video cannot be turned")
+        old = next(k for k, v in self.found.items() if v is p)
         with Image.open(p["path"]) as im:
             exif, pic = im.getexif(), im.convert("RGB").transpose(Image.Transpose.ROTATE_270)
             exif.get_ifd(0x8769)
@@ -259,7 +263,9 @@ class Photos(PhotoSource):
         pic.save(raw, "JPEG", quality=93, exif=exif)
         os.replace(raw, p["path"])
         self.scan()
-        return {"id": next((k for k, v in self.found.items() if v["path"] == p["path"]), "")}
+        new = next((k for k, v in self.found.items() if v["path"] == p["path"]), "")
+        self.hub.photo_moved("photos/" + old, "photos/" + new)
+        return {"id": new}
 
     # ---- removed photos can come back for a month ----
     @property

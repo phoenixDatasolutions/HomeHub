@@ -232,6 +232,35 @@ def test_a_removed_photo_comes_back(web, hub):
     assert os.listdir(photos.bin) == [], "after a month it is deleted"
 
 
+def test_hide_a_photo_and_favourites(web, hub):
+    for n in range(3):
+        web("POST", "/api/addons/photos/add", picture(300 + n, 200))
+    mark = lambda id, do: web("POST", "/api/photos/mark", {"id": id, "do": do}).status
+    shown = lambda: {p["id"]: p for p in web("GET", "/api/frame").data["photos"]}
+    a, b, c = shown()
+    assert all(p["fresh"] for p in shown().values()), "they came today"
+    assert mark(a, "hide") == 200 and mark(b, "like") == 200
+    assert set(shown()) == {b, c} and shown()[b]["liked"] and "liked" not in shown()[c]
+    assert [p["id"] for p in web("GET", "/api/photos/hidden").data] == [a]
+    assert a in Hub(hub.dir).marks.get("hidden"), "also after a restart"
+    turned = web("POST", "/api/addons/photos/turn", {"id": b.split("/")[1]}).data["id"]
+    assert shown()["photos/" + turned]["liked"], "a favourite stays one when it is turned"
+    assert mark(a, "show") == 200 and len(shown()) == 3 and web("GET", "/api/photos/hidden").data == []
+    assert mark("photos/" + turned, "unlike") == 200 and not any(p.get("liked") for p in shown().values())
+    for id, do in (("photos/none", "hide"), (5, "hide"), (None, "like"), (["x"], "show")):
+        assert mark(id, do) in (400, 404)
+    assert mark(a, "delete") == 400
+    for id in shown():
+        mark(id, "hide")
+    assert shown() and all(id.startswith("included/") for id in shown()), "the frame is never empty"
+    old = os.path.join(hub.path("photos"), "20200101-120000-abcdef.jpg")
+    with open(old, "wb") as f:
+        f.write(picture(500, 400))
+    hub.addons["photos"].scan()
+    (p,) = shown().values()
+    assert "fresh" not in p
+
+
 def test_only_photos_worth_the_wall(web, hub, tmp_path):
     """From the extra folder. What somebody added by hand is always shown."""
     from PIL import ImageFilter
