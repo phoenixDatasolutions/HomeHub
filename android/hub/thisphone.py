@@ -18,6 +18,11 @@ def only_here(req):
         raise HubError("This can only be changed on the phone the hub runs on", 403)
 
 
+def camera(device, on):
+    device.set("camera", on)
+    device.ask("/app/camera", {"on": on})           # FreeKiosk asks Android for the camera, or lets go of it
+
+
 class ThisPhone(Addon):
     id = "thisphone"
     name = "This phone is the hub"
@@ -36,7 +41,7 @@ class ThisPhone(Addon):
     @route("GET", "state")
     def state(self, req):
         d, url, photos = self.hub.device, self.address(), self.hub.photos()
-        out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
+        out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "camera": d.get("camera"), "sees": d.get("sees"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
         if out["shared"] and out["online"]:
             out["code"] = qr_code(url)
         return out
@@ -79,6 +84,10 @@ class ThisPhone(Addon):
             d.set("boot", b["boot"])
         if isinstance(b.get("home"), bool):
             d.ask("/app/home", {"on": b["home"]})
+        if isinstance(b.get("camera"), bool):
+            camera(d, b["camera"])
+        if b.get("all") is True:
+            d.ask("/api/open-settings")         # everything FreeKiosk can do, behind its PIN
         if b.get("saver") is True:
             d.ask("/app/battery", {})           # Android asks the person
         if isinstance(b.get("shared"), bool) and b["shared"] != d.get("shared"):

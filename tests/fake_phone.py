@@ -64,9 +64,11 @@ class FakePhone:
             s["screen"]["brightness"] = body["value"]
         elif path == "/api/volume":
             s["audio"]["volume"] = body["value"]
-        elif path in ("/api/screen/on", "/api/wake", "/api/screen/off"):
+        elif path in ("/api/screen/on", "/api/screen/off"):
             if path == "/api/screen/off":       # as FreeKiosk does it without extra rights: the light goes to 0, "on" stays, and nothing brings the light back
                 s["screen"]["brightness"] = 0
+        elif path.startswith("/api/screensaver/") or path == "/api/wake":
+            s["screen"]["screensaverActive"] = path.endswith("/on")
         elif path.startswith("/api/autoBrightness/"):
             s["autoBrightness"]["enabled"] = path.endswith("enable")
         elif path == "/api/url":

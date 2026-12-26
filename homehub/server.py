@@ -43,6 +43,9 @@ class Request:
         except ValueError:
             return 0
 
+    def stream(self, *a):
+        self._handler.stream(*a)
+
     def json(self, limit=1_000_000):
         if self.length > limit:
             raise HubError("Too much data", 413)
@@ -393,6 +396,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.flush()
         finally:
             self.hub.disconnect(q)
+
+    def stream(self, kind, source, still):
+        """Hand on a live picture as it comes in, until one side has enough."""
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Connection", "close")
+        self.common({})
+        while still():
+            data = source.read1(65536)
+            if not data:
+                break
+            self.wfile.write(data)
+        raise ConnectionAbortedError
 
     def left(self):
         """Has the page been closed? Without a look, the hub would notice only when it writes, and music could go to a frame that is gone."""

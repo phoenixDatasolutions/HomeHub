@@ -1,0 +1,33 @@
+<resources>
+    <string name="web_nfc_prompt">%1$s に NFC タグとシリアル番号の読み取りを許可しますか？</string>
+    <string name="web_nfc_once">今回のみ許可</string>
+    <string name="web_nfc_always">常に許可</string>
+    <string name="accessibility_service_description">Home Hub は、この端末で実行中のアプリにキーボード入力とリモート制御のコマンドを送るために、このサービスを使用します。外部アプリモードで REST API によるリモート制御を使うには、このサービスが必要です。</string>
+    <string name="boot_loading">キオスクを開始しています…</string>
+
+    <!-- Notification channels and ongoing notifications of the services (#420). The title of every
+         notification is the brand name and stays in the code. These follow the language of the device. -->
+    <string name="channel_monitor_name">バックグラウンドアプリの監視</string>
+    <string name="channel_monitor_description">管理対象アプリを監視して、動作を維持します</string>
+    <plurals name="notification_monitoring">
+        <item quantity="other">バックグラウンドアプリ %d 個を監視中</item>
+    </plurals>
+
+    <string name="channel_camera_name">リモートカメラ</string>
+    <string name="channel_camera_description">別のアプリを表示している間も、REST API と MQTT からカメラを使用できるようにします</string>
+    <string name="notification_camera">リモートカメラを利用できます</string>
+
+    <string name="channel_watchdog_name">キオスクの監視</string>
+    <string name="channel_watchdog_description">Home Hub をキオスクモードで動かし続けます</string>
+    <string name="notification_watchdog_connected">接続を維持中</string>
+    <string name="notification_watchdog_active">キオスクモード有効</string>
+
+    <string name="channel_overlay_name">Home Hub オーバーレイ</string>
+    <string name="channel_overlay_description">外部アプリモード用のオーバーレイサービス</string>
+    <string name="notification_overlay">外部アプリモード有効</string>
+    <!-- Multi-App Home button over the managed apps (#380), read by accessibility services -->
+    <string name="overlay_home_button">ホーム画面に戻る</string>
+
+    <string name="channel_wake_name">画面の復帰</string>
+    <string name="notification_wake">画面を復帰しています</string>
+</resources>

@@ -1,36 +1,24 @@
-# Home Hub for Android
+# The Android app
 
-One spare phone or tablet is the hub and the display. The app holds the same hub as on a computer, with its own Python, so there is no second device to run it on.
+One app: [FreeKiosk](https://github.com/RushB-fr/freekiosk) with the hub inside it. FreeKiosk looks after the device: light, sound, screensaver, waking by movement, camera, locking the device, other apps. The hub looks after the home: photos, music, timers, StandBy and the pages. FreeKiosk is by Rushb and others, under the MIT licence: see [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). It was taken over at version 2.2.1-beta.3 (commit 9b207af).
 
-- Android 7 and newer, 32-bit and 64-bit. Tablets and Android TV can install the same file.
-- At first only the phone itself can open the hub. A switch on the welcome page lets the other devices on the Wi-Fi in and shows a code to scan. The settings can only be changed on the phone.
-- The tile **This phone** has its battery, brightness, volume, night and light sensor. FreeKiosk is not needed.
-- It keeps running behind other apps and starts again after a restart. As the home screen of the phone it also opens by itself.
-- New versions install over the old one and keep your photos, songs, lists and settings. The test version 0.7.2 is an app of its own, so its photos and settings do not move over. What each version brings is in the [list of versions](../README.md#versions).
-- Not in the app: printing and the test page. They need a computer. An iPhone can show the hub, but cannot run it.
-
-## How it is made
-
-| Part | What it does |
+| Where | What |
 |---|---|
-| `app/src/main/java/.../HubService.java` | Keeps the hub running and starts Python |
-| `app/src/main/java/.../MainActivity.java` | Shows the pages on the whole screen, picks photos |
-| `app/src/main/java/.../Device.java` | Brightness, volume, battery, sensors and voice, with the same paths as the REST API of FreeKiosk |
-| `app/src/main/python/phonehub.py` | Starts the hub and connects it to `Device` |
-| `hub/thisphone.py`, `hub/thisphone.html` | The welcome page, an add-on that is only in the app |
+| `src/homehub.tsx` | Waits for the hub, gives FreeKiosk its first page and settings, shows the sign of the camera |
+| `android/app/src/main/java/io/github/phoenixdatasolutions/homehub` | Starts the hub, and what the hub asks Android itself |
+| `android/app/src/main/python/phonehub.py` | Runs the hub, and passes what it wants from the device on to FreeKiosk's REST API |
+| `hub` | The page "This device" |
+| everything else | FreeKiosk. Our changes in it are marked "Home Hub" |
 
-The folder `homehub` goes into the app as it is. [Chaquopy](https://chaquo.com/chaquopy/) brings Python to Android.
+Left out of FreeKiosk: its cloud, its own updates, the place of the device, and the accessibility service. Its REST API answers only the hub on the same device.
 
-## Build and test
+## Build it
 
-GitHub builds a test version for every pull request and tries it on virtual phones: see the workflow `android`. On your own computer, with JDK 17, Python 3.11, the Android SDK and Gradle 9.4.1:
+Node 20 or newer, Java 17, Python 3.11 and the Android SDK:
 
 ```
-cd android
-gradle assembleDebug
-python test_app.py app/build/outputs/apk/debug/app-debug.apk          # add --real for a phone you use
+cd android && npm ci --ignore-scripts && npx patch-package
+cd android && ./gradlew assembleRelease -Ptrial
 ```
 
-`tests/test_android_hub.py` tests the Python side without Android.
-
-`HomeHub-android.apk` of a release is signed with the key of the project. The test version has its own name (`.test`), so it can be next to the real one. A release needs the key in `HOMEHUB_KEYSTORE` and `HOMEHUB_KEYSTORE_PASSWORD`. The key is never in the repository.
+`-Ptrial` makes the test version, which runs next to the real app with its own data. Without it the app is the real one and needs the key of Home Hub.

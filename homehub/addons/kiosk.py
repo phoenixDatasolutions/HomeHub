@@ -5,11 +5,12 @@ import time
 import urllib.parse
 
 from homehub.addon import Addon, HubError, Setting, route
-from homehub.server import Handler
+from homehub.server import Handler, Response
 from homehub.tools import fetch_json
 
 NIGHT = {"soft": 35, "dim": 15, "dark": 5, "black": 1}     # the phone's own light, for each choice of "How dark at night"
 LOW = 25
+DO = {"saver": "/api/screensaver/on", "wake": "/api/wake", "beep": "/api/audio/beep", "reload": "/api/reload"}
 
 
 class Kiosk(Addon):
@@ -155,7 +156,7 @@ class Kiosk(Addon):
         """FreeKiosk without extra rights only turns its own light to 0. It still says that the screen is on, and does not bring the light back by itself."""
         was = self.data.get("off")
         if not on:
-            if not was and not self.hub.device:
+            if not was and not self.hub.device:             # FreeKiosk inside this app has its screensaver for that
                 s = self.status()
                 self.data.set("off", {"brightness": s["brightness"] or 45, "follow": s["follow"]})
             self.ask("/api/screen/off", {})
@@ -221,6 +222,33 @@ class Kiosk(Addon):
         if "on" in b:
             self.screen(bool(b["on"]))
         self.hub.emit("kiosk", {})                      # the other pages show it at once
+
+    # Only on the phone the hub runs on. Whether anybody may look is a switch on that phone, and it shows a sign while somebody does.
+    @route("GET", "camera")
+    def camera(self, req):
+        d = self.hub.device
+        if not d or not d.get("camera"):
+            raise HubError("The camera is off. It can only be switched on at the phone itself.", 403)
+        if req.method == "HEAD":
+            return Response(type="image/jpeg")
+        try:
+            r = d.camera("back" if req.query.get("side") == "back" else "front")
+        except OSError:
+            raise HubError("The camera gives no picture. Is Home Hub open on the phone, and may it use the camera?", 502)
+        with r:
+            req.stream(r.headers.get("Content-Type", ""), r, lambda: d.get("camera"))
+
+    @route("GET", "extras")
+    def extras(self, req):
+        d = self.hub.device
+        return {"own": bool(d), "camera": bool(d and d.get("camera"))}
+
+    @route("POST", "do")
+    def do(self, req):
+        what = req.json().get("what")
+        if what not in DO:
+            raise HubError("Unknown")
+        self.ask(DO[what], {})
 
     @route("POST", "say")
     def say(self, req):

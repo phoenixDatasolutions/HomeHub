@@ -1,0 +1,120 @@
+diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/utils/runOnUiThread.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/utils/runOnUiThread.kt
+index e96e78e..d077747 100644
+--- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/utils/runOnUiThread.kt
++++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/utils/runOnUiThread.kt
+@@ -13,9 +13,16 @@ suspend inline fun <T> runOnUiThreadAndWait(crossinline function: () -> T): T {
+ 
+   return suspendCancellableCoroutine { continuation ->
+     UiThreadUtil.runOnUiThread {
+-      if (continuation.isCancelled) throw CancellationException()
+-      val result = function()
+-      continuation.resume(result)
++      if (continuation.isCancelled) return@runOnUiThread
++      try {
++        val result = function()
++        continuation.resume(result)
++      } catch (e: Throwable) {
++        // Route the failure back to the suspended coroutine instead of letting it
++        // escape as an uncaught exception on the UI Handler thread (which crashes the
++        // whole app). e.g. ViewNotFoundError when the CameraView was unmounted mid-call.
++        continuation.resumeWith(Result.failure(e))
++      }
+     }
+   }
+ }
+diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraDevicesManager.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraDevicesManager.kt
+index 0386478..a838671 100644
+--- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraDevicesManager.kt
++++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraDevicesManager.kt
+@@ -2,6 +2,7 @@ package com.mrousavy.camera.react
+ 
+ import android.content.Context
+ import android.hardware.camera2.CameraManager
++import android.os.SystemClock
+ import android.util.Log
+ import androidx.camera.extensions.ExtensionsManager
+ import androidx.camera.lifecycle.ProcessCameraProvider
+@@ -29,7 +30,13 @@ class CameraDevicesManager(private val reactContext: ReactApplicationContext) :
+   private var extensionsManager: ExtensionsManager? = null
+ 
+   private val callback = object : CameraManager.AvailabilityCallback() {
+-    private var deviceIds = cameraManager.cameraIdList.toMutableList()
++    private var deviceIds = try {
++      cameraManager.cameraIdList.toMutableList()
++    } catch (e: Throwable) {
++      // Cameraless x86 / BlissOS devices return null from getCameraIdList(),
++      // violating the platform @NonNull contract → NPE that crashes RN init. Treat as no cameras.
++      mutableListOf<String>()
++    }
+ 
+     // Check if device is still physically connected (even if onCameraUnavailable() is called)
+     private fun isDeviceConnected(cameraId: String): Boolean =
+@@ -48,9 +55,26 @@ class CameraDevicesManager(private val reactContext: ReactApplicationContext) :
+       }
+     }
+ 
++    // FreeKiosk: isDeviceConnected() calls getCameraCharacteristics(), which on devices with a
++    // legacy (HAL1) camera makes cameraserver connect to the camera to read its metadata. When
++    // the camera cannot be opened (a HAL that advertises a camera that is not there) that
++    // connect attempt is itself reported as an available/unavailable change, which probed again:
++    // an endless loop of ~10 probes per second (CPU, log spam, shutter sound). Treat an
++    // unavailable event that arrives right after our own probe as caused by it and ignore it.
++    private val lastProbeEndedAt = HashMap<String, Long>()
++    private val SELF_EVENT_WINDOW_MS = 2000L
++
+     override fun onCameraUnavailable(cameraId: String) {
+       Log.i(TAG, "Camera #$cameraId is now unavailable.")
+-      if (deviceIds.contains(cameraId) && !isDeviceConnected(cameraId)) {
++      if (!deviceIds.contains(cameraId)) return
++      val last = lastProbeEndedAt[cameraId]
++      if (last != null && SystemClock.elapsedRealtime() - last < SELF_EVENT_WINDOW_MS) {
++        Log.d(TAG, "Camera #$cameraId: ignoring event caused by our own probe.")
++        return
++      }
++      val connected = isDeviceConnected(cameraId)
++      lastProbeEndedAt[cameraId] = SystemClock.elapsedRealtime()
++      if (!connected) {
+         deviceIds.remove(cameraId)
+         sendAvailableDevicesChangedEvent()
+       }
+diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
+index 059f677..68aafa8 100644
+--- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
++++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/react/CameraViewModule.kt
+@@ -91,8 +91,11 @@ class CameraViewModule(reactContext: ReactApplicationContext) : ReactContextBase
+   @ReactMethod
+   fun takePhoto(viewTag: Int, options: ReadableMap, promise: Promise) {
+     backgroundCoroutineScope.launch {
+-      val view = findCameraView(viewTag)
+       withPromise(promise) {
++        // findCameraView() must run inside withPromise: the coroutine scope has no
++        // exception handler, so a ViewNotFoundError thrown here (CameraView unmounted
++        // mid-capture) would otherwise crash the app instead of rejecting the promise.
++        val view = findCameraView(viewTag)
+         view.takePhoto(options)
+       }
+     }
+diff --git a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/OrientationManager.kt b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/OrientationManager.kt
+index 5326d6b..fe31106 100644
+--- a/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/OrientationManager.kt
++++ b/node_modules/react-native-vision-camera/android/src/main/java/com/mrousavy/camera/core/OrientationManager.kt
+@@ -3,6 +3,7 @@ package com.mrousavy.camera.core
+ import android.content.Context
+ import android.hardware.display.DisplayManager
+ import android.util.Log
++import android.view.Display
+ import android.view.OrientationEventListener
+ import android.view.Surface
+ import com.mrousavy.camera.core.types.Orientation
+@@ -95,6 +96,11 @@ class OrientationManager(private val context: Context, private val callback: Cal
+         displayManager.registerDisplayListener(displayListener, null)
+       }
+     }
++
++    // FreeKiosk: the display listener only reports changes, so on a screen that never turns
++    // (a kiosk) screenRotation stayed at ROTATION_0 and photos came out for a portrait screen.
++    displayManager.getDisplay(Display.DEFAULT_DISPLAY)?.let { screenRotation = it.rotation }
++    maybeNotifyOrientationChanged()
+   }
+ 
+   private fun degreesToSurfaceRotation(degrees: Int): Int =

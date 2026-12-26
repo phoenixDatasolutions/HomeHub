@@ -1,0 +1,56 @@
+package io.github.phoenixdatasolutions.homehub;
+
+import com.chaquo.python.Python;
+import com.facebook.react.bridge.Arguments;
+import com.facebook.react.bridge.Promise;
+import com.facebook.react.bridge.ReactApplicationContext;
+import com.facebook.react.bridge.ReactContextBaseJavaModule;
+import com.facebook.react.bridge.ReactMethod;
+import com.facebook.react.bridge.WritableMap;
+import com.facebook.react.modules.core.DeviceEventManagerModule;
+
+/** Between the hub and the screens of FreeKiosk. The other side of it is android/src/homehub.tsx. */
+public class HubModule extends ReactContextBaseJavaModule {
+    private static volatile HubModule now;
+
+    HubModule(ReactApplicationContext c) { super(c); now = this; }
+
+    @Override public String getName() { return "HomeHub"; }
+
+    /** Waits for the hub, and says which page to show and how the hub reaches FreeKiosk. */
+    @ReactMethod public void ready(Promise answer) {
+        new Thread(() -> {
+            try {
+                HubService.start(getReactApplicationContext());
+                while (!HubService.ready) {
+                    if (HubService.problem != null) throw new IllegalStateException(HubService.problem);
+                    Thread.sleep(100);
+                }
+                WritableMap m = Arguments.createMap();
+                m.putString("url", "http://127.0.0.1:" + HubService.port(getReactApplicationContext()));
+                m.putString("start", Python.getInstance().getModule("phonehub").callAttr("first_page").toString());
+                m.putInt("port", Device.get(getReactApplicationContext()).port());
+                m.putString("key", Device.get(getReactApplicationContext()).key());
+                answer.resolve(m);
+            } catch (Throwable e) {
+                answer.reject("hub", String.valueOf(e.getMessage()));
+            }
+        }).start();
+    }
+
+    /** The Stop on the sign of the camera. */
+    @ReactMethod public void cameraOff() { new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("camera_off")).start(); }
+
+    static void tell(String what, boolean on) {
+        HubModule m = now;
+        if (m == null || !m.getReactApplicationContext().hasActiveReactInstance()) throw new IllegalStateException("Home Hub is not open on this device. Open it there first.");
+        WritableMap w = Arguments.createMap();
+        w.putString("what", what);
+        w.putBoolean("on", on);
+        m.getReactApplicationContext().getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class).emit("homehub", w);
+    }
+
+    @ReactMethod public void addListener(String name) { }
+
+    @ReactMethod public void removeListeners(double count) { }
+}

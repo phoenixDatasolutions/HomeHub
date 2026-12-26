@@ -41,6 +41,11 @@
 <label class="tick" style="margin-top:10px"><input type="checkbox" id="boot"><span>Start the hub again after the phone restarts<small>If this phone has a PIN, the hub starts after you have unlocked it once. Until then no alarm rings.</small></span></label>
 <label class="tick"><input type="checkbox" id="home"><span>Open the hub by itself after a restart, as the home screen of this phone</span></label>
 <div id="saver" style="margin-top:12px"><p class="soft">Android stops apps to save power. Allow this one, so that timers and your other devices keep working.</p><button id="allow">Let it run in the background</button></div></section>
+<section class="card" id="only"><h2>Screen and camera</h2>
+<label class="tick"><input type="checkbox" id="camera"><span>Let the other devices look through this camera<small>Off until you switch it on here. While somebody looks, this device shows a sign with Stop. No picture is kept.</small></span></label>
+<p class="soft" id="blind" hidden>Android does not let Home Hub use the camera yet. Allow it in the Android settings of this app.</p>
+<p class="soft">Screensaver, waking by movement, times for a dark screen, locking this device to the hub, other apps and web pages.</p>
+<button id="all">More settings of this device</button></section>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
 </main><script type="module">
 import {$, h, icon, get, post, act, bar, signature, drawing} from '/web/hub.js';
@@ -60,14 +65,14 @@ async function load() {
   $('#shared').checked = s.shared; $('#join').hidden = !s.shared || !s.online || !s.ready; $('#offline').hidden = !s.shared || s.online; $('#url').textContent = s.url;
   if ($('#code').dataset.url !== s.url + s.shared) { $('#code').dataset.url = s.url + s.shared; draw($('#code'), s.code, 'Code with the address of this hub'); }
   $('#step1').hidden = !s.here; $('#step2').textContent = s.here ? '2. Open the remote' : 'Open the remote'; if (s.here && !known) await wifi();
-  $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#saver').hidden = !s.saver;
+  $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#only').hidden = !s.here; $('#camera').checked = s.camera; $('#blind').hidden = !s.camera || s.sees; $('#saver').hidden = !s.saver;
   $('#count').textContent = s.own ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone. Until then the included photos show.';
   $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
   return s.ready;                    // not while the hub starts again for other devices, or without them
 }
 const set = o => act(async () => { await post(api + 'set', o()); });
 $('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { if (await load()) break; } catch {} } });
-$('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true}));
+$('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true})); $('#camera').onchange = set(() => ({camera: $('#camera').checked})); $('#all').onclick = set(() => ({all: true}));
 $('#add').onclick = () => { location.href = '/a/photos'; };
 $('#songs').onclick = () => { location.href = '/a/music_folder'; };
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = act(() => post(api + 'go', {page: b.dataset.go})));

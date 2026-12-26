@@ -18,6 +18,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from browser import Browser, find_browser  # noqa: E402
+from fake_phone import PICTURE, FakePhone  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 with socket.socket() as s:          # a free port, so that several test runs can go at the same time
@@ -26,28 +27,22 @@ with socket.socket() as s:          # a free port, so that several test runs can
 
 
 class Android:
-    """Answers like Device.java."""
+    """Answers like Device.java. FreeKiosk, which is in the same app, answers for light, sound, screen and camera."""
     def __init__(self):
-        self.asked, self.light, self.sound, self.follow, self.on = [], 80, 50, True, True
+        self.asked, self.kiosk, self.sees = [], FakePhone(), True
 
     def canHeic(self):
         return False
 
+    def port(self):
+        return self.kiosk.port
+
+    def key(self):
+        return "secret"
+
     def ask(self, path, body):
-        b = json.loads(body)
-        self.asked.append((path, b))
-        if path == "/api/status":
-            return json.dumps({"battery": {"level": 90, "charging": True, "temperature": 30.0}, "screen": {"on": self.on, "brightness": self.light}, "audio": {"volume": self.sound},
-                               "autoBrightness": {"enabled": self.follow}, "sensors": {"light": 100.0}, "storage": {"usedPercent": 40}})
-        if path == "/api/brightness":
-            self.light, self.follow = b["value"], False
-        elif path == "/api/volume":
-            self.sound = b["value"]
-        elif path == "/app/state":
-            return '{"saver": true, "home": false}'
-        elif path == "/api/tts":
-            return '{"error": "This phone has no voice installed"}'
-        return "{}"
+        self.asked.append((path, json.loads(body)))
+        return json.dumps({"saver": True, "home": False, "sees": self.sees}) if path == "/app/state" else "{}"
 
 
 @pytest.fixture(scope="module")
@@ -60,12 +55,11 @@ def phone(tmp_path_factory):
     for k in before:
         del sys.modules[k]
     path = list(sys.path)
-    sys.path.insert(0, os.path.join(ROOT, "android", "app", "src", "main", "python"))
+    sys.path.insert(0, os.path.join(ROOT, "android", "android", "app", "src", "main", "python"))
     import phonehub
-    phonehub.PORT = phonehub.Device.port = PORT
     java = Android()
     try:
-        phonehub.start(java, str(code), str(where))
+        phonehub.start(java, str(code), str(where), PORT)
         yield phonehub, java, where
     finally:
         if phonehub.run["server"]:
@@ -110,16 +104,45 @@ def test_the_app_starts_on_its_welcome_page(phone):
 
 def test_the_controls_work_on_the_phone_itself(phone):
     hub, java, where = phone
+    k = java.kiosk
     s = call("/api/addons/kiosk/status")
-    assert s["name"] == "This phone" and s["battery"] == 90 and s["follow"]
+    assert s["name"] == "This phone" and s["battery"] == 64 and s["on"]
     call("/api/addons/kiosk/set", {"brightness": 35, "volume": 20})
-    assert (java.light, java.sound, java.follow) == (35, 20, False)
+    assert (k.state["screen"]["brightness"], k.state["audio"]["volume"], k.state["autoBrightness"]["enabled"]) == (35, 20, False)
+    call("/api/addons/kiosk/set", {"on": False})
+    assert k.state["screen"]["screensaverActive"] and not call("/api/addons/kiosk/status")["on"], "dark, and a touch ends it"
     call("/api/addons/kiosk/frame", {"page": "standby"})
-    assert java.asked[-1] == ("/api/url", {"url": "/a/standby?screen=phone"})
+    assert k.asked[-1] == ("/api/url", {"url": f"http://127.0.0.1:{PORT}/a/standby?screen=phone"}) and call("/api/addons/kiosk/status")["on"]
+    call("/api/addons/kiosk/say", {"text": "Hello"})
+    assert k.asked[-1] == ("/api/tts", {"text": "Hello"})
+    for what, path in (("saver", "/api/screensaver/on"), ("beep", "/api/audio/beep"), ("wake", "/api/wake")):
+        call("/api/addons/kiosk/do", {"what": what})
+        assert k.asked[-1][0] == path
+    call("/api/addons/thisphone/set", {"all": True})
+    assert k.asked[-1][0] == "/api/open-settings"
+    k.down = True
     with pytest.raises(urllib.error.HTTPError) as e:
         call("/api/addons/kiosk/say", {"text": "Hello"})
-    assert "no voice" in e.value.read().decode()
+    assert "Open it there first" in e.value.read().decode()
+    k.down = False
     assert "address" not in [x["key"] for a in call("/api/settings")["addons"] if a["id"] == "kiosk" for x in a["settings"]]
+
+
+def test_the_camera_is_off_until_it_is_switched_on_at_the_phone(phone):
+    hub, java, where = phone
+    look = f"http://127.0.0.1:{PORT}/api/addons/kiosk/camera?side=back"
+    for on in (False, True, False):
+        if on or java.asked[-1:] != []:
+            call("/api/addons/thisphone/set", {"camera": on})
+            assert java.asked[-1] == ("/app/camera", {"on": on})
+        assert call("/api/addons/kiosk/extras") == {"own": True, "camera": on} and call("/api/addons/thisphone/state")["camera"] is on
+        if on:
+            with urllib.request.urlopen(look, timeout=5) as r:
+                assert r.read(8) == PICTURE[:8]
+            hub.camera_off()                            # Stop, on the sign
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(look, timeout=5)
+        assert e.value.code == 403
 
 
 def test_other_devices_only_when_allowed(phone):

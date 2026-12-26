@@ -1,0 +1,60 @@
+# A quick Android test app for a real phone, from each push to a branch next-*. Nothing else is built or tested here.
+name: try
+on:
+  push:
+    branches: ["next-*"]
+    paths: ["android/**", "homehub/**", ".github/workflows/try.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"        # the same version as inside the app
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # Android installs an update only when it has the same key as the app before it. This is a key for test apps and nothing else.
+      - id: key
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: key-of-the-test-app-1
+      - name: Make the key of the test app, the first time
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.android && rm -f ~/.android/debug.keystore
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Home Hub Test"
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npx patch-package && npx tsc --noEmit
+        working-directory: android
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: chmod +x gradlew && ANDROID_USER_HOME="$HOME/.android" ./gradlew --no-daemon --stacktrace assembleRelease -Ptrial -PreactNativeArchitectures=arm64-v8a
+        working-directory: android/android
+      - name: Which key the app has
+        run: |
+          mv android/android/app/build/outputs/apk/release/app-release.apk app-debug.apk
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs app-debug.apk | tee certs.txt
+          grep -q "CN=Home Hub Test" certs.txt
+          ls -l app-debug.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HomeHub-android-try
+          path: app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
