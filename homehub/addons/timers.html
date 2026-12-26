@@ -6,7 +6,7 @@
 <section class="card"><div id="run"></div>
 <h2 style="margin-top:22px">Another timer</h2><form id="timer" class="line"><input name="minutes" type="number" min="0.1" max="1440" step="any" placeholder="Minutes" aria-label="Minutes" required><input name="label" placeholder="What for? (optional)" aria-label="What for" maxlength="60"><button class="main">Start</button></form><div id="again" hidden><h2 style="margin-top:22px">Your timers</h2><ul id="known" class="rows"></ul></div></section>
 <section class="card"><h2>Alarms</h2><ul id="alarms" class="rows"></ul><form id="alarm" style="display:grid;gap:12px;margin-top:12px"><div class="line"><input name="time" type="time" aria-label="Time" required><input name="label" placeholder="Name (optional)" aria-label="Name" maxlength="60"><button class="main">Add alarm</button></div><div class="line" id="days" role="group" aria-label="Repeat on"></div><label id="tune" hidden><span class="soft">When the alarm is over, play</span><select name="play"></select></label></form></section>
-</main><script src="/web/controls.js"></script><script type="module">
+</main><script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, noNews, toast, controls, ding} from '/web/hub.js';
 bar();
 const api = '/api/addons/timers/';

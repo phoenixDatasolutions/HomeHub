@@ -25,7 +25,7 @@
 @media(min-width:1100px){.split{display:grid;grid-template-columns:1.15fr 1fr;gap:0 24px;max-width:1500px}.top{grid-column:1/-1}.window{position:sticky;top:20px;height:calc(100vh - 110px)}.tiles{padding-top:0}}
 </style></head><body>
 <div class="split"><header class="top"><h1 id="house"></h1><a id="out" hidden></a></header><a class="window" href="/frame" aria-label="Open the photo frame"><div class="pane"><img alt=""><img alt=""></div><div class="pane"><img alt=""><img alt=""></div><div class="now"><b id="time"></b><span id="date"></span></div></a><div><section class="tiles" aria-label="Controls"><div id="c-music"></div><div id="c-photos"></div><div id="c-phone"></div><div id="c-camera" hidden></div><div id="c-timers"></div></section><div id="parts"></div></div></div>
-<script src="/web/controls.js"></script><script type="module">
+<script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, clock, span, there, dial, pieces, dayName, offset, toast, controls, drawing} from '/web/hub.js';
 import {camera} from '/web/camera.js';
 bar();

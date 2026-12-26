@@ -795,6 +795,18 @@ def test_photos_find_their_places_when_the_phone_is_turned(look, place):
         place.save_hub_settings({"look": "cinema", "whole": True, "seconds": 14})
 
 
+@pytest.mark.parametrize("path", ["/", "/music", "/a/photos", "/a/timers", "/a/kiosk", "/frame"])
+def test_a_page_whose_controls_did_not_arrive_tries_again(look, path):
+    """The Wi-Fi drops for a moment just then. Without a second try the controls would stay empty until somebody loads the page again."""
+    p = look("/a/lists")
+    p.call("Network.setBlockedURLs", urls=["*/web/controls.js"])
+    p.call("Page.navigate", url=p.js("location.origin") + path)
+    p.until(f"location.pathname === '{path}' && document.readyState === 'complete' && !window.Controls")
+    p.call("Network.setBlockedURLs", urls=[])
+    p.until("window.Controls && document.querySelector('.control, #stage, #c-music')", 12)
+    p.errors.clear()
+
+
 def test_world_clock_shows_the_right_times(look):
     p = look("/frame", zone="Asia/Kolkata", start=at(7, 30))
     text = p.until("document.querySelector('#world').children.length === 4 && document.querySelector('#world').innerText").replace("\u202f", " ")

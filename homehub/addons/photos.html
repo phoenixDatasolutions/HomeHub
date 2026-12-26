@@ -12,7 +12,7 @@
 <p style="margin-top:18px"><a class="button" href="/frame">Open the photo frame here</a></p>
 <details id="how"><summary>How photos are shown</summary></details></section>
 <section class="card"><h2>Where the photos come from</h2><ul id="sources"></ul></section>
-</main><script src="/web/controls.js"></script><script type="module">
+</main><script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, toast, controls, sendFiles} from '/web/hub.js';
 import {sources} from '/web/sources.js';
 import {group} from '/web/forms.js';

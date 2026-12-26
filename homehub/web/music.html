@@ -21,7 +21,7 @@
 <section id="up" class="card" hidden><h2>Up next</h2><ul id="queue" class="rows"></ul><label class="tick"><input type="checkbox" role="switch" id="similar"><span>Keep going with similar songs</span></label><button id="clear" style="margin-top:14px">Clear the list</button></section>
 <section id="likes" class="card" hidden><h2>Favourites</h2><ul id="liked" class="rows"></ul><button id="playlikes" style="margin-top:14px">Play favourite songs</button></section>
 <section id="before" class="card" hidden><h2>Played lately</h2><ul id="lately" class="rows"></ul></section>
-</main><script src="/web/controls.js"></script><script type="module">
+</main><script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script><script type="module">
 import {$, h, get, post, icon, act, bar, listen, clock, toast, screenId, inApp, controls, sendFiles} from '/web/hub.js';
 import {Speaker} from '/web/player.js';
 import {sources} from '/web/sources.js';
