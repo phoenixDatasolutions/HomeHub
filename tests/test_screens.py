@@ -578,18 +578,50 @@ def test_a_text_and_a_file_through_the_box(look, place):
 
 
 def test_the_menu_is_about_the_photo_that_is_on_the_screen(look, place):
-    """The next photo is on its way at the moment somebody opens the menu."""
+    """The next photo is still loading when somebody opens the menu. It waits: otherwise Hide would hide that one."""
     before = place.hub_settings()["look"]
     place.save_hub_settings({"look": "cinema"})
-    p = look("/frame", "tablet")
+    p, shown = look("/frame", "tablet"), "document.querySelector('.scene:last-child [data-id]').dataset.id"
     try:
         p.until("document.querySelectorAll('.scene.on').length === 1")
-        for _ in range(3):
-            old = p.js("document.querySelector('.scene:last-child [data-id]').dataset.id")
-            place.emit("step", {"by": 1})
-            p.js("document.body.classList.contains('menu') || document.querySelector('#shade').click()")
-            p.until(f"document.querySelectorAll('.scene').length === 1 && document.querySelector('.scene [data-id]').dataset.id !== '{old}'")
-            assert p.js("document.querySelectorAll('.scene .aimed').length") == 1
+        p.js("(() => { const d = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = async function () { window.coming = 1; await new Promise(r => setTimeout(r, 900)); return d.call(this); }; })()")
+        for height in (740, 680):                      # another size needs other pictures, and those take a moment
+            p.until("document.querySelectorAll('.scene').length === 1")
+            old = p.js(shown)
+            p.call("Emulation.setDeviceMetricsOverride", width=1280, height=height, deviceScaleFactor=1, mobile=True)
+            p.js("window.coming = 0; new Promise(r => { const f = () => coming ? r() : setTimeout(f, 10); f(); })")
+            p.js("document.querySelector('#shade').click()")
+            time.sleep(1.8)
+            assert p.js(shown) == old and p.js("document.querySelector('.menu .scene .aimed').dataset.id") == old, "the photo stays while the menu is open"
+            p.click("#hide")
+            place_wait(lambda: place.marks.get("hidden"))
+            assert list(place.marks.get("hidden")) == [old], "the photo somebody saw is hidden, and no other"
+            p.until(f"{shown} !== '{old}' && document.querySelectorAll('.scene').length === 1")
+            place.marks.set("hidden", {})
+            place.emit("photos", {})
+            p.js("document.querySelector('#shade').click()")
+            time.sleep(.3)
+    finally:
+        place.marks.set("hidden", {})
+        place.save_hub_settings({"look": before})
+
+
+def test_the_moving_strip_waits_while_the_menu_is_open(look, place):
+    """Otherwise the photo that was tapped could be gone before somebody hides it."""
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": "film"})
+    p, at = look("/frame", "hub phone"), "new DOMMatrix(getComputedStyle(document.querySelector('.film .track')).transform).m41"
+    try:
+        p.until(f"document.querySelector('.film.on') && {at} < -2")
+        for how in ("menu", "timer"):
+            p.js("document.querySelector('#shade').click()")
+            time.sleep(.3)
+            there = p.js(at)
+            time.sleep(.7)
+            assert p.js(at) == there, "it waits"
+            p.js("document.querySelector('#shade').click()" if how == "menu" else "document.body.classList.contains('menu')")
+            p.until(f"{at} !== {there}", 12)            # by itself after 8 seconds, when nobody closes the menu
+        assert not p.js("document.body.classList.contains('menu')")
     finally:
         place.save_hub_settings({"look": before})
 

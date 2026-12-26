@@ -194,7 +194,7 @@ function alive(el, tiles) {
 
 /* ---- the looks ---- */
 function put(el) {
-  const old = scene; scene = el; shownAt = Date.now();
+  const old = scene; scene = el; shownAt = Date.now(); coming = null;
   $('#stage').append(el); el.offsetWidth; el.classList.add('on');
   if (document.body.classList.contains('menu')) aim();              // it was on its way when the menu opened: the buttons are about this one now
   if (old) setTimeout(() => { old.stop?.(); old.remove(); }, 2000);
@@ -236,6 +236,8 @@ async function show(view) {
   put(el);
   plan();
 }
+/* The strip waits while the menu is open. Otherwise the photo that was tapped could be gone before somebody hides it. */
+const rests = () => L.paused || document.body.classList.contains('menu');
 function film(first, me) {
   const track = h('div', {class: 'track'}), el = h('div', {class: 'scene film'}, track), speed = Math.max(12, Math.min(60, innerHeight * .8 / seconds()));
   let moving, over = false; const gone = [];       // the last photos that ran out of the picture, for the way back
@@ -246,15 +248,15 @@ function film(first, me) {
     const w = t.offsetWidth + 3;
     const middle = [...track.children].find((x, i, a) => a.slice(0, i + 1).reduce((s, y) => s + y.offsetWidth, 0) > innerWidth / 2); if (middle) tint(middle.querySelector('img'));
     moving = track.animate([{transform: 'none'}, {transform: `translate3d(${-w}px,0,0)`}], {duration: w / speed * 1000});
-    if (L.paused) moving.pause();
+    if (rests()) moving.pause();
     moving.onfinish = () => { t.remove(); gone.push(t); if (gone.length > 6) gone.shift(); roll(); fill(); };
   };
   el.stop = () => { over = true; moving?.cancel(); };
-  el.hold = on => { if (moving) on ? moving.pause() : moving.play(); };
+  el.hold = () => { if (moving) rests() ? moving.pause() : moving.play(); };
   /* Quickly on, or the photo before comes in again from the left. */
   el.skip = by => {
     if (!moving) return;
-    if (by > 0) { moving.updatePlaybackRate(14); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (L.paused) moving?.pause(); }, 900); return; }
+    if (by > 0) { moving.updatePlaybackRate(14); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (rests()) moving?.pause(); }, 900); return; }
     const at = new DOMMatrix(getComputedStyle(track).transform).m41, t = gone.pop();
     moving.cancel();
     if (t) track.prepend(t);
@@ -287,7 +289,13 @@ function step(by) {
   const view = good ? ahead : make(); ahead = null;
   past.push(view); if (past.length > 40) past.shift(); at = past.length - 1;
   if (dated() && view.k !== 'clip' && view.k !== 'film') reached(view.g.at(-1));
-  show(view);
+  coming = view; show(view);
+}
+/* The menu opens while the next photo still loads. That one waits, or it would take the place of the photo somebody wants to hide. */
+let coming = null;
+function hold() {
+  if (!coming || !scene || stale() || past[at] !== coming) return;
+  turn++; past.splice(at--, 1); ahead = coming; coming = null;
 }
 
 /* ---- clock, night and the corner that keeps moving so that nothing burns into the screen ---- */
@@ -370,7 +378,7 @@ function style(by) {
 }
 function standby(page) {
   if (over || !modes) return;
-  document.body.classList.remove('menu'); clearInterval(chime);
+  shut(); clearInterval(chime);
   over = h('iframe', {id: 'over', title: 'StandBy', src: '/a/standby?' + new URLSearchParams({screen: inApp || Q.get('light') === 'phone' ? 'phone' : 'main', page}), allow: 'autoplay; screen-wake-lock'});
   document.body.append(over); over.animate([side(page === 'night' ? -1 : 1), side(0)], EASE);
   history.pushState({over: 1}, '');               // so that Back leads to the photos
@@ -407,8 +415,9 @@ const mark = (id, what) => post('/api/photos/mark', {id, do: what});
 $('#like').onclick = act(async () => { const p = aimed(); if (!p) return; await mark(p.id, p.liked ? 'unlike' : 'like'); p.liked = !p.liked; about(); });
 $('#hide').onclick = act(async () => { const p = aimed(); if (!p) return; await mark(p.id, 'hide'); undo = p.id; about(); toast('Hidden on every screen. You find it on the Photos page.'); });
 $('#unhide').onclick = act(async () => { await mark(undo, 'show'); undo = null; about(); toast('The photo is back'); });
-$('#stage').onclick = $('#shade').onclick = $('#empty').onclick = e => { document.body.classList.toggle('menu'); if (document.body.classList.contains('menu')) { undo = null; aim(e); } stay(); };
-function stay() { clearTimeout(menuTimer); menuTimer = setTimeout(() => document.body.classList.remove('menu'), $('#remote').hasChildNodes() ? 20000 : 8000); }
+$('#stage').onclick = $('#shade').onclick = $('#empty').onclick = e => { document.body.classList.toggle('menu'); if (document.body.classList.contains('menu')) { undo = null; hold(); aim(e); } if (scene?.skip) scene.hold(); stay(); };
+function shut() { document.body.classList.remove('menu'); if (scene?.skip) scene.hold(); }
+function stay() { clearTimeout(menuTimer); menuTimer = setTimeout(shut, $('#remote').hasChildNodes() ? 20000 : 8000); }
 $('#this').addEventListener('click', stay);
 function remote(r) {                             // after a tap: the code to open the hub on another device
   if (!r?.code) return $('#remote').replaceChildren();
