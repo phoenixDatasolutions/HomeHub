@@ -215,8 +215,12 @@ def by_itself():
     assert when() == old, "nothing happens before the person agrees"
     press("Update")
     wait(lambda: when() != old, 90, "Android has put the new version over the old one")
+    time.sleep(12)
+    shot("9 after the update by itself")
+    step("it opened again by itself" if any(APP in x for x in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in x) else "Android did not let it open again by itself")
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 90, "the photos are still there after the update by itself")
+    wait(lambda: call("/api/addons/kiosk/status").get("brightness") is not None, 60, "the screen answers the hub after the update by itself")
     after = kept()
     before.pop("timers")                    # the one from the start may be over by now, and the first update has checked it
     lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else not same(v, after[k]))}

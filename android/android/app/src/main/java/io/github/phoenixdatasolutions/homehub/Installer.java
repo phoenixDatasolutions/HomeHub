@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
@@ -54,12 +55,22 @@ final class Installer {
             IntentFilter f = new IntentFilter(action);
             BroadcastReceiver r = answer();
             if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED); else c.registerReceiver(r, f);
+            c.getSharedPreferences("link", Context.MODE_PRIVATE).edit().putLong("updating", System.currentTimeMillis()).commit();
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);     // Android writes its answer into it
             s.commit(PendingIntent.getBroadcast(c, id, new Intent(action).setPackage(c.getPackageName()), flags).getIntentSender());
         } catch (Exception e) {
             try { all.abandonSession(id); } catch (Exception ignored) { }
             throw e;
         }
+    }
+
+    /** The new version runs for the first time. Android closed the screen for it, so open it again. Android allows that for the home app and with "Display over other apps". */
+    static void done(Context c) {
+        SharedPreferences keep = c.getSharedPreferences("link", Context.MODE_PRIVATE);
+        if (System.currentTimeMillis() - keep.getLong("updating", 0) > 10 * 60 * 1000) return;       // somebody else installed it
+        keep.edit().remove("updating").apply();
+        Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        if (open != null) c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     /** What Android says: first that the person must agree, and later how it went. After a success this app is already replaced. */

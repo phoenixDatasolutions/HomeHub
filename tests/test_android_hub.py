@@ -174,6 +174,14 @@ def test_update_from_github_and_from_the_file_box(phone, browser, monkeypatch, t
         p.js("document.querySelector('#files button').click()")
         p.until("document.querySelector('#how').textContent.startsWith('Android asks once')")
         assert got[1:] == [b"PK another"]
+        says = ""
+        p.js("document.querySelector('#files button').click()")
+        p.until("document.querySelector('#how').textContent.startsWith('Android asks on this screen')")
+        until(lambda: len(got) == 3)
+        p.js("new Promise(r => setTimeout(r, 1300))")
+        assert p.js("document.querySelector('#how').textContent.startsWith('Android asks on this screen')"), "it stays there while Android waits for the answer"
+        p.click("Look for an update")
+        p.until("document.querySelector('#how').textContent === 'Home Hub 99.1.0 is out.'")
         p.no_sideways()
         p.shot("update on the phone")
         assert not p.errors

@@ -66,16 +66,16 @@ async function load() {
 }
 $('#now').onclick = act(async () => { toast((await post('/api/backup')).made ? 'Backup made' : 'Nothing changed since the last backup'); await load(); });
 /* A newer version. GitHub is asked only after a tap. */
-let waiting;
+let waiting, asked;
 function update(u) {
   clearTimeout(waiting);
-  const start = what => act(async () => { update(await post('/api/update', {install: what})); }), newer = u.found?.newer;
+  const start = what => act(async () => { const u = await post('/api/update', {install: what}); asked = true; update(u); }), newer = u.found?.newer;
   $('#have').textContent = `You have Home Hub ${u.version}. Your photos, music and settings stay when you update.`;
-  const how = u.busy === 'download' ? `Loading the new version: ${u.part} %` : u.busy ? 'One moment. Android asks on this screen whether to update.' : u.problem
+  const how = u.busy === 'download' ? `Loading the new version: ${u.part} %` : u.busy || asked && u.here && !u.problem ? 'Android asks on this screen whether to update. If Home Hub does not open again by itself afterwards, open it.' : u.problem
     || (newer ? `Home Hub ${u.found.version} is out.` + (u.app && !u.here ? ' Open Settings on the device with the hub to install it.' : '') : u.found ? 'You have the newest version.' : '');
   $('#how').textContent = how; $('#how').hidden = !how; $('#how').className = u.problem && !u.busy ? 'bad' : '';
   $('#go').replaceChildren(...[newer && u.here && h('button', {class: 'main', disabled: !!u.busy, onclick: start('')}, 'Update to ' + u.found.version), newer && !u.app && h('a', {class: 'button', href: u.page, target: '_blank', rel: 'noopener'}, 'Download ' + u.found.version),
-    h('button', {disabled: !!u.busy, onclick: act(async e => { const b = e.target; b.disabled = true; try { update(await post('/api/update')); } finally { b.disabled = false; } })}, 'Look for an update')].filter(Boolean));
+    h('button', {disabled: !!u.busy, onclick: act(async e => { const b = e.target; b.disabled = true; asked = false; try { update(await post('/api/update')); } finally { b.disabled = false; } })}, 'Look for an update')].filter(Boolean));
   $('#files').replaceChildren(...u.files.map(f => h('li', {}, h('span', {class: 'grow'}, f.name, h('small', {}, 'In the File box since ' + when(f))), h('button', {disabled: !!u.busy, 'aria-label': 'Install ' + f.name, onclick: start(f.id)}, 'Install'))));
   if (u.busy) waiting = setTimeout(() => get('/api/update').then(update).catch(() => {}), 1000);
 }
