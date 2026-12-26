@@ -63,7 +63,16 @@ async function ask(path) {
   for (const wait of [400, 800, 1200]) { try { return await fetch(path); } catch { await new Promise(r => setTimeout(r, wait)); } }
   return fetch(path);
 }
-export const get = path => ask(path).catch(offline).then(read);
+/** Two questions for the same address can be on their way at once. When the later one is answered first, both get that answer, so that nothing old is drawn over it. */
+const asked = new Map();
+export async function get(path) {
+  const all = asked.get(path) || {n: 0, open: 0, from: 0}, me = ++all.n; asked.set(path, all); all.open++;
+  try {
+    const d = await ask(path).catch(offline).then(read);
+    if (me < all.from) return all.d;
+    all.from = me; return all.d = d;
+  } finally { if (!--all.open) asked.delete(path); }
+}
 export const post = (path, body = {}) => fetch(path, {method: 'POST', headers: {'X-Hub': '1'}, body: body instanceof Blob ? body : JSON.stringify(body)}).catch(offline).then(read);
 
 /** Send files one after the other. `to` makes the address for a file, `say` shows how far it is. */

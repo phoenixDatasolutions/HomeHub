@@ -854,6 +854,20 @@ def held(path, ms):
         const t = await r.text(); await new Promise(n => setTimeout(n, %d)); return new Response(t, {status: r.status, headers: r.headers}); }; }""" % (json.dumps(path), ms)
 
 
+def test_an_old_answer_does_not_undo_a_newer_one(look, place):
+    """The first answer for the file box takes long. Meanwhile somebody puts a text in, and the second answer is quick."""
+    files, before = place.addons["files"], place.addons["files"].items()
+    first = held("files/all", 1200).replace("if (!String(u).includes", "if (window.slowOnce || !String(u).includes").replace("const t = await", "window.slowOnce = 1; const t = await")
+    p = look("/a/files", "computer", start=first)
+    try:
+        p.until("window.slowOnce && document.querySelector('#text')")
+        files.put({"id": "new", "text": "Milk is empty"})
+        time.sleep(2)
+        assert p.js("document.querySelector('#box li p')?.innerText") == "Milk is empty"
+    finally:
+        files.data.set("items", before)
+
+
 def test_an_old_answer_does_not_undo_newer_news(look, place):
     """The page asks for the timers. While the answer is on its way, somebody starts one, or cancels one."""
     timers, shown = place.addons["timers"], "document.querySelector('[data-control=timers] li b')?.innerText.startsWith('4:5')"
