@@ -364,6 +364,37 @@ def test_dark_at_set_times(main, tablet):
     until(lambda: orders()[7:] == [{"on": True}])
 
 
+def test_an_alarm_lights_a_dark_screen(main, tablet):
+    """The device decides: one that is dark goes on for a while. So the order is the same for each screen, and comes once."""
+    s, id, timers = main.addons["screens"], joined(main, tablet), main.addons["timers"]
+    s.run = None
+    at = lambda hour, minute=0: s.times(time.mktime((2026, 12, 26, hour, minute, 0, 0, 0, -1)))
+    s.edit(id, dark=["23:00", "07:00"])
+    main.show_notice(timers, "No sound")
+    at(22, 50)
+    main.hide_notice(timers)
+    timers.ring("Medicine", time.time())
+    at(22, 59)
+    until(lambda: tablet.done == [{"ring": True}])
+    at(23)
+    at(23, 1)
+    time.sleep(.2)
+    assert len(tablet.done) == 1, "it does not go dark while it rings"
+    timers.ring(None)
+    at(23, 2)
+    until(lambda: tablet.done[1:] == [{"on": False}])
+    timers.ring("Wake up", time.time())
+    at(6, 30)
+    until(lambda: tablet.done[2:] == [{"ring": True}])
+    at(6, 31)
+    timers.ring(None)
+    at(6, 32)
+    time.sleep(.2)
+    assert len(tablet.done) == 3, "it goes dark again by itself"
+    at(7)
+    until(lambda: tablet.done[3:] == [{"on": True}])
+
+
 def test_find_it_is_only_for_one(main, tablet):
     id = joined(main, tablet)
     assert ask(main, "set", {"id": "all", "find": True})[0] == 400 and ask(main, "set", {"id": id, "find": True, "torch": True})[0] == 200

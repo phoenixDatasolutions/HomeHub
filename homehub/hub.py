@@ -450,6 +450,7 @@ class Hub:
         self.lights = Screens(self)
         self.backups = Backups(self)
         self.notices = {}               # one for each add-on, the newest last
+        self.bells = 0                  # how many of them came with a sound
         self.device = None              # in the Android app: the phone the hub runs on
 
     # -- storage and settings ------------------------------------------------
@@ -711,7 +712,12 @@ class Hub:
             self.notices[addon.id] = {"addon": addon.id, "title": title, "text": text, "sound": sound, "button": button, "post": post, "body": body or {}, "more": more}
         self.emit("notice", self.notice)
         if sound:
+            self.bells += 1
             self.music.hush(True)
+
+    def loud(self):
+        """The number of the newest notice with a sound, while one shows. A dark screen goes on for it once, or nobody sees where to stop it."""
+        return self.bells if any(n["sound"] for n in list(self.notices.values())) else None
 
     def hide_notice(self, addon):
         with self._lock:

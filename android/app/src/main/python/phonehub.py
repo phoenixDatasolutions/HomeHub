@@ -102,7 +102,7 @@ class Device:
         ways = {"light": lambda v: self.ask("/api/brightness", {"value": v}), "volume": lambda v: self.ask("/api/volume", {"value": v}),
                 "follow": lambda v: self.ask("/api/autoBrightness/" + ("enable" if v else "disable")), "on": lambda v: self.ask("/api/screen/" + ("on" if v else "off")),
                 "page": self.show, "reload": lambda v: self.ask("/app/reload"), "find": lambda v: self.ask("/app/find"),
-                "torch": lambda v: self.ask("/app/torch", {"on": v}), "camera": lambda v: self.eyes()["on"] and self.ask("/app/eyes/open", {"side": v, "hub": self.screen.hub["name"]})}
+                "ring": lambda v: self.ask("/app/ring"), "torch": lambda v: self.ask("/app/torch", {"on": v}), "camera": lambda v: self.eyes()["on"] and self.ask("/app/eyes/open", {"side": v, "hub": self.screen.hub["name"]})}
         for k, v in orders.items():
             try:
                 if k in ways:

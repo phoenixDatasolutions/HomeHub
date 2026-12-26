@@ -60,3 +60,4 @@ summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var
 .round{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--tone);color:var(--on-tone)}.round .icon{width:22px;height:22px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
 .by{display:flex;align-items:center;gap:14px;margin:30px 4px 10px;line-height:1.35}.by img{width:40px;height:40px;border-radius:12px}.by small{display:block;color:var(--soft)}.by .heart{color:var(--lamp)}
+.hours{gap:14px}.hours[hidden]{display:none}.hours label{flex:1;min-width:110px}.hours input{width:100%}

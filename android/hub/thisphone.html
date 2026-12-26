@@ -47,13 +47,14 @@
 <label><span>When the app opens, show</span><select id="start"><option value="welcome">This page</option><option value="frame">Photo frame</option><option value="standby">StandBy</option><option value="home">Home page</option></select></label>
 <label class="tick" style="margin-top:10px"><input type="checkbox" id="boot"><span>Start the hub again after the phone restarts<small>If this phone has a PIN, the hub starts after you have unlocked it once. Until then no alarm rings.</small></span></label>
 <label class="tick"><input type="checkbox" id="home"><span>Open the hub by itself after a restart, as the home screen of this phone</span></label>
+<div id="dark"></div>
 <div id="moves" hidden><label class="tick"><input type="checkbox" id="walk"><span>Wake the dark screen when somebody walks by<small>While the screen is dark, the camera waits for movement. It compares the pictures on this device, and nothing is kept or sent. After five minutes without a touch the screen goes dark again.</small></span></label>
 <p id="refused2" hidden>Android does not let Home Hub use the camera. Allow it in the settings of Android: Apps, Home Hub, Permissions, Camera.</p></div>
 <div id="saver" style="margin-top:12px"><p class="soft">Android stops apps to save power. Allow this one, so that timers and your other devices keep working.</p><button id="allow">Let it run in the background</button></div></section>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
 <p class="soft"><a href="/addon-files/thisphone/thisphone-notices.txt">Licences</a></p>
 </main><script type="module">
-import {$, h, icon, get, post, act, bar, signature, drawing} from '/web/hub.js';
+import {$, h, icon, get, post, act, bar, signature, drawing, darkTimes} from '/web/hub.js';
 bar(); document.querySelector('main').append(signature()); for (const b of document.querySelectorAll('[data-icon]')) b.prepend(h('span', {class: 'round'}, icon(b.dataset.icon))); const api = '/api/addons/thisphone/';
 const draw = (box, svg, label) => box.replaceChildren(drawing(svg, label));
 const form = $('#wifi'), cover = $('#show'); let known = null, later = 0;
@@ -65,6 +66,7 @@ $('#change').onclick = () => form.hidden ? edit() : form.hidden = true;
 form.onsubmit = e => { e.preventDefault(); act(async () => { const f = form.elements; await post(api + 'wifi', {name: f.wifi.value, password: f.password.value, hidden: f.unseen.checked}); f.password.value = ''; form.hidden = true; await wifi(); })(); };
 $('#forget').onclick = act(async () => { await post(api + 'wifi', {name: '', password: ''}); form.hidden = true; await wifi(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
+const dark = darkTimes(async dark => { await post(api + 'set', {dark}); await load(); }); $('#dark').append(dark.root);
 async function load() {
   const s = await get(api + 'state');
   $('#shared').checked = s.shared; $('#join').hidden = !s.shared || !s.online || !s.ready; $('#offline').hidden = !s.shared || s.online; $('#url').textContent = s.url;
@@ -73,6 +75,7 @@ async function load() {
   $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#saver').hidden = !s.saver;
   $('#count').textContent = s.own ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone. Until then the included photos show.';
   $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
+  dark.show(s.dark);
   return s.ready;                    // not while the hub starts again for other devices, or without them
 }
 /* only the phone itself is asked about its camera, and only it may change that */

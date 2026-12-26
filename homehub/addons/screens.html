@@ -7,7 +7,7 @@
 .shows{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.shows button{min-height:72px;flex-direction:column;gap:6px;padding:8px 4px;font-size:14.5px;border-radius:18px}.shows button[aria-pressed=true]{background:var(--lamp);color:var(--on-lamp)}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0 14px}dt{color:var(--soft)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 #add{display:grid;gap:22px}@media(min-width:640px){#add.on{grid-template-columns:minmax(0,1fr) 260px}}#code svg{display:block;width:100%;max-width:260px;height:auto;aspect-ratio:1;border-radius:10px}#add ol{padding-left:22px;margin:10px 0;display:grid;gap:8px}[hidden]{display:none!important}
-.hours{gap:14px}.hours label{flex:1;min-width:110px}.hours input{width:100%}.control .k-now{display:none}.shows+.line{margin-top:14px}#letters,#address{white-space:nowrap}
+.control .k-now{display:none}.shows+.line{margin-top:14px}#letters,#address{white-space:nowrap}
 .eye{display:grid;gap:10px}.eye canvas{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:18px;background:#0b1220;aspect-ratio:4/3}.eye canvas.shown{aspect-ratio:auto}.eye p{margin:0}
 </style></head><body><main>
 <h1>Screens</h1>
@@ -21,7 +21,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <p class="soft">This code only adds a screen. It works once, until <b id="until"></b>.</p><button id="stop">Done</button></div></div>
 <div id="code" hidden></div></section>
 </main><script src="/web/controls.js"></script><script type="module">
-import {$, h, icon, get, post, act, bar, listen, toast, drawing, clock} from '/web/hub.js';
+import {$, h, icon, get, post, act, bar, listen, toast, drawing, clock, darkTimes} from '/web/hub.js';
 bar();
 const api = '/api/addons/screens/', cards = new Map(), PAGES = [['frame', 'Photo frame', 'photo'], ['standby', 'StandBy', 'moon'], ['home', 'Home page', 'house']], kind = id => 'screen-' + id;
 const tell = act(async o => { const r = await post(api + 'set', o); if (r.gone?.length) toast(r.gone.join(', ') + (r.gone.length === 1 ? ' does' : ' do') + ' not answer'); });
@@ -34,21 +34,12 @@ function card(s) {
   const c = {name: h('h2'), how: h('p', {class: 'soft', role: 'status'}), pages: h('div', {class: 'shows'}, shows(s.id)), about: h('dl'), box: h('div')};
   c.eye = eye(s.id); c.look = h('button', {hidden: true, onclick: () => c.eye.open(c.sides.includes('back') ? 'back' : c.sides[0])}, 'Camera');
   c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.eye.root, c.box, h('div', {class: 'line'}, c.look, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
-  c.times = times(s.id);
+  c.times = darkTimes(async dark => { await post(api + 'times', {id: s.id, dark}); await load(); });
   c.root = h('section', {class: 'card', 'data-screen': s.id}, h('div', {class: 'who'}, h('span', {class: 'round'}, icon('phone')), h('div', {}, c.name, c.how)), c.here, c.times.root,
     h('details', {}, h('summary', {}, 'About this device'), c.about, h('div', {class: 'line'},
       h('button', {onclick: act(async () => { const name = prompt('Name of this screen', c.name.textContent); if (name?.trim()) { await post(api + 'name', {id: s.id, name}); await load(); } })}, 'Rename'),
       h('button', {onclick: act(async () => { if (confirm(`Remove \u201c${c.name.textContent}\u201d? It cannot show or do anything for this hub any more. To join again it needs a new code.`)) { await post(api + 'remove', {id: s.id}); await load(); } })}, 'Remove'))));
   Controls.mount(c.box, kind(s.id), {size: 'page'}); return c;
-}
-/* When this screen is dark, for example at night. */
-function times(id) {
-  let later; const on = h('input', {type: 'checkbox'}), at = (name, value) => h('input', {type: 'time', name, value, required: true}), from = at('from', '23:00'), to = at('to', '07:00');
-  const save = act(async () => { clearTimeout(later); later = 0; if (from.value && to.value) await post(api + 'times', {id, dark: on.checked ? [from.value, to.value] : null}); await load(); });
-  const hours = h('div', {class: 'line hours', hidden: true}, h('label', {}, h('span', {}, 'From'), from), h('label', {}, h('span', {}, 'To'), to));
-  on.onchange = save; for (const i of [from, to]) { i.oninput = () => { clearTimeout(later); later = setTimeout(save, 1500); }; i.onblur = () => { if (later) save(); }; }      // not after each digit
-  return {root: h('div', {}, h('label', {class: 'tick'}, on, h('span', {}, 'Dark at set times', h('small', {}, 'Every day. A touch wakes it.'))), hours),
-    show(dark) { hours.hidden = !dark; if (later || hours.contains(document.activeElement)) return; on.checked = !!dark; if (dark) [from.value, to.value] = dark; }};
 }
 /* The picture of its camera. It runs only while this page is open and says so every few seconds. */
 function eye(id) {

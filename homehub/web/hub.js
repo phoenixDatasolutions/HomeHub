@@ -182,3 +182,13 @@ export function controls() {
     if (t ?? has('timers')) { const still = noNews(), s = await get('/api/addons/timers/state'); if (still('timers')) clocks(s); }
     kiosk(); return d; }};
 }
+
+/** The switch "Dark at set times" of a screen, with its two times. save(times) gets ["23:00", "07:00"], or null when it is switched off. */
+export function darkTimes(save) {
+  let later; const on = h('input', {type: 'checkbox'}), at = (name, value) => h('input', {type: 'time', name, value, required: true}), from = at('from', '23:00'), to = at('to', '07:00');
+  const send = act(async () => { clearTimeout(later); later = 0; if (from.value && to.value) await save(on.checked ? [from.value, to.value] : null); });
+  const hours = h('div', {class: 'line hours', hidden: true}, h('label', {}, h('span', {}, 'From'), from), h('label', {}, h('span', {}, 'To'), to));
+  on.onchange = send; for (const i of [from, to]) { i.oninput = () => { clearTimeout(later); later = setTimeout(send, 1500); }; i.onblur = () => { if (later) send(); }; }      // not after each digit
+  return {root: h('div', {}, h('label', {class: 'tick'}, on, h('span', {}, 'Dark at set times', h('small', {}, 'Every day. A touch or an alarm wakes it.'))), hours),
+    show(dark) { hours.hidden = !dark; if (later || hours.contains(document.activeElement)) return; on.checked = !!dark; if (dark) [from.value, to.value] = dark; }};
+}

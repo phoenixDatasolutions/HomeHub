@@ -91,6 +91,7 @@ public class Device implements SensorEventListener {
                     eyes.open(b.getString("side"), b.getString("hub"));
                     break;
                 case "/app/eyes/close": eyes.close(); break;
+                case "/app/ring": stir(); break;
                 case "/app/motion": guards = b.getBoolean("on"); show(); break;
                 case "/app/torch": eyes.torch(b.getBoolean("on")); break;
                 case "/app/state": out.put("saver", !c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName())).put("home", isHome()); break;
@@ -154,17 +155,18 @@ public class Device implements SensorEventListener {
     /** Somebody decided it, so it stays that way. */
     private void turn(boolean want) { on = want; show(); ui.post(() -> { passing = false; ui.removeCallbacks(dark); }); }
 
-    private boolean passing;                            // on only because somebody walked by. Used on the thread of the window.
+    private boolean passing;                            // on only for a while. Used on the thread of the window.
     private final Runnable dark = this::rest;
 
     private void rest() { passing = false; on = false; eyes.close(); show(); }
 
-    /** Somebody walks by. The screen goes on for a while, as if it had never been anything but dark. */
+    /** Somebody walks by, or something rings. A dark screen goes on for a while, and then it is dark again. One that is lit because somebody wanted it stays as it is. */
     void stir() {
         ui.post(() -> {
-            if (on || !guards) return;
+            if (on && !passing) return;
             on = passing = true;
             show();
+            ui.removeCallbacks(dark);
             ui.postDelayed(dark, STAY);
         });
     }

@@ -530,6 +530,47 @@ def test_the_dark_screen_wakes_when_somebody_walks_by(phone, browser):
         java.asked.clear()
 
 
+def test_dark_at_set_times_on_the_phone_itself(phone, browser):
+    hub, java, where = phone
+    here, timers = hub.run["hub"].addons["thisphone"], hub.run["hub"].addons["timers"]
+    at = lambda hour, minute=0: here.times(time.mktime((2026, 12, 26, hour, minute, 0, 0, 0, -1)))
+    orders = lambda: [a.split("/")[-1] for a, _ in java.asked if a.startswith("/api/screen/") or a == "/app/ring"]
+    p = browser.page("hub phone upright").go(f"http://127.0.0.1:{PORT}/a/thisphone")
+    try:
+        here.run = None                                 # this test says what time it is
+        time.sleep(2.2)
+        java.asked.clear()
+        assert refused("/api/addons/thisphone/set", {"dark": ["23:00", "23:00"]}) == 400
+        p.click("#dark label.tick")
+        p.until("!document.querySelector('#dark .hours').hidden")
+        assert call("/api/addons/thisphone/state")["dark"] == ["23:00", "07:00"]
+        p.no_sideways()
+        java.asked.clear()
+        here.dark = False
+        at(22, 59)
+        at(23)
+        at(23, 1)
+        assert orders() == ["off"]
+        timers.ring("Medicine", time.time())
+        at(23, 2)
+        at(23, 3)
+        timers.ring(None)
+        at(23, 4)
+        assert orders() == ["off", "ring"], "an alarm lights it for a while"
+        at(7)
+        assert orders() == ["off", "ring", "on"]
+        at(23)
+        p.click("#dark label.tick")
+        p.until("document.querySelector('#dark .hours').hidden")
+        assert call("/api/addons/thisphone/state")["dark"] is None and orders()[3:] == ["off", "on"], "without times it is lit again"
+    finally:
+        p.close()
+        timers.ring(None)
+        hub.run["hub"].device.set("dark", None)
+        here.start()
+        java.asked.clear()
+
+
 def test_an_old_browser_that_says_nothing_about_the_other_website(phone):
     """Android 8 has browsers without Sec-Fetch-Site. Another website still cannot read or change anything."""
     hub, java, where = phone

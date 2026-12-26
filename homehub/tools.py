@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,6 +24,21 @@ except Exception:
 
 
 SHOT = re.compile(r"screen[ _-]?(shot|cap|rec)|bildschirmfoto|schermafbeelding|capture d.{1,2}.cran|captura de (pantalla|tela)|schermata|^scr[_-]", re.I)
+
+
+def day_times(v):
+    """["23:00", "07:00"] from a page, or None for never."""
+    if v is not None and not (isinstance(v, list) and len(v) == 2 and v[0] != v[1] and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in v)):
+        raise HubError("Choose two different times")
+    return v
+
+
+def within(times, now=None):
+    """Is it between these two times of the day? The second one can be in the next morning."""
+    if not times:
+        return False
+    (a, b), at = times, time.strftime("%H:%M", time.localtime(now))
+    return a <= at < b if a < b else at >= a or at < b
 
 
 @functools.lru_cache(maxsize=16)

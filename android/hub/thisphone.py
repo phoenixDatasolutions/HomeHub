@@ -1,8 +1,11 @@
 """Only in the Android app: the phone that shows the hub also runs it. Start page, sharing with the other devices at home, and staying on."""
+import threading
+import time
+
 from homehub.addon import Addon, HubError, route
 from homehub.link import write_code
 from homehub.server import lan_address
-from homehub.tools import qr_code
+from homehub.tools import day_times, qr_code, within
 
 PAGES = {"frame": "/frame?name=This%20phone&light=phone", "standby": "/a/standby?screen=phone", "home": "/"}
 
@@ -26,6 +29,36 @@ class ThisPhone(Addon):
     name = "This phone is the hub"
     about = "Shows the address for your other devices, and keeps the hub running on this phone."
 
+    def start(self):
+        self.dark, self.loud, self.run = False, None, object()
+        if self.hub.device:
+            threading.Thread(target=self.watch_times, args=(self.run,), daemon=True, name="dark times").start()
+
+    def stop(self):
+        self.run = None
+
+    def watch_times(self, run):
+        while self.run is run:
+            self.times()
+            time.sleep(2)
+
+    def times(self, now=None):
+        """The screen of this phone is dark at set times. An order goes out only when a time begins or ends, so a touch in between counts. As a screen of another hub, that hub decides."""
+        d = self.hub.device
+        if d.screen.hub:
+            self.dark = False
+            return
+        dark, loud = within(d.get("dark"), now), self.hub.loud()
+        try:
+            if dark != self.dark and not (dark and loud):       # first it rings to the end
+                d.ask("/api/screen/" + ("off" if dark else "on"), {})
+                self.dark = dark
+            if loud and loud != self.loud:
+                self.loud = loud
+                d.ask("/app/ring", {})                  # a dark screen goes on for a while, and dark again by itself
+        except HubError:
+            pass                                        # the next look comes soon
+
     @property
     def page(self):
         s = self.hub.device and self.hub.device.screen
@@ -43,7 +76,7 @@ class ThisPhone(Addon):
     @route("GET", "state")
     def state(self, req):
         d, url, photos = self.hub.device, self.address(), self.hub.photos()
-        out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
+        out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "dark": d.get("dark"), "home": d.get("home"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
         if out["shared"] and out["online"]:
             out["code"] = qr_code(url)
         return out
@@ -86,6 +119,9 @@ class ThisPhone(Addon):
             d.set("boot", b["boot"])
         if isinstance(b.get("home"), bool):
             d.ask("/app/home", {"on": b["home"]})
+        if "dark" in b:
+            d.set("dark", day_times(b["dark"]))
+            self.times()
         if b.get("saver") is True:
             d.ask("/app/battery", {})           # Android asks the person
         if isinstance(b.get("shared"), bool) and b["shared"] != d.get("shared"):

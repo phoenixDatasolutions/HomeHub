@@ -2,7 +2,6 @@
 How they join and how the messages are signed is in homehub/link.py. The other side is homehub/screen.py."""
 import ipaddress
 import os
-import re
 import threading
 import time
 
@@ -10,7 +9,7 @@ from homehub import link
 from homehub.addon import Addon, HubError, route
 from homehub.hub import Store
 from homehub.server import Response, lan_address
-from homehub.tools import qr_code
+from homehub.tools import day_times, qr_code, within
 
 GOOD_FOR, WAIT, GONE, MOST = 600, 25, 45, 30        # seconds a code works, a screen waits, until it counts as gone; how many screens
 LOOKS = 12                                          # seconds a camera goes on after the last page that watches it has said so
@@ -150,30 +149,30 @@ class Screens(Addon):
     def set_times(self, req):
         """{"id": one screen, "dark": ["23:00", "07:00"]}, or null for a screen that has no times."""
         b = req.json()
-        dark = b.get("dark")
-        if dark is not None and not (isinstance(dark, list) and len(dark) == 2 and dark[0] != dark[1] and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in dark)):
-            raise HubError("Choose two different times")
-        self.edit(str(b.get("id")), dark=dark)
+        self.edit(str(b.get("id")), dark=day_times(b.get("dark")))
         self.times()
 
     def watch_times(self, run):
         while self.run is run:
             self.times()
-            time.sleep(5)
+            time.sleep(2)
 
     def times(self, now=None):
         """Only when a time begins or ends, so what somebody chooses by hand in between stays. A screen that was away then gets it when it is back."""
-        at = time.strftime("%H:%M", time.localtime(now))
+        loud = self.hub.loud()
         with self.change:
             for s in self.known():
-                a, b = s.get("dark") or ("", "")
-                dark = (a <= at < b if a < b else at >= a or at < b) if a else False
+                dark = within(s.get("dark"), now)
                 if not self.there(s["id"]):
                     continue
-                back = self.live[s["id"]].pop("back", False)            # its app may have started again, and then it is lit
-                if dark != s.get("is_dark", False) or dark and back:
+                live = self.live[s["id"]]
+                back = live.pop("back", False)          # its app may have started again, and then it is lit
+                if (dark != s.get("is_dark", False) or dark and back) and not (dark and loud):        # first it rings to the end
                     self.order(s["id"], {"on": not dark})
                     self.edit(s["id"], is_dark=dark)
+                if loud and loud != live.get("loud"):
+                    live["loud"] = loud
+                    self.order(s["id"], {"ring": True})     # a dark one goes on for a while, and dark again by itself
 
     # -- the camera of a screen. It must be switched on at that device. Pictures are only in memory, and only the newest one.
     @route("POST", "watch")
