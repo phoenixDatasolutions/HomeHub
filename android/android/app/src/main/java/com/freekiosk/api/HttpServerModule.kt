@@ -1328,8 +1328,8 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                 return
             }
 
-            var targetVolume =
-                (value.coerceIn(0, 100) * maxVolume / 100).coerceIn(0, maxVolume)
+            // Home Hub: rounded up, so that 5 % of 15 steps is quiet and not silent
+            var targetVolume = VolumePolicy.minimumRawVolume(maxVolume, value)
 
             // Minimum mode: enforce the configured minimum.
             if (mode == "minimum") {

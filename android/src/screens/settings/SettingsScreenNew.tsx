@@ -431,24 +431,22 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
   useEffect(() => {
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
       // Prevent back navigation — user must use Save or explicit back-to-kiosk buttons.
-      // On a TV the remote has no other way out, so Back offers to leave without saving.
-      if (Platform.isTV) {
-        Alert.alert(
-          t('screens.settingsMain.exitTitle'),
-          t('screens.settingsMain.exitMessage'),
-          [
-            { text: t('screens.settingsMain.exitStay'), style: 'cancel' },
-            {
-              text: t('screens.settingsMain.exitDiscard'),
-              style: 'destructive',
-              onPress: () => {
-                revokeSettingsAccess();
-                navigation.reset({ index: 0, routes: [{ name: 'Kiosk' }] });
-              },
+      // Home Hub: Back offers to leave without saving on every device, not only on a TV.
+      Alert.alert(
+        t('screens.settingsMain.exitTitle'),
+        t('screens.settingsMain.exitMessage'),
+        [
+          { text: t('screens.settingsMain.exitStay'), style: 'cancel' },
+          {
+            text: t('screens.settingsMain.exitDiscard'),
+            style: 'destructive',
+            onPress: () => {
+              revokeSettingsAccess();
+              navigation.reset({ index: 0, routes: [{ name: 'Kiosk' }] });
             },
-          ],
-        );
-      }
+          },
+        ],
+      );
       return true;
     });
     return () => backHandler.remove();

@@ -1549,7 +1549,8 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
       resetTimer();
     } else {
       clearTimer();
-      setIsScreensaverActive(false);
+      // Home Hub: "dark now" also switches the screensaver on, and that must not end it again
+      if (!screensaverEnabled || !isFocused) setIsScreensaverActive(false);
     }
   }, [isFocused, screensaverEnabled, inactivityEnabled, inactivityDelay]);
 

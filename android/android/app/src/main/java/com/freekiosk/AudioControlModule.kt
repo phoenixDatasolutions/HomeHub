@@ -170,7 +170,7 @@ class AudioControlModule(private val reactContext: ReactApplicationContext) :
                 return
             }
 
-            var target = percent.coerceIn(0, 100) * max / 100
+            var target = VolumePolicy.minimumRawVolume(max, percent) // Home Hub: rounded up, so that a little is not silent
 
             // Minimum mode: prevent volume from going below the configured minimum.
             if (mode == "minimum") {
