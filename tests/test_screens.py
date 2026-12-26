@@ -606,6 +606,25 @@ def test_the_menu_is_about_the_photo_that_is_on_the_screen(look, place):
         place.save_hub_settings({"look": before})
 
 
+def test_a_change_of_size_does_not_change_the_photo_under_the_menu(look, place):
+    """A tap brings up the bars of Android, and the page gets smaller. The photo that was tapped stays until the menu is closed."""
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": "cinema"})
+    p, shown = look("/frame", "small phone"), "document.querySelector('.scene:last-child [data-id]').dataset.id"
+    try:
+        time.sleep(.6)
+        p.until("document.querySelectorAll('.scene').length === 1 && document.querySelector('.scene.on')")
+        p.js("document.querySelector('#shade').click()")
+        old = p.js(shown)
+        p.call("Emulation.setDeviceMetricsOverride", width=360, height=590, deviceScaleFactor=1, mobile=True)
+        time.sleep(1.5)
+        assert p.js(shown) == old and p.js("innerHeight") == 590
+        p.js("document.querySelector('#shade').click()")
+        p.until(f"{shown} !== '{old}'")                 # now the photos that fit the new size
+    finally:
+        place.save_hub_settings({"look": before})
+
+
 def test_the_moving_strip_waits_while_the_menu_is_open(look, place):
     """Otherwise the photo that was tapped could be gone before somebody hides it."""
     before = place.hub_settings()["look"]
@@ -1677,12 +1696,14 @@ def test_a_finger_goes_all_the_way_round(look, place, size):
         for page in ("clock", "widgets", "photos", "timers", "night"):
             p.until(inside(f"first === false && L.page === '{page}' && {still}"))
             p.js("new Promise(r => setTimeout(r, 450))")
+            if page == "night":
+                p.js(inside("window.fingerLog = []; for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e => { const p = document.querySelector('#pages'); fingerLog.push([n, e.changedTouches[0]?.clientX, p.scrollLeft, p.scrollWidth - p.clientWidth]); }, true); 1"))
             p.finger(-far)
         try:
             p.until("!document.querySelector('#over')")
-        except AssertionError:
+        except AssertionError as e:
             if sys.platform != "darwin":
-                raise
+                raise AssertionError(f"{e} The page saw {p.js(inside('[fingerLog, L.page]'))}") from e
             p.finger(-far)              # the Macs at GitHub stand still for seconds, and then their browser never says that the finger has left
             p.until("!document.querySelector('#over')")
         p.finger(far, quick=True)

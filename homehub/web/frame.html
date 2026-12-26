@@ -415,8 +415,11 @@ const mark = (id, what) => post('/api/photos/mark', {id, do: what});
 $('#like').onclick = act(async () => { const p = aimed(); if (!p) return; await mark(p.id, p.liked ? 'unlike' : 'like'); p.liked = !p.liked; about(); });
 $('#hide').onclick = act(async () => { const p = aimed(); if (!p) return; await mark(p.id, 'hide'); undo = p.id; about(); toast('Hidden on every screen. You find it on the Photos page.'); });
 $('#unhide').onclick = act(async () => { await mark(undo, 'show'); undo = null; about(); toast('The photo is back'); });
-$('#stage').onclick = $('#shade').onclick = $('#empty').onclick = e => { document.body.classList.toggle('menu'); if (document.body.classList.contains('menu')) { undo = null; hold(); aim(e); } if (scene?.skip) scene.hold(); stay(); };
-function shut() { document.body.classList.remove('menu'); if (scene?.skip) scene.hold(); }
+$('#stage').onclick = $('#shade').onclick = $('#empty').onclick = e => {
+  if (document.body.classList.contains('menu')) return shut();
+  document.body.classList.add('menu'); undo = null; hold(); aim(e); if (scene?.skip) scene.hold(); stay();
+};
+function shut() { document.body.classList.remove('menu'); if (scene?.skip) scene.hold(); if (later) regroup(); }
 function stay() { clearTimeout(menuTimer); menuTimer = setTimeout(shut, $('#remote').hasChildNodes() ? 20000 : 8000); }
 $('#this').addEventListener('click', stay);
 function remote(r) {                             // after a tap: the code to open the hub on another device
@@ -424,11 +427,17 @@ function remote(r) {                             // after a tap: the code to ope
   const code = h('div', {class: 'code'}); code.append(drawing(r.code, 'Code with the address of this hub'));
   $('#remote').replaceChildren(code, h('p', {}, 'Scan this to open the hub on another device on this Wi-Fi.', h('b', {}, r.url)));
 }
-$('#on').onclick = () => { undo = null; step(1); }; $('#back').onclick = () => { undo = null; step(-1); };
+$('#on').onclick = () => { undo = null; later = false; step(1); }; $('#back').onclick = () => { undo = null; later = false; step(-1); };
 $('#full').onclick = act(() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 addEventListener('keydown', e => { if (e.target === document.body) { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); } });
-/* The screen was turned: the photos on it take their new places at once, new groups follow as soon as they are loaded. */
-let resized; addEventListener('resize', () => { overlay(); scene?.lay?.(); clearTimeout(resized); resized = setTimeout(() => { redo(); ahead = null; past = []; at = -1; step(1); }, 400); });
+/* The screen was turned: the photos on it take their new places at once, new groups follow as soon as they are loaded.
+   Not while the menu is open: a tap brings up the bars of Android, which is a change of size too, and the photo somebody wants to hide would be gone. */
+let resized, later = false;
+function regroup() {
+  if (scene && !stale() && document.body.classList.contains('menu')) { later = true; return; }
+  later = false; redo(); ahead = null; past = []; at = -1; step(1);
+}
+addEventListener('resize', () => { overlay(); scene?.lay?.(); clearTimeout(resized); resized = setTimeout(regroup, 400); });
 async function awake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
 /* Which album this screen shows. This device remembers it. An album that is gone means all photos. */
