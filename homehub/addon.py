@@ -130,6 +130,10 @@ class Addon:
         """What is special about today, for under the date on the photo frames: a list of short texts such as "Diwali"."""
         return []
 
+    def celebrated(self):
+        """The names of the people whose day it is, such as "Maya". Photos of them come up more often today."""
+        return []
+
     # -- use these ---------------------------------------------------------
     def setting(self, key):
         for s in self.settings:
@@ -166,6 +170,7 @@ class PhotoSource(Addon):
     def photos(self):
         """A list of {"id": str, "ar": width/height, "taken": unix time or 0, "place": str}.
 
+        "people": ["Maya"] names who is on it, "caption": str is shown with the date.
         "live": True says that video() has a few moving seconds for this photo.
         "video": seconds makes it a video instead of a photo. Only the photo frame gets those."""
         return []

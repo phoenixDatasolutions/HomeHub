@@ -81,7 +81,7 @@ class Routines(Addon):
         if "calendar" in active:
             day = time.strftime("%Y-%m-%d", t)
             plans = [f"{e['title']} at {e['time']}" if e["time"] else e["title"] for e in self.hub._guard(self, lambda: active["calendar"].agenda.next(8), []) or []
-                     if e["day"] == day and e["title"] not in special]
+                     if e["day"] == day and e["kind"] in ("own", "calendar")]
             if plans:
                 out.append("In your calendar: " + ", ".join(plans[:4]) + ".")
         if "lists" in active:

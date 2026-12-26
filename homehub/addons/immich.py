@@ -4,6 +4,7 @@ import io
 import re
 import threading
 import time
+import urllib.parse
 
 from homehub.addon import HubError, PhotoSource, Setting
 from homehub.tools import fetch, fetch_json, is_screenshot, thumbnail, years_back
@@ -19,14 +20,14 @@ class Immich(PhotoSource):
     icon, short = "server", "From your own photo server"
     settings = [
         Setting("address", "Address of Immich", "address", help="For example http://192.168.1.10:2283"),
-        Setting("key", "API key", "secret", help="Make one in Immich under Account settings, API keys. It needs only: asset.read, asset.view, album.read."),
+        Setting("key", "API key", "secret", help="Make one in Immich under Account settings, API keys. It needs only: asset.read, asset.view, album.read. With person.read, photos of a person come up more often on their birthday."),
         Setting("which", "Which photos", "choice", "favourites", choices=[["favourites", "Favourites"], ["album", "One album"], ["all", "Everything"]]),
         Setting("album", "Name of the album", help="Only used for One album"),
         Setting("skip_shots", "Leave out screenshots", "toggle", True),
     ]
 
     def start(self):
-        self.items, self.run = {}, object()
+        self.items, self.names, self.run = {}, [], object()
         threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
     def stop(self):
@@ -45,13 +46,17 @@ class Immich(PhotoSource):
                 wait = 3 * 3600         # then take another random handful
             except HubError as e:
                 self.hub.problems[self.id], wait = str(e), 60
-            for _ in range(wait):
+            today = datetime.date.today()
+            for n in range(wait):
+                if n % 60 == 59 and (datetime.date.today() != today or self.names != self.hub.celebrated()):
+                    break               # a new day, or somebody's birthday was just added
                 if self.run is not run:
                     return
                 time.sleep(1)
 
     def load(self):
-        body = {"type": "IMAGE", "size": BATCH, "withExif": True}
+        self.names = self.hub.celebrated()
+        body = {"type": "IMAGE", "size": BATCH, "withExif": True, "withPeople": True}
         if self.setting("which") == "favourites":
             body["isFavorite"] = True
         elif self.setting("which") == "album":
@@ -61,7 +66,7 @@ class Immich(PhotoSource):
                 raise HubError("There is no album with this name in Immich")
             body["albumIds"] = [album["id"]]
         items = {}
-        for a in self.ask("/api/search/random", body) + self.earlier(body):
+        for a in self.ask("/api/search/random", body) + self.earlier(body) + self.party(body):
             ex = a.get("exifInfo") or {}
             w, h = ex.get("exifImageWidth") or 3, ex.get("exifImageHeight") or 4
             if str(ex.get("orientation")) in ("5", "6", "7", "8"):
@@ -73,11 +78,24 @@ class Immich(PhotoSource):
             except (ValueError, OverflowError):
                 taken = 0
             if re.fullmatch(r"[0-9a-f\-]{36}", a.get("id", "")):
-                items[a["id"]] = {"ar": round(w / h, 3), "taken": int(taken), "place": ex.get("city") or ""}
+                items[a["id"]] = {"ar": round(w / h, 3), "taken": int(taken), "place": ex.get("city") or "", "caption": " ".join(str(ex.get("description") or "").split())[:140],
+                                  "people": [str(p["name"]) for p in a.get("people") or [] if p.get("name")]}
         if not items:
             raise HubError("Immich has no photos that fit this choice")
         self.items = items
         self.hub.emit("photos", {})
+
+    def party(self, body):
+        """Photos of the people whose birthday it is, which a random handful may miss."""
+        out = []
+        for name in self.names[:5]:
+            try:
+                ids = [p["id"] for p in self.ask("/api/search/person?" + urllib.parse.urlencode({"name": name})) if name.casefold() in str(p.get("name", "")).casefold().split() + [str(p.get("name", "")).casefold()]]
+                for id in ids[:2]:
+                    out += self.ask("/api/search/random", dict(body, size=60, personIds=[id]))
+            except (HubError, KeyError, TypeError):
+                break                   # the key may not look for people, so do without
+        return out
 
     def earlier(self, body):
         """This day in the last 15 years, which a random handful would mostly miss."""

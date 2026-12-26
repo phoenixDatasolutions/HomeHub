@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add photos</title>
-<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.shots{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:6px}.shots:empty{display:none}.shots li{position:relative;border-radius:14px;overflow:hidden;height:clamp(120px,26vw,190px);flex:1 1 auto}.shots img{height:100%;width:100%;object-fit:cover;display:block}.shots button{position:absolute;right:6px;top:6px;padding:8px;background:#0a111ecc;color:#fff}.shots .turn{left:6px;right:auto}.shots .word{left:6px;right:6px;top:auto;bottom:6px;font-size:16px}</style></head><body><main>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.shots{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:6px}.shots:empty{display:none}#mine li{min-width:116px}.shots .words{position:absolute;inset:auto 0 0;width:100%;min-height:40px;border:0;border-radius:0;padding:6px 10px;font-size:14px;color:#fff;background:#000a;text-overflow:ellipsis}.shots .words::placeholder{color:#fffc}.shots li{position:relative;border-radius:14px;overflow:hidden;height:clamp(120px,26vw,190px);flex:1 1 auto}.shots img{height:100%;width:100%;object-fit:cover;display:block}.shots button{position:absolute;right:6px;top:6px;padding:8px;background:#0a111ecc;color:#fff}.shots .turn{left:6px;right:auto}.shots .word{left:6px;right:6px;top:auto;bottom:6px;font-size:16px}</style></head><body><main>
 <h1>Photos</h1>
 <section class="card"><h2>Add photos</h2>
 <p class="soft">They go straight to the photo frame. The photos that came with Home Hub then make room for yours.</p>
@@ -28,11 +28,15 @@ $('#files').onchange = act(async e => {
 });
 const tile = (p, ...buttons) => h('li', {style: `aspect-ratio:${p.ar || 1}`}, h('img', {src: `/photo/photos/${p.id}?w=400`, alt: '', loading: 'lazy'}), ...buttons);
 async function load() {
+  const said = new Map((await get('/api/frame')).photos.filter(p => p.caption).map(p => [p.id, p.caption]));
   $('#mine').replaceChildren(...(await get(api + 'mine')).map(p => {
     const away = h('button', {'aria-label': 'Remove this photo'}, icon('cross')), turn = h('button', {class: 'turn', 'aria-label': 'Turn this photo'}, icon('turn'));
     away.onclick = act(async () => { await post(api + 'remove', {id: p.id}); toast('Removed. You find it under Removed photos.'); await load(); });
     turn.onclick = act(async () => { await post(api + 'turn', {id: p.id}); await load(); });
-    return tile(p, turn, away); }));
+    const id = 'photos/' + p.id, words = h('input', {class: 'words', value: said.get(id) || '', placeholder: 'Add a caption', 'aria-label': 'Caption of this photo', maxlength: 140, autocomplete: 'off'});
+    words.onchange = act(async () => { await post('/api/photos/mark', {id, do: 'caption', text: words.value}); toast(words.value.trim() ? 'Caption saved' : 'Caption removed'); });
+    words.onkeydown = e => { if (e.key === 'Enter') words.blur(); };
+    return tile(p, turn, away, words); }));
   const gone = await get(api + 'removed'); $('#removed').hidden = !gone.length; $('#removed summary').firstChild.data = `Removed photos (${gone.length})`;
   $('#gone').replaceChildren(...gone.map(p => { const b = h('button', {class: 'word'}, 'Bring back'); b.onclick = act(async () => { await post(api + 'back', {id: p.id}); toast('The photo is back'); await load(); });
     return tile(p, b); }));

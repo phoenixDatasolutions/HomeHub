@@ -518,6 +518,50 @@ def test_photos_have_their_sources_on_their_page(look, place):
         place.save_addon("immich", on=False)
 
 
+def test_a_birthday_and_a_caption_on_the_photo_frame(look, place):
+    agenda, some = place.addons["calendar"].agenda, [p["id"] for p in place.photos()][:2]
+    cal, frame = look("/a/calendar", "hub phone upright"), look("/frame", "tablet")
+    try:
+        for id in some:
+            place.caption_photo(id, "Maya on the beach")
+        cal.until("document.querySelector('#list li')")
+        cal.js("(() => { const f = document.querySelector('#add').elements; f.repeat.value = 'birthday'; f.repeat.dispatchEvent(new Event('change')); f.title.value = 'Maya'; })()")
+        assert cal.js("document.querySelector('#add [name=time]').hidden && document.querySelector('#add [name=title]').placeholder.startsWith('Whose')")
+        cal.click("#add .main")
+        cal.until("document.querySelector('#list').innerText.includes(\"Maya's birthday\")")
+        cal.no_sideways()
+        cal.shot("a birthday in the calendar")
+        frame.until("document.querySelector('#special').innerText.includes('Happy birthday, Maya')")
+        for _ in range(12):
+            if frame.js("[...document.querySelectorAll('.scene:last-child .tile span')].some(s => s.innerText.includes('Maya on the beach'))"):
+                break
+            place.emit("step", {"by": 1})
+            time.sleep(.6)
+        else:
+            assert False, "no photo of Maya in 12 tries"
+        frame.shot("a birthday on the photo frame")
+        cal.js("document.querySelector('#list button[aria-label^=Remove]').click()")
+        place_wait(lambda: not agenda.parties())
+        frame.until("!document.querySelector('#special').innerText.includes('Maya')")
+    finally:
+        place.marks.set("captions", {})
+        agenda.data["own"] = [o for o in agenda.data["own"] if o["title"] != "Maya"]
+
+
+def test_write_a_caption_on_the_photos_page(look, place):
+    p = look("/a/photos", "small phone")
+    try:
+        p.until("document.querySelectorAll('#mine li .words').length === 6")
+        p.js("(() => { const w = document.querySelector('#mine .words'); w.value = 'Grandma’s garden'; w.dispatchEvent(new Event('change')); })()")
+        place_wait(lambda: list(place.marks.get("captions", {}).values()) == ["Grandma’s garden"])
+        p.no_sideways()
+        p.shot("captions on the photos page")
+        again = look("/a/photos", "small phone")
+        again.until("document.querySelector('#mine .words')?.value === 'Grandma’s garden'")
+    finally:
+        place.marks.set("captions", {})
+
+
 def test_a_routine_from_its_page_to_the_photo_frame(look, place):
     r, lists = place.addons["routines"], place.addons["lists"]
     lists.keep("todo", [{"id": "a", "text": "Water the plants", "done": False}, {"id": "b", "text": "Call the plumber", "done": False}])

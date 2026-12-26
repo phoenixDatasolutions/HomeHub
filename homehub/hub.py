@@ -652,7 +652,27 @@ class Hub:
         kept = [[p for p in some if p["id"] not in hidden] for some in (own, filler)]
         for p in kept[0]:
             p.update({k: True for k, on in (("liked", p["id"] in liked), ("fresh", p.get("fresh") or (p.get("taken") or 0) > new)) if on})
+        captions, names = self.marks.get("captions", {}), self.celebrated()
+        for p in kept[0]:
+            caption, people = captions.get(p["id"]) or p.pop("caption", ""), p.pop("people", None) or []
+            if caption:
+                p["caption"] = caption
+            if any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", " / ".join([*people, caption]), re.I) for n in names):
+                p["party"] = True
         return on_this_day([p for p in kept[0] or ([] if waiting and not own else kept[1]) if videos or not p.get("video")])
+
+    def celebrated(self):
+        return [n for a in self.active() for n in self._guard(a, a.celebrated, []) or [] if n]
+
+    def caption_photo(self, id, text):
+        """A few words for one photo. Empty takes them away again."""
+        text = " ".join(str(text or "").split())[:140]
+        if not isinstance(id, str) or id not in [p["id"] for p in self.photos(videos=True)]:
+            raise HubError("This photo is gone", 404)
+        with self._lock:
+            captions = {k: v for k, v in self.marks.get("captions", {}).items() if k != id}
+            self.marks.set("captions", {**captions, id: text} if text else captions)
+        self.emit("photos", {})
 
     def mark_photo(self, id, what):
         """From the photo frame: hide a photo or bring it back, or show it more often. The photo itself stays as it is."""
@@ -669,7 +689,7 @@ class Hub:
     def photo_moved(self, old, new):
         """The same photo has another name now."""
         with self._lock:
-            for name in ("hidden", "liked"):
+            for name in ("hidden", "liked", "captions"):
                 self.marks.set(name, {new if k == old else k: v for k, v in self.marks.get(name, {}).items()})
 
     def hidden_photos(self):

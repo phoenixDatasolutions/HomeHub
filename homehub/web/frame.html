@@ -74,7 +74,12 @@ function earlier() {                                              // photos of t
   yore = yore.filter(p => photos.has(p.id)); if (!yore.length) yore = shuffle(all);
   return yore.shift();
 }
-let dear = [], luck = 0;
+let dear = [], luck = 0, guests = [];
+function party() {                                                // somebody's birthday: every second photo shows them
+  const all = [...photos.values()].filter(p => p.party); if (!all.length || all.length === photos.size || ++luck % 2) return null;
+  guests = guests.filter(p => photos.has(p.id)); if (!guests.length) guests = shuffle(all);
+  return recent.slice(-3).includes(guests[0].id) ? null : guests.shift();
+}
 function loved() {                                                // favourites and new photos: every fourth time one of them, unless they are most of the photos anyway
   const all = S.often === false ? [] : [...photos.values()].filter(p => p.liked || p.fresh);
   if (!all.length || all.length > photos.size / 3 || ++luck % 4) return null;
@@ -95,7 +100,7 @@ function redo() {                                                 // the screen 
 }
 function draw1() {
   if (dated()) return next();
-  const old = earlier() || loved(); if (old) return old;
+  const old = party() || earlier() || loved(); if (old) return old;
   if (!deck.length) deck = shuffle([...photos.values()].filter(p => !recent.includes(p.id)));
   if (!deck.length) deck = shuffle([...photos.values()]);
   return deck.shift();
@@ -135,7 +140,7 @@ function picture(p, share = 1) {
   return cache.get(src).then(im => im.cloneNode());
 }
 const ago = p => p.ago && S.memories !== false ? `${p.ago === 1 ? 'A year' : p.ago + ' years'} ago ${p.near ? 'this week' : 'today'}` : '';
-const words = p => [p.taken && new Date(p.taken * 1000).toLocaleDateString([], {day: 'numeric', month: 'long', year: 'numeric'}), p.place].filter(Boolean).join(', ');
+const words = p => [p.caption, p.taken && new Date(p.taken * 1000).toLocaleDateString([], {day: 'numeric', month: 'long', year: 'numeric'}), p.place].filter(Boolean).join(', ');
 const tile = (p, im, label) => h('div', {class: 'tile', 'data-id': p.id}, im, label && (S.captions && words(p) || ago(p)) && h('span', {}, ago(p) && h('b', {}, ago(p)), S.captions && words(p)));
 
 /* The strongest colour in a photo. The clock gets a light tint of it, the gallery wall a dark one. */
@@ -414,7 +419,7 @@ async function awake() { try { await navigator.wakeLock?.request('screen'); } ca
 addEventListener('visibilitychange', () => { if (!document.hidden) awake(); }); awake();
 async function load() {
   const same = noNews(), d = await get('/api/frame'), before = photos.size + clips.length;
-  clips = d.photos.filter(p => p.video); yore = []; dear = []; photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
+  clips = d.photos.filter(p => p.video); yore = []; dear = []; guests = []; photos = new Map(d.photos.filter(p => !p.video).map(p => [p.id, {...p, ar: Math.max(.3, Math.min(4, p.ar || .75))}])); deck = []; ahead = null;
   if (!scene) shownAt = Date.now();                               // only one step at the start, below
   const some = photos.size + clips.length; $('#empty').hidden = some > 0; $('#addr').textContent = location.host + '/a/photos';
   world(d.clocks); modes = d.standby; $('#standby').hidden = $('#dusk').hidden = !modes;

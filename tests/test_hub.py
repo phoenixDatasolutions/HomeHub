@@ -1492,3 +1492,46 @@ def test_the_overview_is_read_out_only_when_asked(hub):
         assert time.time() < end
         time.sleep(.02)
     assert "It is " in [x for x in said if x[0] == "/api/tts"][0][1]["text"]
+
+
+def test_captions_and_birthdays(web, hub):
+    for n in range(3):
+        web("POST", "/api/addons/photos/add", picture(300 + n, 200))
+    shown = lambda: {p["id"]: p for p in web("GET", "/api/frame").data["photos"]}
+    say = lambda id, text: web("POST", "/api/photos/mark", {"id": id, "do": "caption", "text": text}).status
+    a, b, c = shown()
+    assert say(a, "  Maya  at the lake ") == 200 and say(b, "Mayans in Mexico") == 200 and say("photos/none", "x") == 404 and say(None, "x") == 404
+    assert shown()[a]["caption"] == "Maya at the lake" and "caption" not in shown()[c] and len(shown()) == 3
+    assert not any(p.get("party") for p in shown().values())
+    today = time.strftime("%Y-%m-%d")
+    web("POST", "/api/addons/calendar/do", {"op": "add", "value": {"title": "Maya", "date": today, "repeat": "birthday"}})
+    assert [i for i, p in shown().items() if p.get("party")] == [a], "whole words only"
+    assert "Happy birthday, Maya" in web("GET", "/api/frame").data["today"]
+    words = " ".join(hub.addons["routines"].words())
+    assert words.count("Maya") == 1, words
+    turned = "photos/" + web("POST", "/api/addons/photos/turn", {"id": a.split("/")[1]}).data["id"]
+    assert shown()[turned]["caption"] == "Maya at the lake", "the caption stays when a photo is turned"
+    assert say(turned, "") == 200 and "caption" not in shown()[turned]
+    hub.addons["photos"].photos = lambda: [{"id": "x", "ar": 1.5, "taken": 0, "place": "", "people": ["maya"]}]
+    (p,) = shown().values()
+    assert p["party"] and "people" not in p, "names of people stay on the hub"
+
+
+def test_immich_people_and_descriptions(hub):
+    immich, asked, one = hub.addons["immich"], [], "0" * 8 + "-0000-0000-0000-" + "0" * 11
+    asset = lambda n, **more: {"id": one + str(n), "originalFileName": "a.jpg", "exifInfo": {"exifImageWidth": 4, "exifImageHeight": 3, "make": "x", **more.pop("exif", {})}, **more}
+
+    def ask(path, body=None):
+        asked.append((path, body))
+        if path.startswith("/api/search/person"):
+            return [{"id": "p1", "name": "Maya"}, {"id": "p2", "name": "Mayank"}]
+        if path == "/api/search/random":
+            return [asset(2)] if body.get("personIds") else [asset(1, exif={"description": "At the\n lake"}, people=[{"name": "Maya"}, {"name": ""}])]
+        raise HubError("no")
+    immich.ask = ask
+    immich.load()
+    assert set(immich.items) == {one + "1"} and immich.items[one + "1"]["caption"] == "At the lake" and immich.items[one + "1"]["people"] == ["Maya"]
+    assert not any("person" in p for p, _ in asked), "people are only looked up on a birthday"
+    hub.celebrated = lambda: ["Maya"]
+    immich.load()
+    assert set(immich.items) == {one + "1", one + "2"} and [b["personIds"] for p, b in asked if b and b.get("personIds")] == [["p1"]]

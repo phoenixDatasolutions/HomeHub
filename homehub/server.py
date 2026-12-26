@@ -354,6 +354,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def post_api_photos_mark(self, req):
         b = req.json()
+        if b.get("do") == "caption":
+            return self.hub.caption_photo(b.get("id"), b.get("text"))
         self.hub.mark_photo(b.get("id"), b.get("do"))
 
     def get_api_photos_hidden(self, req):
