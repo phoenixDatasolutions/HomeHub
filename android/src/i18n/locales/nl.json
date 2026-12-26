@@ -1,7 +1,7 @@
 {
   "common": {},
   "general": {
-    "externalAppTvWarning": "Op een tv komt er niets bij Home Hub aan zolang een andere app op de voorgrond staat, dus met de afstandsbediening kun je niet terug naar deze instellingen. Gebruik Home Hub Cloud, MQTT, de REST API of adb om ze te wijzigen.",
+    "externalAppTvWarning": "Op een tv komt er niets bij Home Hub aan zolang een andere app op de voorgrond staat, dus met de afstandsbediening kun je niet terug naar deze instellingen. Gebruik MQTT, de REST API of adb om ze te wijzigen.",
     "appearance": {
       "title": "Weergave multi-app",
       "background": "Achtergrondkleur",
@@ -48,7 +48,7 @@
       "webview": "• Stel de URL in van de webpagina die moet worden getoond\n• Stel een veilige pincode in\n• Schakel de \"Vergrendelmodus\" in voor de volledige kioskmodus\n• Tik 5 keer op de geheime knop om de instellingen te openen (standaard: rechtsonder)\n• Voer de pincode in om te ontgrendelen"
     },
     "mediaPlaylist": {
-      "cloudManaged": "Dit scherm speelt de afspeellijst \"{{name}}\" van Home Hub Cloud af. De onderstaande lijst wordt niet gebruikt zolang die afspeellijst is toegewezen.",
+      "cloudManaged": "Dit scherm speelt de afspeellijst \"{{name}}\" van FreeKiosk Cloud af. De onderstaande lijst wordt niet gebruikt zolang die afspeellijst is toegewezen.",
       "noFilePicker": "Dit apparaat heeft geen bestandskiezer (gebruikelijk op een tv), dus video's en afbeeldingen kunnen niet vanuit de opslag worden toegevoegd. Gebruik een URL.",
       "title": "Mediaafspeellijst",
       "info": "Voeg media toe vanaf je apparaat of via een URL.\nOndersteund: MP4, WebM, OGG (video) • JPG, PNG, GIF, WebP, SVG (afbeelding)\n\nLokale bestanden worden gekopieerd naar de opslag van de app voor betrouwbare weergave.",
@@ -659,7 +659,7 @@
       "rotationLockHintUnavailable": "Niet beschikbaar op dit apparaat omdat Android deze app niet toestaat de rotatie-instellingen van het systeem te wijzigen."
     },
     "returnInfo": {
-      "tvExternal": "• Niet beschikbaar zolang een andere app op de voorgrond staat: de afstandsbediening kan je niet terugbrengen. Gebruik Home Hub Cloud, MQTT, de REST API of adb",
+      "tvExternal": "• Niet beschikbaar zolang een andere app op de voorgrond staat: de afstandsbediening kan je niet terugbrengen. Gebruik MQTT, de REST API of adb",
       "tvBack": "• Druk 5 keer op Terug op de afstandsbediening, elke keer binnen 2 seconden na de vorige",
       "title": "Terug naar instellingen",
       "buttonLine": "• Tik {{count}} keer op de terugknop ({{position}}){{invisible}}",
@@ -687,7 +687,7 @@
       "unenrolling": "Afmelden...",
       "leaveCloud": "Cloudbeheer verlaten",
       "zeroTouchTitle": "Zero-touch provisioning",
-      "zeroTouchInfo": "Registreer dit apparaat bij een Home Hub Cloud-instantie om de configuratie op afstand te beheren.\n\nWaarschuwing: registreren zet alle huidige instellingen terug.",
+      "zeroTouchInfo": "Registreer dit apparaat bij een FreeKiosk Cloud-instantie om de configuratie op afstand te beheren.\n\nWaarschuwing: registreren zet alle huidige instellingen terug.",
       "cloudUrl": "Cloud-URL",
       "enrollmentToken": "Registratietoken",
       "scanQr": "QR-code scannen",
@@ -704,8 +704,8 @@
       "leaveConfirmTitle": "Cloudbeheer verlaten",
       "leaveConfirmMessage": "Hiermee wordt het apparaat losgekoppeld van de cloud en worden alle Home Hub-instellingen gewist.\n\nDoorgaan?",
       "unenroll": "Afmelden",
-      "whereIsCode": "Het registratietoken staat in je Home Hub Cloud-dashboard wanneer je een apparaat toevoegt. Nog geen account? Maak er een aan op cloud.freekiosk.app.",
-      "openCloud": "Home Hub Cloud openen"
+      "whereIsCode": "Het registratietoken staat in je FreeKiosk Cloud-dashboard wanneer je een apparaat toevoegt. Nog geen account? Maak er een aan op cloud.freekiosk.app.",
+      "openCloud": "FreeKiosk Cloud openen"
     },
     "updates": {
       "title": "Updates",
@@ -882,7 +882,7 @@
       "confirm": "Sessie resetten"
     },
     "cloudPromo": {
-      "title": "Beheer je apparaten via Home Hub Cloud",
+      "title": "Beheer je apparaten via FreeKiosk Cloud",
       "body": "Instellingen op afstand, opdrachten en overzicht van je vloot.",
       "connect": "Verbinden",
       "dismiss": "Sluiten"
@@ -1446,10 +1446,10 @@
       "tapHintTv": "Tip: druk 5× op Terug op de afstandsbediening om de instellingen te openen",
       "footerVersion": "Versie {{version}} • door Rushb",
       "footerByRushb": "door Rushb",
-      "provisioningEnrolling": "Verbinden met Home Hub Cloud… (poging {{attempts}})",
-      "provisioningRetrying": "Home Hub Cloud is nog niet bereikbaar. Elke 30 seconden opnieuw proberen (poging {{attempts}}).",
+      "provisioningEnrolling": "Verbinden met FreeKiosk Cloud… (poging {{attempts}})",
+      "provisioningRetrying": "FreeKiosk Cloud is nog niet bereikbaar. Elke 30 seconden opnieuw proberen (poging {{attempts}}).",
       "provisioningFailed": "Cloudregistratie mislukt: {{error}}. Voer een nieuw token in via Instellingen > Cloud.",
-      "cloudTitle": "Beheer je apparaten met Home Hub Cloud",
+      "cloudTitle": "Beheer je apparaten met FreeKiosk Cloud",
       "cloudText": "Wijzig instellingen, verstuur opdrachten en volg je hele vloot vanuit één dashboard.",
       "cloudConnect": "Dit apparaat verbinden",
       "cloudDiscover": "Ontdek de cloud"
@@ -1653,7 +1653,7 @@
       "pinRequiredMessage": "Stel de pincode in via Algemeen > Wachtwoord voordat je opslaat. Deze beschermt de uitgang van de kioskmodus.",
       "goToGeneral": "Naar Algemeen",
       "configUpdatedTitle": "Configuratie bijgewerkt",
-      "configUpdatedMessage": "Home Hub Cloud heeft een nieuwe configuratie doorgestuurd terwijl dit scherm open was, dus de weergegeven waarden zijn verouderd.",
+      "configUpdatedMessage": "FreeKiosk Cloud heeft een nieuwe configuratie doorgestuurd terwijl dit scherm open was, dus de weergegeven waarden zijn verouderd.",
       "keepMyEdits": "Mijn wijzigingen behouden",
       "reloadConfig": "Opnieuw laden",
       "fileAccessOffTitle": "Bestandstoegang is uit",
@@ -1690,7 +1690,7 @@
       "text": "Toon één webpagina op dit apparaat en houd bezoekers erop. Instellen duurt ongeveer een minuut.",
       "start": "Deze tablet instellen",
       "startTv": "Deze tv instellen",
-      "cloudConnect": "Verbinden met Home Hub Cloud",
+      "cloudConnect": "Verbinden met FreeKiosk Cloud",
       "advanced": "Ik ken Home Hub: alle instellingen openen",
       "cloudPin": "Nu geen pincode kiezen: zolang je er zelf geen instelt, is de pincode van de instellingen 1234."
     },
@@ -1699,11 +1699,11 @@
       "text": "Hier werken twee soorten codes.",
       "setupTitle": "Een instelcode van freekiosk.app",
       "setupText": "Gemaakt op freekiosk.app/setup-qr/: de pagina om te tonen, de pincode en enkele instellingen, in één scan.",
-      "cloudTitle": "Een Home Hub Cloud-code",
-      "cloudText": "Staat in je Home Hub Cloud-dashboard wanneer je een apparaat toevoegt: dit apparaat komt bij je vloot.",
+      "cloudTitle": "Een FreeKiosk Cloud-code",
+      "cloudText": "Staat in je FreeKiosk Cloud-dashboard wanneer je een apparaat toevoegt: dit apparaat komt bij je vloot.",
       "open": "Camera openen",
-      "hint": "Richt de camera op een instelcode of een Home Hub Cloud-code",
-      "unknown": "Dit is geen Home Hub-instelcode en geen Home Hub Cloud-code."
+      "hint": "Richt de camera op een instelcode of een FreeKiosk Cloud-code",
+      "unknown": "Dit is geen Home Hub-instelcode en geen FreeKiosk Cloud-code."
     },
     "url": {
       "title": "Welke pagina moet het tonen?",
@@ -1776,7 +1776,7 @@
       "bootTitle": "Starten bij opstarten heeft nog één toestemming nodig",
       "bootText": "Zonder “Weergeven over andere apps” voorkomt Android dat Home Hub na een herstart start. Sta het toe en kom dan terug.",
       "bootAllow": "Toestaan",
-      "cloudTitle": "Meerdere apparaten? Beheer ze allemaal vanuit Home Hub Cloud"
+      "cloudTitle": "Meerdere apparaten? Beheer ze allemaal vanuit FreeKiosk Cloud"
     },
     "qr": {
       "title": "QR-code voor de configuratie",

@@ -137,11 +137,18 @@ def test_the_camera_is_off_until_it_is_switched_on_at_the_phone(phone):
             assert java.asked[-1] == ("/app/camera", {"on": on})
         assert call("/api/addons/kiosk/extras") == {"own": True, "camera": on} and call("/api/addons/thisphone/state")["camera"] is on
         if on:
-            with urllib.request.urlopen(look, timeout=5) as r:
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(look, timeout=5)
+            assert e.value.code == 403, "a picture on another web site has no ticket"
+            ticket = "&ticket=" + call("/api/addons/kiosk/look", {})["ticket"]
+            with urllib.request.urlopen(look + ticket, timeout=5) as r:
                 assert r.read(8) == PICTURE[:8]
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(look + ticket, timeout=5)
+            assert e.value.code == 403, "one look for each ticket"
             hub.camera_off()                            # Stop, on the sign
         with pytest.raises(urllib.error.HTTPError) as e:
-            urllib.request.urlopen(look, timeout=5)
+            call("/api/addons/kiosk/look", {})
         assert e.value.code == 403
 
 

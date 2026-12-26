@@ -1,7 +1,7 @@
 {
   "common": {},
   "general": {
-    "externalAppTvWarning": "在电视上，其他应用处于前台时，任何操作都无法传达到 Home Hub，因此无法用遥控器返回这些设置。请使用 Home Hub Cloud、MQTT、REST API 或 adb 进行更改。",
+    "externalAppTvWarning": "在电视上，其他应用处于前台时，任何操作都无法传达到 Home Hub，因此无法用遥控器返回这些设置。请使用 MQTT、REST API 或 adb 进行更改。",
     "appearance": {
       "title": "多应用外观",
       "background": "背景颜色",
@@ -48,7 +48,7 @@
       "webview": "• 配置要显示的网页 URL\n• 设置安全的 PIN 码\n• 启用“锁定模式”以使用完整的自助终端模式\n• 在隐藏按钮上点按 5 次进入设置（默认：右下角）\n• 输入 PIN 码解锁"
     },
     "mediaPlaylist": {
-      "cloudManaged": "此屏幕正在播放来自 Home Hub Cloud 的播放列表“{{name}}”。分配了该播放列表时，不使用下方列表。",
+      "cloudManaged": "此屏幕正在播放来自 FreeKiosk Cloud 的播放列表“{{name}}”。分配了该播放列表时，不使用下方列表。",
       "noFilePicker": "此设备没有文件选择器（电视上很常见），因此无法从其存储中添加视频和图片。请改用 URL。",
       "title": "媒体播放列表",
       "info": "从设备或通过 URL 添加媒体。\n支持：MP4、WebM、OGG（视频）• JPG、PNG、GIF、WebP、SVG（图片）\n\n本地文件会复制到应用存储中，以确保稳定播放。",
@@ -659,7 +659,7 @@
       "rotationLockHintUnavailable": "此设备不可用，因为 Android 不允许此应用更改系统旋转设置。"
     },
     "returnInfo": {
-      "tvExternal": "• 其他应用处于前台时不可用：遥控器无法返回。请使用 Home Hub Cloud、MQTT、REST API 或 adb",
+      "tvExternal": "• 其他应用处于前台时不可用：遥控器无法返回。请使用 MQTT、REST API 或 adb",
       "tvBack": "• 在遥控器上按 5 次返回键，每次间隔不超过 2 秒",
       "title": "返回设置",
       "buttonLine": "• 点按返回按钮（{{position}}）{{count}} 次{{invisible}}",
@@ -687,7 +687,7 @@
       "unenrolling": "正在取消注册...",
       "leaveCloud": "退出云端管理",
       "zeroTouchTitle": "零接触预配",
-      "zeroTouchInfo": "将此设备注册到 Home Hub Cloud 实例，以远程管理其配置。\n\n警告：注册将重置所有当前设置。",
+      "zeroTouchInfo": "将此设备注册到 FreeKiosk Cloud 实例，以远程管理其配置。\n\n警告：注册将重置所有当前设置。",
       "cloudUrl": "云端 URL",
       "enrollmentToken": "注册令牌",
       "scanQr": "扫描二维码",
@@ -704,8 +704,8 @@
       "leaveConfirmTitle": "退出云端管理",
       "leaveConfirmMessage": "此操作将断开设备与云端的连接，并清除所有 Home Hub 设置。\n\n是否继续？",
       "unenroll": "取消注册",
-      "whereIsCode": "添加设备时，注册令牌会显示在您的 Home Hub Cloud 控制台中。还没有账户？请在 cloud.freekiosk.app 创建。",
-      "openCloud": "打开 Home Hub Cloud"
+      "whereIsCode": "添加设备时，注册令牌会显示在您的 FreeKiosk Cloud 控制台中。还没有账户？请在 cloud.freekiosk.app 创建。",
+      "openCloud": "打开 FreeKiosk Cloud"
     },
     "updates": {
       "title": "更新",
@@ -882,7 +882,7 @@
       "confirm": "重置会话"
     },
     "cloudPromo": {
-      "title": "通过 Home Hub Cloud 管理设备",
+      "title": "通过 FreeKiosk Cloud 管理设备",
       "body": "远程设置、命令和设备群组概览。",
       "connect": "连接",
       "dismiss": "关闭"
@@ -1446,10 +1446,10 @@
       "tapHintTv": "提示：在遥控器上按 5 次返回键即可进入设置",
       "footerVersion": "版本 {{version}} • Rushb 出品",
       "footerByRushb": "Rushb 出品",
-      "provisioningEnrolling": "正在连接 Home Hub Cloud…（第 {{attempts}} 次尝试）",
-      "provisioningRetrying": "暂时无法连接 Home Hub Cloud。每 30 秒重试一次（第 {{attempts}} 次尝试）。",
+      "provisioningEnrolling": "正在连接 FreeKiosk Cloud…（第 {{attempts}} 次尝试）",
+      "provisioningRetrying": "暂时无法连接 FreeKiosk Cloud。每 30 秒重试一次（第 {{attempts}} 次尝试）。",
       "provisioningFailed": "云端注册失败：{{error}}。请在“设置 > 云端管理”中输入新的令牌。",
-      "cloudTitle": "使用 Home Hub Cloud 管理设备",
+      "cloudTitle": "使用 FreeKiosk Cloud 管理设备",
       "cloudText": "在一个控制台中更改设置、发送命令并查看整个设备群组。",
       "cloudConnect": "连接此设备",
       "cloudDiscover": "了解云端服务"
@@ -1653,7 +1653,7 @@
       "pinRequiredMessage": "保存前请在“常规 > 密码”中设置 PIN。它用于保护退出自助终端模式的入口。",
       "goToGeneral": "前往常规",
       "configUpdatedTitle": "配置已更新",
-      "configUpdatedMessage": "此界面打开期间，Home Hub Cloud 推送了新配置，因此此处显示的值已过时。",
+      "configUpdatedMessage": "此界面打开期间，FreeKiosk Cloud 推送了新配置，因此此处显示的值已过时。",
       "keepMyEdits": "保留我的修改",
       "reloadConfig": "重新加载",
       "fileAccessOffTitle": "文件访问已关闭",
@@ -1690,7 +1690,7 @@
       "text": "在这台设备上只显示一个网页，让访客停留在该页面上。设置大约只需一分钟。",
       "start": "设置这台平板",
       "startTv": "设置这台电视",
-      "cloudConnect": "连接到 Home Hub Cloud",
+      "cloudConnect": "连接到 FreeKiosk Cloud",
       "advanced": "我了解 Home Hub：打开全部设置",
       "cloudPin": "现在无需设置 PIN：在您设置自己的 PIN 之前，设置界面的 PIN 为 1234。"
     },
@@ -1699,11 +1699,11 @@
       "text": "这里可以使用两种二维码。",
       "setupTitle": "来自 freekiosk.app 的配置码",
       "setupText": "在 freekiosk.app/setup-qr/ 生成：要显示的页面、PIN 和一些设置，扫一次即可。",
-      "cloudTitle": "Home Hub Cloud 二维码",
-      "cloudText": "添加设备时显示在您的 Home Hub Cloud 控制台中：本设备将加入您的设备群组。",
+      "cloudTitle": "FreeKiosk Cloud 二维码",
+      "cloudText": "添加设备时显示在您的 FreeKiosk Cloud 控制台中：本设备将加入您的设备群组。",
       "open": "打开相机",
-      "hint": "将相机对准配置码或 Home Hub Cloud 二维码",
-      "unknown": "这既不是 Home Hub 配置码，也不是 Home Hub Cloud 二维码。"
+      "hint": "将相机对准配置码或 FreeKiosk Cloud 二维码",
+      "unknown": "这既不是 Home Hub 配置码，也不是 FreeKiosk Cloud 二维码。"
     },
     "url": {
       "title": "要显示哪个页面？",
@@ -1776,7 +1776,7 @@
       "bootTitle": "开机自动启动还需要一项权限",
       "bootText": "没有“显示在其他应用上层”权限，Android 会阻止 Home Hub 在重启后自动启动。请允许该权限，然后返回此处。",
       "bootAllow": "允许",
-      "cloudTitle": "有多台设备？在 Home Hub Cloud 中统一管理"
+      "cloudTitle": "有多台设备？在 FreeKiosk Cloud 中统一管理"
     },
     "qr": {
       "title": "设置二维码",

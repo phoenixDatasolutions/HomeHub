@@ -25,10 +25,10 @@ const desk = () => { const s = Controls.get('phone'); $('#desk').hidden = !s || 
 $('#frame').onclick = act(async () => { await post(api + 'frame'); toast('The photo frame is opening on the phone'); });
 $('#standby').onclick = act(async () => { await post(api + 'frame', {page: 'standby'}); toast('StandBy is opening on the phone'); });
 $('#say').onsubmit = act(async e => { e.preventDefault(); const i = e.target.elements.text; await post(api + 'say', {text: i.value}); i.value = ''; toast('Said on the phone'); });
-const look = side => { const img = side && h('img', {src: api + 'camera?side=' + side + '&t=' + Date.now(), alt: 'What the ' + side + ' camera sees', style: 'display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:16px;margin-bottom:12px'});
+const look = async side => { const t = side && (await post(api + 'look')).ticket, img = side && h('img', {src: api + 'camera?side=' + side + '&ticket=' + t, alt: 'What the ' + side + ' camera sees', style: 'display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:16px;margin-bottom:12px'});
   if (img) img.onerror = () => { if (img.isConnected) { look(); toast('The camera gives no picture. Is Home Hub open on the phone, and may it use the camera?'); } };
   $('#view img')?.removeAttribute('src'); $('#view').replaceChildren(...(img ? [img] : [])); $('#stop').hidden = !img; };
-$('#front').onclick = () => look('front'); $('#back').onclick = () => look('back'); $('#stop').onclick = () => look();
+$('#front').onclick = act(() => look('front')); $('#back').onclick = act(() => look('back')); $('#stop').onclick = () => look();
 document.querySelectorAll('[data-do]').forEach(b => b.onclick = act(() => post(api + 'do', {what: b.dataset.do})));
 const extras = async () => { const e = await get(api + 'extras'); $('#camera').hidden = $('#more').hidden = !e.own; $('#off').hidden = e.camera; $('#live').hidden = !e.camera; if (!e.camera && $('#view img')) look(); };
 extras(); setInterval(() => { if (!document.hidden) extras().catch(() => {}); }, 4000); addEventListener('pagehide', () => look());

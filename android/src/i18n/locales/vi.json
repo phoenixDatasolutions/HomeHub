@@ -1,7 +1,7 @@
 {
   "common": {},
   "general": {
-    "externalAppTvWarning": "Trên TV, Home Hub không nhận được thao tác nào khi ứng dụng khác đang hiển thị phía trước, nên không thể dùng điều khiển từ xa để quay lại các cài đặt này. Hãy dùng Home Hub Cloud, MQTT, REST API hoặc adb để thay đổi.",
+    "externalAppTvWarning": "Trên TV, Home Hub không nhận được thao tác nào khi ứng dụng khác đang hiển thị phía trước, nên không thể dùng điều khiển từ xa để quay lại các cài đặt này. Hãy dùng MQTT, REST API hoặc adb để thay đổi.",
     "appearance": {
       "title": "Giao diện nhiều ứng dụng",
       "background": "Màu nền",
@@ -48,7 +48,7 @@
       "webview": "• Cấu hình URL của trang web cần hiển thị\n• Đặt mã PIN bảo mật\n• Bật \"Chế độ khóa\" để dùng chế độ kiosk đầy đủ\n• Chạm 5 lần vào nút bí mật để vào cài đặt (mặc định: góc dưới bên phải)\n• Nhập mã PIN để mở khóa"
     },
     "mediaPlaylist": {
-      "cloudManaged": "Màn hình này đang phát danh sách phát \"{{name}}\" từ Home Hub Cloud. Danh sách bên dưới không được dùng khi danh sách phát đó đang được gán.",
+      "cloudManaged": "Màn hình này đang phát danh sách phát \"{{name}}\" từ FreeKiosk Cloud. Danh sách bên dưới không được dùng khi danh sách phát đó đang được gán.",
       "noFilePicker": "Thiết bị này không có trình chọn tệp (thường gặp trên TV), nên không thể thêm video và hình ảnh từ bộ nhớ của thiết bị. Hãy dùng URL thay thế.",
       "title": "Danh sách phát đa phương tiện",
       "info": "Thêm nội dung đa phương tiện từ thiết bị hoặc qua URL.\nHỗ trợ: MP4, WebM, OGG (video) • JPG, PNG, GIF, WebP, SVG (hình ảnh)\n\nTệp cục bộ được sao chép vào bộ nhớ ứng dụng để phát ổn định.",
@@ -659,7 +659,7 @@
       "rotationLockHintUnavailable": "Không khả dụng trên thiết bị này vì Android không cho phép ứng dụng này thay đổi cài đặt xoay của hệ thống."
     },
     "returnInfo": {
-      "tvExternal": "• Không khả dụng khi ứng dụng khác đang ở tiền cảnh: không thể quay lại bằng điều khiển từ xa. Hãy dùng Home Hub Cloud, MQTT, REST API hoặc adb",
+      "tvExternal": "• Không khả dụng khi ứng dụng khác đang ở tiền cảnh: không thể quay lại bằng điều khiển từ xa. Hãy dùng MQTT, REST API hoặc adb",
       "tvBack": "• Nhấn Quay lại 5 lần trên điều khiển từ xa, mỗi lần nhấn cách lần nhấn trước không quá 2 giây",
       "title": "Quay lại cài đặt",
       "buttonLine": "• Chạm nút quay lại ({{position}}) {{count}} lần{{invisible}}",
@@ -687,7 +687,7 @@
       "unenrolling": "Đang hủy đăng ký...",
       "leaveCloud": "Rời khỏi quản lý Cloud",
       "zeroTouchTitle": "Cấp phát thiết bị không cần thao tác",
-      "zeroTouchInfo": "Đăng ký thiết bị này vào một máy chủ Home Hub Cloud để quản lý cấu hình từ xa.\n\nCảnh báo: việc đăng ký sẽ đặt lại toàn bộ cài đặt hiện tại.",
+      "zeroTouchInfo": "Đăng ký thiết bị này vào một máy chủ FreeKiosk Cloud để quản lý cấu hình từ xa.\n\nCảnh báo: việc đăng ký sẽ đặt lại toàn bộ cài đặt hiện tại.",
       "cloudUrl": "URL của Cloud",
       "enrollmentToken": "Mã đăng ký",
       "scanQr": "Quét mã QR",
@@ -704,8 +704,8 @@
       "leaveConfirmTitle": "Rời khỏi quản lý Cloud",
       "leaveConfirmMessage": "Thao tác này sẽ ngắt kết nối thiết bị khỏi Cloud và xóa sạch toàn bộ cài đặt Home Hub.\n\nTiếp tục?",
       "unenroll": "Hủy đăng ký",
-      "whereIsCode": "Mã đăng ký hiện trên bảng điều khiển Home Hub Cloud khi bạn thêm thiết bị. Chưa có tài khoản? Hãy tạo tài khoản trên cloud.freekiosk.app.",
-      "openCloud": "Mở Home Hub Cloud"
+      "whereIsCode": "Mã đăng ký hiện trên bảng điều khiển FreeKiosk Cloud khi bạn thêm thiết bị. Chưa có tài khoản? Hãy tạo tài khoản trên cloud.freekiosk.app.",
+      "openCloud": "Mở FreeKiosk Cloud"
     },
     "updates": {
       "title": "Cập nhật",
@@ -882,7 +882,7 @@
       "confirm": "Đặt lại phiên"
     },
     "cloudPromo": {
-      "title": "Quản lý thiết bị của bạn từ Home Hub Cloud",
+      "title": "Quản lý thiết bị của bạn từ FreeKiosk Cloud",
       "body": "Cài đặt từ xa, gửi lệnh và xem tổng quan toàn bộ thiết bị.",
       "connect": "Kết nối",
       "dismiss": "Đóng"
@@ -1446,10 +1446,10 @@
       "tapHintTv": "Mẹo: Nhấn nút Quay lại 5 lần trên điều khiển từ xa để mở cài đặt",
       "footerVersion": "Phiên bản {{version}} • bởi Rushb",
       "footerByRushb": "bởi Rushb",
-      "provisioningEnrolling": "Đang kết nối tới Home Hub Cloud… (lần thử {{attempts}})",
-      "provisioningRetrying": "Chưa kết nối được tới Home Hub Cloud. Đang thử lại mỗi 30 giây (lần thử {{attempts}}).",
+      "provisioningEnrolling": "Đang kết nối tới FreeKiosk Cloud… (lần thử {{attempts}})",
+      "provisioningRetrying": "Chưa kết nối được tới FreeKiosk Cloud. Đang thử lại mỗi 30 giây (lần thử {{attempts}}).",
       "provisioningFailed": "Đăng ký Cloud thất bại: {{error}}. Nhập mã mới tại Cài đặt > Nâng cao > Quản lý Cloud.",
-      "cloudTitle": "Quản lý thiết bị của bạn với Home Hub Cloud",
+      "cloudTitle": "Quản lý thiết bị của bạn với FreeKiosk Cloud",
       "cloudText": "Thay đổi cài đặt, gửi lệnh và theo dõi toàn bộ thiết bị từ một bảng điều khiển.",
       "cloudConnect": "Kết nối thiết bị này",
       "cloudDiscover": "Khám phá Cloud"
@@ -1653,7 +1653,7 @@
       "pinRequiredMessage": "Hãy đặt mã PIN trong Chung > Mật khẩu trước khi lưu. Mã này bảo vệ lối thoát khỏi chế độ kiosk.",
       "goToGeneral": "Đi tới mục Chung",
       "configUpdatedTitle": "Cấu hình đã được cập nhật",
-      "configUpdatedMessage": "Home Hub Cloud đã gửi cấu hình mới trong lúc màn hình này đang mở, nên các giá trị hiển thị ở đây đã cũ.",
+      "configUpdatedMessage": "FreeKiosk Cloud đã gửi cấu hình mới trong lúc màn hình này đang mở, nên các giá trị hiển thị ở đây đã cũ.",
       "keepMyEdits": "Giữ chỉnh sửa của tôi",
       "reloadConfig": "Tải lại",
       "fileAccessOffTitle": "Truy cập tệp đang tắt",
@@ -1690,7 +1690,7 @@
       "text": "Hiển thị một trang web trên thiết bị này và giữ người dùng ở lại trang đó. Thiết lập mất khoảng một phút.",
       "start": "Thiết lập máy tính bảng này",
       "startTv": "Thiết lập TV này",
-      "cloudConnect": "Kết nối với Home Hub Cloud",
+      "cloudConnect": "Kết nối với FreeKiosk Cloud",
       "advanced": "Tôi đã biết Home Hub: mở toàn bộ cài đặt",
       "cloudPin": "Chưa cần chọn mã PIN lúc này: cho tới khi bạn đặt mã của mình, mã PIN vào cài đặt là 1234."
     },
@@ -1699,11 +1699,11 @@
       "text": "Ở đây quét được hai loại mã.",
       "setupTitle": "Mã thiết lập từ freekiosk.app",
       "setupText": "Tạo trên freekiosk.app/setup-qr/: trang cần hiển thị, mã PIN và một vài cài đặt, chỉ trong một lần quét.",
-      "cloudTitle": "Mã Home Hub Cloud",
-      "cloudText": "Hiện trên bảng điều khiển Home Hub Cloud khi bạn thêm thiết bị: thiết bị này sẽ vào đội thiết bị của bạn.",
+      "cloudTitle": "Mã FreeKiosk Cloud",
+      "cloudText": "Hiện trên bảng điều khiển FreeKiosk Cloud khi bạn thêm thiết bị: thiết bị này sẽ vào đội thiết bị của bạn.",
       "open": "Mở camera",
-      "hint": "Hướng camera vào mã thiết lập hoặc mã Home Hub Cloud",
-      "unknown": "Đây không phải mã thiết lập Home Hub, cũng không phải mã Home Hub Cloud."
+      "hint": "Hướng camera vào mã thiết lập hoặc mã FreeKiosk Cloud",
+      "unknown": "Đây không phải mã thiết lập Home Hub, cũng không phải mã FreeKiosk Cloud."
     },
     "url": {
       "title": "Hiển thị trang nào?",
@@ -1776,7 +1776,7 @@
       "bootTitle": "Tự chạy khi khởi động cần thêm một quyền",
       "bootText": "Nếu không có quyền “Hiển thị trên ứng dụng khác”, Android sẽ chặn Home Hub tự chạy sau khi khởi động lại. Hãy cho phép, rồi quay lại đây.",
       "bootAllow": "Cho phép",
-      "cloudTitle": "Có nhiều thiết bị? Quản lý tất cả từ Home Hub Cloud"
+      "cloudTitle": "Có nhiều thiết bị? Quản lý tất cả từ FreeKiosk Cloud"
     },
     "qr": {
       "title": "Mã QR thiết lập",

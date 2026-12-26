@@ -13,7 +13,6 @@ import {
   BackupRestoreSection,
   ScheduledRebootSection,
 } from '../../../components/settings';
-import { ApiSettingsSection } from '../../../components/ApiSettingsSection';
 import { MqttSettingsSection } from '../../../components/MqttSettingsSection';
 import { TrustedCertificatesSection } from '../../../components/TrustedCertificatesSection';
 import { CertificateInfo } from '../../../utils/CertificateModule';
@@ -465,8 +464,7 @@ const AdvancedTab: React.FC<AdvancedTabProps> = ({
       {/* Certificates trusted in advance by fingerprint - WebView only */}
       {displayMode === 'webview' && <TrustedCertificatesSection />}
       
-      {/* REST API - Home Assistant Integration */}
-      <ApiSettingsSection />
+      {/* Home Hub: the REST API is the hub's own way to this device, so there is nothing to set */}
 
       {/* MQTT - Home Assistant Integration */}
       <MqttSettingsSection />

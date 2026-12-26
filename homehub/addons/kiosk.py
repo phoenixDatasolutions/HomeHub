@@ -1,5 +1,6 @@
 """An Android phone or tablet that runs FreeKiosk (https://github.com/RushB-fr/freekiosk) as the screen."""
 import dataclasses
+import secrets
 import threading
 import time
 import urllib.parse
@@ -10,6 +11,7 @@ from homehub.tools import fetch_json
 
 NIGHT = {"soft": 35, "dim": 15, "dark": 5, "black": 1}     # the phone's own light, for each choice of "How dark at night"
 LOW = 25
+BLIND = "The camera is off. It can only be switched on at the phone itself."
 DO = {"saver": "/api/screensaver/on", "wake": "/api/wake", "beep": "/api/audio/beep", "reload": "/api/reload"}
 
 
@@ -26,6 +28,7 @@ class Kiosk(Addon):
 
     def __init__(self, hub):
         super().__init__(hub)
+        self.tickets = {}
         if hub.device:                  # the hub runs on the phone itself, so there is nothing to fill in
             self.name, self.enabled = "This phone", True
             self.about = "Controls the phone the hub runs on: battery, brightness, volume, screen, and what it shows."
@@ -224,11 +227,27 @@ class Kiosk(Addon):
         self.hub.emit("kiosk", {})                      # the other pages show it at once
 
     # Only on the phone the hub runs on. Whether anybody may look is a switch on that phone, and it shows a sign while somebody does.
+    @route("POST", "look")
+    def look_through(self, req):
+        """A ticket for one look. A picture is asked for without the X-Hub header, so without it any web site open at home could start the camera."""
+        if not self.sees():
+            raise HubError(BLIND, 403)
+        now = time.time()
+        self.tickets = {t: end for t, end in self.tickets.items() if end > now}
+        ticket = secrets.token_urlsafe(24)
+        self.tickets[ticket] = now + 20
+        return {"ticket": ticket}
+
+    def sees(self):
+        return bool(self.hub.device and self.hub.device.get("camera"))
+
     @route("GET", "camera")
     def camera(self, req):
         d = self.hub.device
-        if not d or not d.get("camera"):
-            raise HubError("The camera is off. It can only be switched on at the phone itself.", 403)
+        if not self.sees():
+            raise HubError(BLIND, 403)
+        if self.tickets.pop(req.query.get("ticket", ""), 0) < time.time():
+            raise HubError("Open the camera on the page of the phone", 403)
         if req.method == "HEAD":
             return Response(type="image/jpeg")
         try:
@@ -240,8 +259,7 @@ class Kiosk(Addon):
 
     @route("GET", "extras")
     def extras(self, req):
-        d = self.hub.device
-        return {"own": bool(d), "camera": bool(d and d.get("camera"))}
+        return {"own": bool(self.hub.device), "camera": self.sees()}
 
     @route("POST", "do")
     def do(self, req):

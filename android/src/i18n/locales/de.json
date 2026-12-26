@@ -1,7 +1,7 @@
 {
   "common": {},
   "general": {
-    "externalAppTvWarning": "Auf einem Fernseher erreicht Home Hub keine Taste, solange eine andere App im Vordergrund ist. Die Fernbedienung kann dich also nicht zu diesen Einstellungen zurückbringen. Nutze Home Hub Cloud, MQTT, die REST API oder adb, um sie zu ändern.",
+    "externalAppTvWarning": "Auf einem Fernseher erreicht Home Hub keine Taste, solange eine andere App im Vordergrund ist. Die Fernbedienung kann dich also nicht zu diesen Einstellungen zurückbringen. Nutze MQTT, die REST API oder adb, um sie zu ändern.",
     "appearance": {
       "title": "Erscheinungsbild Multi-App",
       "background": "Hintergrundfarbe",
@@ -48,7 +48,7 @@
       "webview": "• Konfiguriere die URL der anzuzeigenden Webseite\n• Lege einen sicheren PIN-Code fest\n• Aktiviere den „Sperrmodus“ für den vollständigen Kioskmodus\n• Tippe 5-mal auf die geheime Schaltfläche, um die Einstellungen zu öffnen (Standard: unten rechts)\n• Gib den PIN-Code zum Entsperren ein"
     },
     "mediaPlaylist": {
-      "cloudManaged": "Dieser Bildschirm spielt die Playlist „{{name}}“ aus Home Hub Cloud ab. Die Liste unten wird nicht verwendet, solange diese Playlist zugewiesen ist.",
+      "cloudManaged": "Dieser Bildschirm spielt die Playlist „{{name}}“ aus FreeKiosk Cloud ab. Die Liste unten wird nicht verwendet, solange diese Playlist zugewiesen ist.",
       "noFilePicker": "Dieses Gerät hat keine Dateiauswahl (bei Fernsehern üblich), daher lassen sich Videos und Bilder nicht aus seinem Speicher hinzufügen. Verwende stattdessen eine URL.",
       "title": "Medien-Playlist",
       "info": "Füge Medien von deinem Gerät oder per URL hinzu.\nUnterstützt: MP4, WebM, OGG (Video) • JPG, PNG, GIF, WebP, SVG (Bild)\n\nLokale Dateien werden für eine zuverlässige Wiedergabe in den App-Speicher kopiert.",
@@ -659,7 +659,7 @@
       "rotationLockHintUnavailable": "Auf diesem Gerät nicht verfügbar, da Android dieser App nicht erlaubt, die Systemeinstellungen für die Bildschirmdrehung zu ändern."
     },
     "returnInfo": {
-      "tvExternal": "• Nicht verfügbar, solange eine andere App im Vordergrund ist: Die Fernbedienung kann dich nicht zurückbringen. Verwende Home Hub Cloud, MQTT, die REST API oder adb",
+      "tvExternal": "• Nicht verfügbar, solange eine andere App im Vordergrund ist: Die Fernbedienung kann dich nicht zurückbringen. Verwende MQTT, die REST API oder adb",
       "tvBack": "• Drücke 5-mal auf der Fernbedienung Zurück, jedes Drücken innerhalb von 2 Sekunden nach dem vorherigen",
       "title": "Zurück zu den Einstellungen",
       "buttonLine": "• Tippe {{count}}-mal auf die Zurück-Schaltfläche ({{position}}){{invisible}}",
@@ -687,7 +687,7 @@
       "unenrolling": "Abmeldung...",
       "leaveCloud": "Cloud-Verwaltung verlassen",
       "zeroTouchTitle": "Zero-Touch-Provisionierung",
-      "zeroTouchInfo": "Registriere dieses Gerät in einer Home Hub Cloud-Instanz, um seine Konfiguration aus der Ferne zu verwalten.\n\nAchtung: Die Registrierung setzt alle aktuellen Einstellungen zurück.",
+      "zeroTouchInfo": "Registriere dieses Gerät in einer FreeKiosk Cloud-Instanz, um seine Konfiguration aus der Ferne zu verwalten.\n\nAchtung: Die Registrierung setzt alle aktuellen Einstellungen zurück.",
       "cloudUrl": "Cloud-URL",
       "enrollmentToken": "Registrierungs-Token",
       "scanQr": "QR-Code scannen",
@@ -705,7 +705,7 @@
       "leaveConfirmMessage": "Dadurch wird das Gerät von der Cloud getrennt und alle Home Hub-Einstellungen werden gelöscht.\n\nFortfahren?",
       "unenroll": "Abmelden",
       "whereIsCode": "Das Registrierungs-Token wird in Ihrem Home Hub-Cloud-Dashboard angezeigt, wenn Sie ein Gerät hinzufügen. Noch kein Konto? Erstellen Sie eines auf cloud.freekiosk.app.",
-      "openCloud": "Home Hub Cloud öffnen"
+      "openCloud": "FreeKiosk Cloud öffnen"
     },
     "updates": {
       "title": "Updates",
@@ -882,7 +882,7 @@
       "confirm": "Sitzung zurücksetzen"
     },
     "cloudPromo": {
-      "title": "Verwalte deine Geräte mit Home Hub Cloud",
+      "title": "Verwalte deine Geräte mit FreeKiosk Cloud",
       "body": "Einstellungen per Fernzugriff, Befehle und Flottenübersicht.",
       "connect": "Verbinden",
       "dismiss": "Schließen"
@@ -1446,10 +1446,10 @@
       "tapHintTv": "Tipp: 5× die Zurück-Taste der Fernbedienung drücken, um die Einstellungen zu öffnen",
       "footerVersion": "Version {{version}} • von Rushb",
       "footerByRushb": "von Rushb",
-      "provisioningEnrolling": "Verbindung zu Home Hub Cloud wird hergestellt… (Versuch {{attempts}})",
-      "provisioningRetrying": "Home Hub Cloud ist noch nicht erreichbar. Neuer Versuch alle 30 Sekunden (Versuch {{attempts}}).",
+      "provisioningEnrolling": "Verbindung zu FreeKiosk Cloud wird hergestellt… (Versuch {{attempts}})",
+      "provisioningRetrying": "FreeKiosk Cloud ist noch nicht erreichbar. Neuer Versuch alle 30 Sekunden (Versuch {{attempts}}).",
       "provisioningFailed": "Cloud-Registrierung fehlgeschlagen: {{error}}. Gib unter Einstellungen > Cloud einen neuen Token ein.",
-      "cloudTitle": "Verwalte deine Geräte mit Home Hub Cloud",
+      "cloudTitle": "Verwalte deine Geräte mit FreeKiosk Cloud",
       "cloudText": "Ändere Einstellungen, sende Befehle und behalte deine gesamte Flotte in einem Dashboard im Blick.",
       "cloudConnect": "Dieses Gerät verbinden",
       "cloudDiscover": "Cloud entdecken"
@@ -1653,7 +1653,7 @@
       "pinRequiredMessage": "Lege die PIN unter Allgemein > Passwort fest, bevor du speicherst. Sie schützt den Ausgang aus dem Kioskmodus.",
       "goToGeneral": "Zu Allgemein",
       "configUpdatedTitle": "Konfiguration aktualisiert",
-      "configUpdatedMessage": "Home Hub Cloud hat eine neue Konfiguration gesendet, während dieser Bildschirm geöffnet war. Die hier angezeigten Werte sind daher veraltet.",
+      "configUpdatedMessage": "FreeKiosk Cloud hat eine neue Konfiguration gesendet, während dieser Bildschirm geöffnet war. Die hier angezeigten Werte sind daher veraltet.",
       "keepMyEdits": "Meine Änderungen behalten",
       "reloadConfig": "Neu laden",
       "fileAccessOffTitle": "Dateizugriff ist deaktiviert",
@@ -1690,7 +1690,7 @@
       "text": "Zeigen Sie auf diesem Gerät eine einzelne Webseite und halten Sie Besucher darauf. Die Einrichtung dauert etwa eine Minute.",
       "start": "Dieses Tablet einrichten",
       "startTv": "Diesen Fernseher einrichten",
-      "cloudConnect": "Mit Home Hub Cloud verbinden",
+      "cloudConnect": "Mit FreeKiosk Cloud verbinden",
       "advanced": "Ich kenne Home Hub: alle Einstellungen öffnen",
       "cloudPin": "Jetzt keine PIN wählen: Solange Sie keine eigene festlegen, lautet die PIN der Einstellungen 1234."
     },
@@ -1776,7 +1776,7 @@
       "bootTitle": "Der Start beim Hochfahren braucht noch eine Berechtigung",
       "bootText": "Ohne „Über anderen Apps einblenden“ verhindert Android, dass Home Hub nach einem Neustart startet. Erlaube es und komm dann hierher zurück.",
       "bootAllow": "Erlauben",
-      "cloudTitle": "Mehrere Geräte? Verwalten Sie alle über Home Hub Cloud"
+      "cloudTitle": "Mehrere Geräte? Verwalten Sie alle über FreeKiosk Cloud"
     },
     "qr": {
       "title": "Einrichtungs-QR-Code",

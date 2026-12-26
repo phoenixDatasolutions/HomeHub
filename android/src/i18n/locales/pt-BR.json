@@ -1,7 +1,7 @@
 {
   "common": {},
   "general": {
-    "externalAppTvWarning": "Em uma TV, nenhuma tecla chega ao Home Hub enquanto outro aplicativo está em primeiro plano, então o controle remoto não consegue levar você de volta a estas configurações. Use o Home Hub Cloud, MQTT, a API REST ou o adb para alterá-las.",
+    "externalAppTvWarning": "Em uma TV, nenhuma tecla chega ao Home Hub enquanto outro aplicativo está em primeiro plano, então o controle remoto não consegue levar você de volta a estas configurações. Use o MQTT, a API REST ou o adb para alterá-las.",
     "appearance": {
       "title": "Aparência multiapp",
       "background": "Cor de fundo",
@@ -48,7 +48,7 @@
       "webview": "• Configure a URL da página web a ser exibida\n• Defina um código PIN seguro\n• Ative o \"Modo Bloqueio\" para o modo quiosque completo\n• Toque 5 vezes no botão secreto para acessar as configurações (padrão: canto inferior direito)\n• Digite o código PIN para desbloquear"
     },
     "mediaPlaylist": {
-      "cloudManaged": "Esta tela reproduz a playlist \"{{name}}\" do Home Hub Cloud. A lista abaixo não é usada enquanto essa playlist estiver atribuída.",
+      "cloudManaged": "Esta tela reproduz a playlist \"{{name}}\" do FreeKiosk Cloud. A lista abaixo não é usada enquanto essa playlist estiver atribuída.",
       "noFilePicker": "Este dispositivo não tem seletor de arquivos (comum em uma TV), então não é possível adicionar vídeos e imagens do armazenamento. Use uma URL.",
       "title": "Playlist de mídia",
       "info": "Adicione mídias do seu dispositivo ou por URL.\nFormatos aceitos: MP4, WebM, OGG (vídeo) • JPG, PNG, GIF, WebP, SVG (imagem)\n\nOs arquivos locais são copiados para o armazenamento do aplicativo para uma reprodução confiável.",
@@ -659,7 +659,7 @@
       "rotationLockHintUnavailable": "Indisponível neste dispositivo porque o Android não permite que este app altere as configurações de rotação do sistema."
     },
     "returnInfo": {
-      "tvExternal": "• Indisponível enquanto outro aplicativo está em primeiro plano: o controle remoto não consegue levar você de volta. Use o Home Hub Cloud, MQTT, a API REST ou o adb",
+      "tvExternal": "• Indisponível enquanto outro aplicativo está em primeiro plano: o controle remoto não consegue levar você de volta. Use o MQTT, a API REST ou o adb",
       "tvBack": "• Pressione Voltar 5 vezes no controle remoto, cada toque até 2 segundos após o anterior",
       "title": "Voltar às configurações",
       "buttonLine": "• Toque no botão de retorno ({{position}}) {{count}} vezes{{invisible}}",
@@ -687,7 +687,7 @@
       "unenrolling": "Cancelando registro...",
       "leaveCloud": "Sair do gerenciamento pela nuvem",
       "zeroTouchTitle": "Provisionamento zero-touch",
-      "zeroTouchInfo": "Registre este dispositivo em uma instância do Home Hub Cloud para gerenciar a configuração dele remotamente.\n\nAtenção: o registro vai redefinir todas as configurações atuais.",
+      "zeroTouchInfo": "Registre este dispositivo em uma instância do FreeKiosk Cloud para gerenciar a configuração dele remotamente.\n\nAtenção: o registro vai redefinir todas as configurações atuais.",
       "cloudUrl": "URL da nuvem",
       "enrollmentToken": "Token de registro",
       "scanQr": "Ler QR Code",
@@ -704,8 +704,8 @@
       "leaveConfirmTitle": "Sair do gerenciamento pela nuvem",
       "leaveConfirmMessage": "Isto vai desconectar o dispositivo da nuvem e apagar todas as configurações do Home Hub.\n\nContinuar?",
       "unenroll": "Cancelar registro",
-      "whereIsCode": "O token de registro aparece no painel do Home Hub Cloud quando você adiciona um dispositivo. Ainda não tem conta? Crie uma em cloud.freekiosk.app.",
-      "openCloud": "Abrir o Home Hub Cloud"
+      "whereIsCode": "O token de registro aparece no painel do FreeKiosk Cloud quando você adiciona um dispositivo. Ainda não tem conta? Crie uma em cloud.freekiosk.app.",
+      "openCloud": "Abrir o FreeKiosk Cloud"
     },
     "updates": {
       "title": "Atualizações",
@@ -882,7 +882,7 @@
       "confirm": "Reiniciar sessão"
     },
     "cloudPromo": {
-      "title": "Gerencie seus dispositivos pelo Home Hub Cloud",
+      "title": "Gerencie seus dispositivos pelo FreeKiosk Cloud",
       "body": "Configurações remotas, comandos e visão geral da frota.",
       "connect": "Conectar",
       "dismiss": "Fechar"
@@ -1446,10 +1446,10 @@
       "tapHintTv": "Dica: pressione Voltar 5× no controle remoto para acessar as configurações",
       "footerVersion": "Versão {{version}} • por Rushb",
       "footerByRushb": "por Rushb",
-      "provisioningEnrolling": "Conectando ao Home Hub Cloud… (tentativa {{attempts}})",
-      "provisioningRetrying": "Ainda não foi possível acessar o Home Hub Cloud. Tentando de novo a cada 30 segundos (tentativa {{attempts}}).",
+      "provisioningEnrolling": "Conectando ao FreeKiosk Cloud… (tentativa {{attempts}})",
+      "provisioningRetrying": "Ainda não foi possível acessar o FreeKiosk Cloud. Tentando de novo a cada 30 segundos (tentativa {{attempts}}).",
       "provisioningFailed": "Falha no registro na nuvem: {{error}}. Digite um novo token em Configurações > Nuvem.",
-      "cloudTitle": "Gerencie seus dispositivos com o Home Hub Cloud",
+      "cloudTitle": "Gerencie seus dispositivos com o FreeKiosk Cloud",
       "cloudText": "Altere configurações, envie comandos e acompanhe toda a sua frota em um único painel.",
       "cloudConnect": "Conectar este dispositivo",
       "cloudDiscover": "Conhecer a nuvem"
@@ -1653,7 +1653,7 @@
       "pinRequiredMessage": "Defina o PIN em Geral > Senha antes de salvar. Ele protege a saída do modo quiosque.",
       "goToGeneral": "Ir para Geral",
       "configUpdatedTitle": "Configuração atualizada",
-      "configUpdatedMessage": "O Home Hub Cloud enviou uma nova configuração enquanto esta tela estava aberta, então os valores mostrados aqui estão desatualizados.",
+      "configUpdatedMessage": "O FreeKiosk Cloud enviou uma nova configuração enquanto esta tela estava aberta, então os valores mostrados aqui estão desatualizados.",
       "keepMyEdits": "Manter minhas alterações",
       "reloadConfig": "Recarregar",
       "fileAccessOffTitle": "O acesso a arquivos está desligado",
@@ -1690,7 +1690,7 @@
       "text": "Mostre uma única página da web neste dispositivo e mantenha os visitantes nela. A configuração leva cerca de um minuto.",
       "start": "Configurar este tablet",
       "startTv": "Configurar esta TV",
-      "cloudConnect": "Conectar ao Home Hub Cloud",
+      "cloudConnect": "Conectar ao FreeKiosk Cloud",
       "advanced": "Conheço o Home Hub: abrir todas as configurações",
       "cloudPin": "Nenhum PIN para escolher agora: até você definir o seu, o PIN das configurações é 1234."
     },
@@ -1699,11 +1699,11 @@
       "text": "Dois tipos de código funcionam aqui.",
       "setupTitle": "Um código de configuração do freekiosk.app",
       "setupText": "Criado em freekiosk.app/setup-qr/: a página a exibir, o PIN e algumas configurações, em uma só leitura.",
-      "cloudTitle": "Um código do Home Hub Cloud",
-      "cloudText": "Exibido no painel do Home Hub Cloud quando você adiciona um dispositivo: este dispositivo entra na sua frota.",
+      "cloudTitle": "Um código do FreeKiosk Cloud",
+      "cloudText": "Exibido no painel do FreeKiosk Cloud quando você adiciona um dispositivo: este dispositivo entra na sua frota.",
       "open": "Abrir a câmera",
-      "hint": "Aponte a câmera para um código de configuração ou um código do Home Hub Cloud",
-      "unknown": "Este não é um código de configuração do Home Hub nem um código do Home Hub Cloud."
+      "hint": "Aponte a câmera para um código de configuração ou um código do FreeKiosk Cloud",
+      "unknown": "Este não é um código de configuração do Home Hub nem um código do FreeKiosk Cloud."
     },
     "url": {
       "title": "Qual página deve mostrar?",
@@ -1776,7 +1776,7 @@
       "bootTitle": "Iniciar na inicialização precisa de mais uma permissão",
       "bootText": "Sem “Sobrepor a outros apps”, o Android impede o Home Hub de iniciar após uma reinicialização. Permita e volte aqui.",
       "bootAllow": "Permitir",
-      "cloudTitle": "Vários dispositivos? Gerencie todos pelo Home Hub Cloud"
+      "cloudTitle": "Vários dispositivos? Gerencie todos pelo FreeKiosk Cloud"
     },
     "qr": {
       "title": "QR code de configuração",

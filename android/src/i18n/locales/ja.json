@@ -1,7 +1,7 @@
 {
   "common": {},
   "general": {
-    "externalAppTvWarning": "テレビでは、他のアプリが前面にある間、Home Hub には何も届かないため、リモコンでこの設定画面に戻ることはできません。設定の変更には Home Hub Cloud、MQTT、REST API、adb のいずれかを使ってください。",
+    "externalAppTvWarning": "テレビでは、他のアプリが前面にある間、Home Hub には何も届かないため、リモコンでこの設定画面に戻ることはできません。設定の変更には MQTT、REST API、adb のいずれかを使ってください。",
     "appearance": {
       "title": "マルチアプリの外観",
       "background": "背景色",
@@ -48,7 +48,7 @@
       "webview": "• 表示するウェブページの URL を設定します\n• 安全な PIN を設定します\n• 「ロックモード」を有効にすると完全なキオスクモードになります\n• 非表示のボタン（初期設定は右下）を 5 回タップすると設定を開けます\n• PIN を入力してロックを解除します"
     },
     "mediaPlaylist": {
-      "cloudManaged": "この画面では Home Hub Cloud のプレイリスト「{{name}}」を再生しています。このプレイリストが割り当てられている間、下のリストは使用されません。",
+      "cloudManaged": "この画面では FreeKiosk Cloud のプレイリスト「{{name}}」を再生しています。このプレイリストが割り当てられている間、下のリストは使用されません。",
       "noFilePicker": "この端末にはファイルピッカーがない（テレビでは一般的です）ため、端末のストレージから動画や画像を追加できません。代わりに URL を使用してください。",
       "title": "メディアのプレイリスト",
       "info": "端末または URL からメディアを追加します。\n対応形式：MP4、WebM、OGG（動画）• JPG、PNG、GIF、WebP、SVG（画像）\n\nローカルファイルは、安定して再生できるようアプリのストレージにコピーされます。",
@@ -659,7 +659,7 @@
       "rotationLockHintUnavailable": "Android がこのアプリによるシステムの回転設定の変更を許可していないため、この端末では利用できません。"
     },
     "returnInfo": {
-      "tvExternal": "• 他のアプリが前面にある間は使用できません。リモコンでは戻れないため、Home Hub Cloud、MQTT、REST API、adb を使用してください",
+      "tvExternal": "• 他のアプリが前面にある間は使用できません。リモコンでは戻れないため、MQTT、REST API、adb を使用してください",
       "tvBack": "• リモコンの戻るボタンを 5 回押します。各回は、直前の押下から 2 秒以内に押してください",
       "title": "設定に戻る",
       "buttonLine": "• 戻るボタン（{{position}}）を {{count}} 回タップします{{invisible}}",
@@ -687,7 +687,7 @@
       "unenrolling": "登録を解除中...",
       "leaveCloud": "クラウド管理を終了",
       "zeroTouchTitle": "ゼロタッチプロビジョニング",
-      "zeroTouchInfo": "この端末を Home Hub Cloud のインスタンスに登録して、設定をリモートで管理します。\n\n警告：登録すると、現在のすべての設定がリセットされます。",
+      "zeroTouchInfo": "この端末を FreeKiosk Cloud のインスタンスに登録して、設定をリモートで管理します。\n\n警告：登録すると、現在のすべての設定がリセットされます。",
       "cloudUrl": "クラウドの URL",
       "enrollmentToken": "登録トークン",
       "scanQr": "QR コードをスキャン",
@@ -704,8 +704,8 @@
       "leaveConfirmTitle": "クラウド管理を終了",
       "leaveConfirmMessage": "端末をクラウドから切断し、Home Hub のすべての設定を消去します。\n\n続行しますか？",
       "unenroll": "登録を解除",
-      "whereIsCode": "登録トークンは、端末を追加すると Home Hub Cloud のダッシュボードに表示されます。アカウントをお持ちでない場合は、cloud.freekiosk.app で作成してください。",
-      "openCloud": "Home Hub Cloud を開く"
+      "whereIsCode": "登録トークンは、端末を追加すると FreeKiosk Cloud のダッシュボードに表示されます。アカウントをお持ちでない場合は、cloud.freekiosk.app で作成してください。",
+      "openCloud": "FreeKiosk Cloud を開く"
     },
     "updates": {
       "title": "アップデート",
@@ -882,7 +882,7 @@
       "confirm": "セッションをリセット"
     },
     "cloudPromo": {
-      "title": "Home Hub Cloud で端末を管理",
+      "title": "FreeKiosk Cloud で端末を管理",
       "body": "リモートでの設定、コマンド、端末全体の一覧。",
       "connect": "接続",
       "dismiss": "閉じる"
@@ -1446,10 +1446,10 @@
       "tapHintTv": "ヒント：リモコンの戻るボタンを 5 回押すと、設定を開けます",
       "footerVersion": "バージョン {{version}} • by Rushb",
       "footerByRushb": "by Rushb",
-      "provisioningEnrolling": "Home Hub Cloud に接続中…（{{attempts}} 回目）",
-      "provisioningRetrying": "Home Hub Cloud にまだ接続できません。30 秒ごとに再試行します（{{attempts}} 回目）。",
+      "provisioningEnrolling": "FreeKiosk Cloud に接続中…（{{attempts}} 回目）",
+      "provisioningRetrying": "FreeKiosk Cloud にまだ接続できません。30 秒ごとに再試行します（{{attempts}} 回目）。",
       "provisioningFailed": "クラウドへの登録に失敗しました：{{error}}。設定 > クラウドで、新しいトークンを入力してください。",
-      "cloudTitle": "Home Hub Cloud で端末を管理",
+      "cloudTitle": "FreeKiosk Cloud で端末を管理",
       "cloudText": "1 つのダッシュボードから、設定の変更、コマンドの送信、すべての端末の監視ができます。",
       "cloudConnect": "この端末を接続",
       "cloudDiscover": "クラウドについて詳しく見る"
@@ -1653,7 +1653,7 @@
       "pinRequiredMessage": "保存する前に、「一般」>「パスワード」で PIN を設定してください。PIN は、キオスクモードから抜ける手段を保護します。",
       "goToGeneral": "「一般」に移動",
       "configUpdatedTitle": "設定が更新されました",
-      "configUpdatedMessage": "この画面を開いている間に、Home Hub Cloud が新しい設定を送信したため、ここに表示されている値は古くなっています。",
+      "configUpdatedMessage": "この画面を開いている間に、FreeKiosk Cloud が新しい設定を送信したため、ここに表示されている値は古くなっています。",
       "keepMyEdits": "編集内容を残す",
       "reloadConfig": "再読み込み",
       "fileAccessOffTitle": "ファイルへのアクセスがオフです",
@@ -1690,7 +1690,7 @@
       "text": "この端末で 1 つのウェブページを表示し、来訪者がそのページから離れないようにします。設定にかかる時間は 1 分ほどです。",
       "start": "このタブレットを設定",
       "startTv": "このテレビを設定",
-      "cloudConnect": "Home Hub Cloud に接続",
+      "cloudConnect": "FreeKiosk Cloud に接続",
       "advanced": "Home Hub に慣れている方：すべての設定を開く",
       "cloudPin": "今は PIN を決める必要はありません。独自の PIN を設定するまで、設定画面の PIN は 1234 です。"
     },
@@ -1699,11 +1699,11 @@
       "text": "ここでは 2 種類のコードが使えます。",
       "setupTitle": "freekiosk.app のセットアップコード",
       "setupText": "freekiosk.app/setup-qr/ で作成します。表示するページ、PIN、いくつかの設定を 1 回のスキャンで読み込みます。",
-      "cloudTitle": "Home Hub Cloud のコード",
-      "cloudText": "端末を追加すると Home Hub Cloud のダッシュボードに表示されます。この端末があなたの端末群に加わります。",
+      "cloudTitle": "FreeKiosk Cloud のコード",
+      "cloudText": "端末を追加すると FreeKiosk Cloud のダッシュボードに表示されます。この端末があなたの端末群に加わります。",
       "open": "カメラを開く",
-      "hint": "セットアップコードまたは Home Hub Cloud のコードにカメラを向けてください",
-      "unknown": "Home Hub のセットアップコードでも Home Hub Cloud のコードでもありません。"
+      "hint": "セットアップコードまたは FreeKiosk Cloud のコードにカメラを向けてください",
+      "unknown": "Home Hub のセットアップコードでも FreeKiosk Cloud のコードでもありません。"
     },
     "url": {
       "title": "どのページを表示しますか？",
@@ -1776,7 +1776,7 @@
       "bootTitle": "起動時の自動開始にはもう 1 つ権限が必要です",
       "bootText": "「他のアプリの上に重ねて表示」を許可しないと、Android は再起動後の Home Hub の起動を止めます。許可してから、ここに戻ってください。",
       "bootAllow": "許可",
-      "cloudTitle": "端末が複数ありますか？ Home Hub Cloud でまとめて管理できます"
+      "cloudTitle": "端末が複数ありますか？ FreeKiosk Cloud でまとめて管理できます"
     },
     "qr": {
       "title": "設定用QRコード",
