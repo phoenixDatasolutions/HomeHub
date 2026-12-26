@@ -32,7 +32,7 @@ class Device:
         return d
 
     def get(self, key):
-        return self.ask("/app/state").get(key) if key in ("saver", "home") else self.store.get(key, self.defaults.get(key))
+        return self.ask("/app/state").get(key) if key in ("saver", "home", "notes") else self.store.get(key, self.defaults.get(key))
 
     def set(self, key, value):
         self.store.set(key, value)
@@ -57,7 +57,7 @@ class Device:
     # -- its camera: only for the main hub, and off until somebody switches it on at this device. This is kept next to the key, so it is in no backup.
     def eyes(self):
         e = self.ask("/app/eyes")
-        return {"on": bool(self.screen.hub and self.screen.store.get("eyes") and e.get("allowed")), "sides": e.get("sides") or [], "watched": bool(e.get("side")), "torch": e.get("torch"), "refused": self.refused}
+        return {"on": bool(self.screen.hub and self.screen.store.get("eyes") and e.get("allowed")), "sides": e.get("sides") or [], "watched": bool(e.get("side")), "torch": e.get("torch"), "stuck": e.get("stuck"), "refused": self.refused}
 
     def look(self, on):
         self.refused, self.wants = False, "eyes"
@@ -97,7 +97,7 @@ class Device:
         page = {"/frame": "frame", "/a/standby": "standby", "/": "home"}.get(more.get("page"))
         return {"battery": part("battery").get("level"), "charging": part("battery").get("charging"), "warm": part("battery").get("temperature"), "light": part("screen").get("brightness"),
                 "on": part("screen").get("on"), "volume": part("audio").get("volume"), "follow": part("autoBrightness").get("enabled"), "storage": part("storage").get("usedPercent"),
-                "page": page, "cameras": eyes["sides"], "eyes": eyes["sides"] if eyes["on"] else [], "moves": self.moves()["on"], "watched": eyes["watched"], "torch": eyes["torch"], **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
+                "page": page, "cameras": eyes["sides"], "eyes": eyes["sides"] if eyes["on"] else [], "moves": self.moves()["on"], "watched": eyes["watched"], "stuck": eyes["stuck"], "torch": eyes["torch"], **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
 
     def obey(self, orders):
         from homehub.addon import HubError
@@ -223,6 +223,11 @@ def picture(jpeg, side, turn):
     except Exception as e:                  # the main hub asks again when somebody still watches
         print("A picture did not arrive:", type(e).__name__)
         return False
+
+
+def stuck():
+    """The camera could not start, or another app took it. The main hub says so to whoever looks."""
+    run["hub"].device.screen.news()
 
 
 def network():

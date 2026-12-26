@@ -50,6 +50,7 @@
 <div id="dark"></div>
 <div id="moves" hidden><label class="tick"><input type="checkbox" id="walk"><span>Wake the dark screen when somebody walks by<small>While the screen is dark, the camera waits for movement. It compares the pictures on this device, and nothing is kept or sent. After five minutes without a touch the screen goes dark again.</small></span></label>
 <p id="refused2" hidden>Android does not let Home Hub use the camera. Allow it in the settings of Android: Apps, Home Hub, Permissions, Camera.</p></div>
+<div id="notes" hidden><p class="soft">Android hides the notification of Home Hub. With it, this page is one swipe away in every app. Home Hub works the same without it.</p><div class="line"><button id="noteyes">Allow it</button><button id="noteno">No, thanks</button></div></div>
 <div id="saver" style="margin-top:12px"><p class="soft">Android stops apps to save power. Allow this one, so that timers and your other devices keep working.</p><button id="allow">Let it run in the background</button></div></section>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
 <p class="soft"><a href="/addon-files/thisphone/thisphone-notices.txt">Licences</a></p>
@@ -72,7 +73,7 @@ async function load() {
   $('#shared').checked = s.shared; $('#join').hidden = !s.shared || !s.online || !s.ready; $('#offline').hidden = !s.shared || s.online; $('#url').textContent = s.url;
   if ($('#code').dataset.url !== s.url + s.shared) { $('#code').dataset.url = s.url + s.shared; draw($('#code'), s.code, 'Code with the address of this hub'); }
   $('#step1').hidden = !s.here; $('#step2').textContent = s.here ? '2. Open the remote' : 'Open the remote'; if (s.here && !known) await wifi();
-  $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#saver').hidden = !s.saver;
+  $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#saver').hidden = !s.saver; $('#notes').hidden = !s.notes;
   $('#count').textContent = s.own ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone. Until then the included photos show.';
   $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
   dark.show(s.dark);
@@ -81,6 +82,7 @@ async function load() {
 /* only the phone itself is asked about its camera, and only it may change that */
 async function moves() { const m = (await get(api + 'role')).moves; $('#moves').hidden = !m?.there; if (m) { $('#walk').checked = m.on; $('#refused2').hidden = !m.refused; } }
 $('#walk').onchange = act(async () => { await post(api + 'moves', {on: $('#walk').checked}); await moves(); });
+for (const [id, notes] of [['#noteyes', true], ['#noteno', false]]) $(id).onclick = act(async () => { await post(api + 'set', {notes}); $('#notes').hidden = true; });
 const set = o => act(async () => { await post(api + 'set', o()); });
 $('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { if (await load()) break; } catch {} } });
 $('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true}));

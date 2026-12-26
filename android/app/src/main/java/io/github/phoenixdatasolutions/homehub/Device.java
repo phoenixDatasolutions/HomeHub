@@ -1,5 +1,6 @@
 package io.github.phoenixdatasolutions.homehub;
 
+import android.Manifest;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -86,7 +87,7 @@ public class Device implements SensorEventListener {
                 case "/app/eyes": return eyes.about().toString();
                 case "/app/eyes/ask": window(); ui.post(() -> { if (MainActivity.now != null) MainActivity.now.askForCamera(); }); break;
                 case "/app/eyes/open":
-                    if (!MainActivity.seen) throw new IllegalStateException("Home Hub is not open on this device");
+                    if (!MainActivity.seen) { eyes.stuck = "closed"; throw new IllegalStateException("Home Hub is not open on this device"); }
                     wake();                 // whoever is in the room must see the sign
                     eyes.open(b.getString("side"), b.getString("hub"));
                     break;
@@ -94,7 +95,12 @@ public class Device implements SensorEventListener {
                 case "/app/ring": stir(); break;
                 case "/app/motion": guards = b.getBoolean("on"); show(); break;
                 case "/app/torch": eyes.torch(b.getBoolean("on")); break;
-                case "/app/state": out.put("saver", !c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName())).put("home", isHome()); break;
+                case "/app/state": out.put("saver", !c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName())).put("home", isHome()).put("notes", hidden()); break;
+                case "/app/notes":
+                    window();
+                    keep.edit().putBoolean("notes", true).apply();          // asked once, whatever the answer is
+                    if (b.getBoolean("ask")) ui.post(() -> { if (MainActivity.now != null) MainActivity.now.askForNotes(); });
+                    break;
                 case "/app/battery": screen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))); break;
                 case "/app/home": home(b.getBoolean("on")); break;
                 default: out.put("error", "This phone cannot do that");
@@ -224,6 +230,9 @@ public class Device implements SensorEventListener {
     }
 
     private ComponentName alias() { return new ComponentName(c, "io.github.phoenixdatasolutions.homehub.HomeScreen"); }
+
+    /** Android 13 and newer hide the notification of an app until somebody allows it. Everything works without it. */
+    private boolean hidden() { return Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !keep.getBoolean("notes", false); }
 
     private boolean isHome() { return c.getPackageManager().getComponentEnabledSetting(alias()) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED; }
 

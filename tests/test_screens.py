@@ -729,7 +729,7 @@ def test_a_camera_that_is_off_says_how_to_switch_it_on(look, place, tablets, siz
     p.js(button + ".click()")
     p.until(f"!{off}.hidden")
     said = p.js(off + ".innerText")
-    assert "Kitchen tablet" in said and "under Home Hub Test" in said
+    assert "Kitchen tablet" in said and "tap \u201cThis device\u201d at the top" in said
     time.sleep(.2)
     assert not any("camera" in d for d in t.done), "it asks the device for nothing"
     p.no_sideways()
@@ -806,6 +806,43 @@ def test_the_camera_on_the_page_of_the_screens(look, place, tablets, size):
     t.now["eyes"] = []
     t.screen.news()
     p.until("document.querySelector(\"" + first + ".eye\").hidden")
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_the_page_says_why_there_is_no_picture(look, place, tablets, size):
+    """It stayed at "Starting the camera" for ever, and nobody knew why."""
+    import io
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGB", (64, 48), "#3060c0").save(out, "JPEG")
+    t, first = tablets[0], "[data-screen='" + tablets[0].id + "'] "
+    t.now.update(cameras=["front", "back"], eyes=["front", "back"], torch=False)
+    t.screen.news()
+    p = look("/a/screens", size)
+    button = "[...document.querySelectorAll(\"" + first + "button\")].find(b => b.innerText === 'Camera')"
+    p.until(f"{button} && !{button}.hidden")
+    says = "document.querySelector(\"" + first + ".eye [role=status]\").textContent"
+    shown = "document.querySelector(\"" + first + "canvas\").classList.contains('shown')"
+    p.js(button + ".click()")
+    p.until(says + ".startsWith('Starting')")
+    p.until(says + ".includes('No picture comes from \u201cKitchen tablet\u201d')")        # an older app cannot say more
+    for word, text in (("closed", "Home Hub is not on the screen of"), ("busy", "Another app uses the camera"), ("failed", "does not start")):
+        t.now["stuck"] = word
+        t.screen.news()
+        p.until(f"{says}.includes('{text}')")
+        assert not p.js(shown)
+    p.no_sideways()
+    p.shot(f"camera is stuck {size}")
+    t.now["stuck"] = ""
+    t.screen.news()
+    place_wait(lambda: t.screen.ok and t.screen.line)
+    place_wait(lambda: t.screen.picture(out.getvalue(), "back", 0) is True)
+    p.until(f"{says}.startsWith('Live') && {shown}")
+    p.until(f"!{says}.startsWith('Live') && !{shown}")          # an old picture must not look live
+    t.screen.leave()
+    p.until("document.querySelector(\"" + first + ".who\").innerText.includes('is its own hub again')")
+    assert p.js("document.querySelector(\"" + first + ".eye\").closest('div[style]').hidden") and "Add a screen" in p.text(first + ".who")
+    p.shot(f"a screen left {size}")
 
 
 @pytest.mark.parametrize("size", ["small phone", "computer"])
@@ -981,6 +1018,18 @@ def test_a_screen_on_the_wall_whose_page_came_only_half(browser, place, path, pa
         p.until("!window.half && window.Controls && document.querySelector('" + shown + "')?.innerText.trim()", 8)
     finally:
         p.close()
+
+
+@pytest.mark.parametrize("size", [(412, 915, True), (915, 412, True), (800, 1280, True), (360, 640, True)])
+@pytest.mark.parametrize("path", ["/frame?name=Phone&light=phone", "/a/standby?screen=phone", "/"])
+def test_the_button_of_the_app_covers_nothing(look, path, size):
+    """After a touch the Android app shows "This device" at the top on the right, 8 and 16 from the edges and 44 high. Nothing to press may be under it."""
+    p = look(path, size)
+    p.until("document.readyState === 'complete' && document.body.innerText.trim()")
+    p.js("(e => { for (const t of ['pointerdown', 'pointerup', 'click']) e.dispatchEvent(new PointerEvent(t, {bubbles: true, clientX: innerWidth / 2, clientY: innerHeight / 2})); })(document.elementFromPoint(innerWidth / 2, innerHeight / 2))")
+    time.sleep(.6)
+    under = p.js("(() => { const s = new Set(); for (let x = innerWidth - 150; x <= innerWidth - 16; x += 8) for (let y = 8; y <= 52; y += 6) { const e = document.elementFromPoint(x, y)?.closest('button, a, input, select, [role=button]'); if (e) s.add(e.outerHTML.slice(0, 90)); } return [...s]; })()")
+    assert not under, under
 
 
 def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):

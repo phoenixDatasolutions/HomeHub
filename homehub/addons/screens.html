@@ -32,11 +32,11 @@ $('#allshow').append(...shows('all')); $('#allon').onclick = () => tell({id: 'al
 function card(s) {
   Controls.KINDS[kind(s.id)] = {name: s.name, icon: 'phone', idle: '', light: 'Brightness of ' + s.name, volume: 'Volume of ' + s.name, switches: {follow: 'Follow the room', on: 'Screen on', torch: 'Flashlight'}};
   const c = {name: h('h2'), how: h('p', {class: 'soft', role: 'status'}), pages: h('div', {class: 'shows'}, shows(s.id)), about: h('dl'), box: h('div')};
-  c.eye = eye(s.id); c.open = () => { c.off.hidden = true; c.eye.open(c.sides.includes('back') ? 'back' : c.sides[0]); c.eye.root.scrollIntoView({block: 'center'}); };
+  c.eye = eye(s.id, () => c.name.textContent); c.open = () => { c.off.hidden = true; c.eye.open(c.sides.includes('back') ? 'back' : c.sides[0]); c.eye.root.scrollIntoView({block: 'center'}); };
   c.look = h('button', {hidden: true, onclick: () => { if (c.sides.length) return c.open(); c.off.hidden = false; c.off.scrollIntoView({block: 'center'}); }}, 'Camera');
   /* Only somebody at the device can switch these on. This page says where, and can open that page there. */
   const there = () => h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, setup: true}); toast(`Look at ${c.name.textContent}: it shows the switch now`); })}, 'Show the switch there');
-  c.why = h('p', {role: 'status'}); c.by = h('p', {class: 'soft'}); c.off = h('div', {class: 'eye', hidden: true}, c.why, h('div', {class: 'line'}, there(), h('button', {onclick: () => { c.off.hidden = true; }}, 'Close')), c.by);
+  c.why = h('p', {role: 'status'}); c.by = h('p', {class: 'soft'}, 'By hand: touch the screen of the device and tap \u201cThis device\u201d at the top.'); c.off = h('div', {class: 'eye', hidden: true}, c.why, h('div', {class: 'line'}, there(), h('button', {onclick: () => { c.off.hidden = true; }}, 'Close')), c.by);
   c.walk = h('small'); c.moves = h('div', {class: 'line moves', hidden: true}, h('div', {}, 'Wakes when somebody walks by', c.walk), there());
   c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.eye.root, c.off, c.box, h('div', {class: 'line'}, c.look, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
   c.times = darkTimes(async dark => { await post(api + 'times', {id: s.id, dark}); await load(); });
@@ -47,24 +47,30 @@ function card(s) {
   Controls.mount(c.box, kind(s.id), {size: 'page'}); return c;
 }
 /* The picture of its camera. It runs only while this page is open and says so every few seconds. */
-function eye(id) {
-  let run = 0, side = '', say, sides, cv, tick; const at = api + 'watch';
+const STUCK = {closed: n => `Home Hub is not on the screen of \u201c${n}\u201d right now. Open it there, and the picture comes by itself.`, busy: n => `Another app uses the camera of \u201c${n}\u201d. Close it there, and the picture comes by itself.`, failed: n => `The camera of \u201c${n}\u201d does not start. This page keeps trying.`};
+function eye(id, name) {
+  let run = 0, side = '', say, sides, cv, tick, began = 0, seen = 0, stuck = ''; const at = api + 'watch';
+  /* Never "Starting" for long: after a few seconds it says what is the matter. An old picture does not stay, or it would look live. */
+  const words = () => {
+    const now = performance.now(), live = seen && now - seen < 4000, t = live ? 'Live. The device shows that somebody looks.' : STUCK[stuck] ? STUCK[stuck](name()) : now - Math.max(began, seen) < 6000 ? 'Starting the camera \u2026' : `No picture comes from \u201c${name()}\u201d. Is Home Hub open on its screen, and is it in the Wi-Fi?`;
+    if (say.textContent !== t) say.textContent = t; cv.classList.toggle('shown', !!live);
+  };
   const e = {root: h('div', {class: 'eye', hidden: true}, cv = h('canvas', {role: 'img', 'aria-label': 'Picture of the camera'}), say = h('p', {class: 'soft', role: 'status'}),
     h('div', {class: 'line'}, sides = h('span', {class: 'line'}, ['back', 'front'].map(s => h('button', {'data-side': s, onclick: () => e.open(s)}, s === 'back' ? 'Back camera' : 'Front camera'))), h('button', {onclick: () => e.close()}, 'Close the camera'))),
-    show(all) { for (const b of sides.children) b.hidden = !all.includes(b.dataset.side); if (run % 2 && !all.length) e.close('The camera was switched off at the device.'); },
+    show(all, why, gone) { stuck = why || ''; for (const b of sides.children) b.hidden = !all.includes(b.dataset.side); if (!(run % 2)) return; if (all.length) words(); else e.close(gone || `The camera was switched off at \u201c${name()}\u201d.`); },
     close(why) { if (!(run % 2)) return; run++; clearInterval(tick); e.root.hidden = true; if (why) toast(why); else post(at, {id, side: null}).catch(() => {}); },
     async open(want) {
       run += run % 2 ? 2 : 1; const me = run; side = want; let n = 0; clearInterval(tick);
-      e.root.hidden = false; cv.classList.remove('shown'); cv.width = 4; cv.height = 3; say.textContent = 'Starting the camera \u2026'; mark();
-      const still = async more => { try { side = (await post(at, {id, side, more})).side; mark(); } catch (x) { if (me === run) e.close(x.message); } };
-      tick = setInterval(() => still(true), 4000); await still(false);
+      e.root.hidden = false; cv.width = 4; cv.height = 3; began = performance.now(); seen = 0; stuck = ''; words(); mark();
+      const still = async more => { try { const r = await post(at, {id, side, more}); if (me !== run) return; side = r.side; stuck = r.stuck; mark(); words(); } catch (x) { if (me === run) e.close(x.message); } };
+      let t = 0; tick = setInterval(() => { words(); if (++t % 4 === 0) still(true); }, 1000); await still(false);
       while (me === run) {
         try {
           const r = await fetch(`${api}camera?id=${id}&after=${n}`, {headers: {'X-Hub': '1'}}); if (me !== run) return;
-          if (r.status !== 200) { say.textContent = 'Waiting for the camera \u2026'; n = 0; await new Promise(f => setTimeout(f, 700)); continue; }
+          if (r.status !== 200) { n = 0; await new Promise(f => setTimeout(f, 700)); continue; }
           const b = await createImageBitmap(await r.blob()), turn = +r.headers.get('X-Turn'), over = turn % 180; if (me !== run) return;
-          n = +r.headers.get('X-Number'); cv.width = over ? b.height : b.width; cv.height = over ? b.width : b.height; cv.classList.add('shown');
-          const c = cv.getContext('2d'); c.translate(cv.width / 2, cv.height / 2); c.rotate(turn * Math.PI / 180); c.drawImage(b, -b.width / 2, -b.height / 2); b.close(); say.textContent = 'Live. The device shows that somebody looks.';
+          n = +r.headers.get('X-Number'); cv.width = over ? b.height : b.width; cv.height = over ? b.width : b.height; seen = performance.now(); words();
+          const c = cv.getContext('2d'); c.translate(cv.width / 2, cv.height / 2); c.rotate(turn * Math.PI / 180); c.drawImage(b, -b.width / 2, -b.height / 2); b.close();
         } catch { await new Promise(f => setTimeout(f, 700)); }
       }
     }};
@@ -80,15 +86,14 @@ async function load() {
   for (const s of d.screens) {
     if (!cards.has(s.id)) { const c = card(s); cards.set(s.id, c); $('#list').append(c.root); }
     const c = cards.get(s.id), i = s.state; c.name.textContent = s.name; c.root.classList.toggle('gone', !s.there); c.here.hidden = !s.there;
-    c.how.textContent = !s.there ? 'Not connected. Is it on, and is Home Hub open on it?' : [i.battery != null && `Battery ${i.battery}%`, i.charging && 'charging', i.on === false && 'screen off'].filter(Boolean).join(', ') || 'Connected';
+    c.how.textContent = s.left ? 'It left and is its own hub again. To bring it back, press \u201cAdd a screen\u201d and scan the new code with it.' : !s.there ? 'Not connected. Is it on, and is Home Hub open on it?' : [i.battery != null && `Battery ${i.battery}%`, i.charging && 'charging', i.on === false && 'screen off'].filter(Boolean).join(', ') || 'Connected';
     for (const b of c.pages.children) b.setAttribute('aria-pressed', String(i.page === b.dataset.page));
     Controls.push(kind(s.id), {name: s.name, light: i.light, volume: i.volume, follow: i.follow, on: i.on, torch: i.torch});
-    c.sides = i.eyes || []; const has = i.cameras || c.sides, app = i.version?.endsWith('-test') ? 'Home Hub Test' : 'Home Hub'; c.look.hidden = !has.length; c.eye.show(s.there ? c.sides : []);
+    c.sides = i.eyes || []; const has = i.cameras || c.sides; c.look.hidden = !has.length; c.eye.show(s.there ? c.sides : [], i.stuck, s.left ? `\u201c${s.name}\u201d left and is its own hub again` : !s.there && `\u201c${s.name}\u201d does not answer any more`);
     c.why.textContent = `The camera of \u201c${s.name}\u201d is off. Only somebody at the device can switch it on. The picture then comes here by itself.`;
-    c.by.textContent = `By hand: pull down the notifications there and tap \u201cThis device\u201d under ${app}.`;
     if (!s.there || !has.length) c.off.hidden = true; else if (!c.off.hidden && c.sides.length && !document.hidden) c.open();
     c.moves.hidden = !s.there || !has.length || i.moves == null; c.walk.textContent = i.moves ? 'On. The camera of the device waits while its screen is dark.' : 'Off. Only somebody at the device can switch it on.';
-    c.times.show(s.dark);
+    c.times.show(s.dark); c.times.root.hidden = s.left;
     c.about.replaceChildren(...[['Device', i.model], ['Android', i.android], ['Home Hub', i.version], ['Wi-Fi', i.wifi != null && i.wifi + '%'], ['Camera', s.there && (c.sides.length ? 'Allowed' : has.length ? 'Off' : 'None')], ['Storage used', i.storage != null && i.storage + '%'], ['Warmth', i.warm != null && i.warm + ' \u00b0C']].filter(x => x[1]).flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
     c.about.hidden = !c.about.children.length;
   }

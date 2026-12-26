@@ -53,10 +53,10 @@ class Screens(Addon):
         return time.monotonic() - self.live.get(id, {}).get("seen", -1e9) < GONE
 
     def public(self, s):
-        return {"id": s["id"], "name": s["name"], "dark": s.get("dark"), "there": self.there(s["id"]), "state": self.live.get(s["id"], {}).get("state") or {}}
+        return {"id": s["id"], "name": s["name"], "dark": s.get("dark"), "left": s.get("left", False), "there": self.there(s["id"]), "state": self.live.get(s["id"], {}).get("state") or {}}
 
     def card(self):
-        all = self.known()
+        all = [s for s in self.known() if not s.get("left")]
         if not all:
             return None
         n = sum(self.there(s["id"]) for s in all)
@@ -128,7 +128,7 @@ class Screens(Addon):
         if id == "all" and ("find" in do or "setup" in do):
             raise HubError("Only one at a time")
         with self.change:
-            to = [s for s in self.known() if id in ("all", s["id"])]
+            to = [s for s in self.known() if id == s["id"] or id == "all" and not s.get("left")]
             if not to:
                 raise HubError("There is no such screen", 404)
             on = [s for s in to if self.there(s["id"])]
@@ -195,11 +195,12 @@ class Screens(Addon):
                 side = eye["side"]
             if not eye or eye["side"] != side or eye["until"] < now:
                 live["eye"] = eye = {"side": side, "n": 0, "jpeg": b"", "turn": 0, "last": 0}
+                live["state"].pop("stuck", None)        # that was the last time. The device tells it again
             eye["until"] = now + LOOKS
             if now - eye["last"] > 4:                   # it has not started yet, or a picture was lost on the way
                 eye["last"], live["do"]["camera"] = now, side
                 self.change.notify_all()
-            return {"side": side}
+            return {"side": side, "stuck": live["state"].get("stuck", "")}
 
     @route("GET", "camera")
     def camera(self, req):
@@ -272,6 +273,18 @@ class Screens(Addon):
             live["fresh"] = live["fresh"][-4:] + [{"id": link.number(), "up": link.key(talk, "up"), "down": link.key(talk, "down"), "n": 0}]
             return link.seal(link.key(k, "down"), "down", PATH + "hello", {"yours": b.get("random"), "random": mine, "talk": live["fresh"][-1]["id"]})
 
+    @route("POST", "bye")
+    def bye(self, req):
+        """A screen is its own hub again, or belongs to another one. It has forgotten its key, so it can only come back with a new code."""
+        with self.change:
+            id, live, talk, b = self.heard(req.json(4 * link.LIMIT), "bye")
+            self.joining.pop(id, None)
+            self.live.pop(id, None)
+            self.change.notify_all()
+            if self.one(id):
+                self.edit(id, left=True)
+        return link.seal(talk["down"], "down", PATH + "bye", {"n": b["n"]})
+
     def heard(self, sealed, what):
         """Whose message is this, and is it true and new? The messages and the pictures of a screen are counted apart."""
         look = link.look(sealed)
@@ -295,7 +308,11 @@ class Screens(Addon):
             id, live, talk, b = self.heard(sealed, "wait")
             n = b["n"]
             if id in self.joining:
-                self.keep.set("screens", self.known() + [self.joining.pop(id)])
+                new = self.joining.pop(id)
+                old = next((s for s in self.known() if s.get("left") and s["name"] == new["name"]), None)       # it is back
+                if old and old.get("dark"):
+                    new["dark"] = old["dark"]
+                self.keep.set("screens", [s for s in self.known() if s is not old] + [new])
                 joined = True
             was = (self.there(id), live["state"])
             live["talk"], live["fresh"] = talk, []
@@ -342,5 +359,6 @@ def clean(state):
     for k in ("cameras", "eyes"):                       # which it has, and which the person there allows
         out[k] = [e for e in link.EYES if isinstance(s.get(k), list) and e in s[k]]
     out["cameras"] = out["cameras"] or out["eyes"]      # an older app only tells what is allowed
+    out["stuck"] = s.get("stuck") if s.get("stuck") in link.STUCK else None
     out.update({"page": s.get("page") if s.get("page") in link.PAGES else None, "warm": link.whole(s.get("warm"), -40, 120), "model": link.tidy(s.get("model")), "version": link.tidy(s.get("version")), "android": link.tidy(s.get("android"))})
     return {k: v for k, v in out.items() if v not in (None, "")}

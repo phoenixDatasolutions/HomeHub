@@ -108,7 +108,7 @@ def test_a_screen_joins_shows_its_battery_and_does_what_the_hub_says(main, table
     assert tablet.done == [{"light": 20, "volume": 70, "page": "standby"}]
     tablet.now["battery"] = 79
     ask(main, "set", {"id": "all", "on": False})
-    until(lambda: ask(main, "list", None)[1]["screens"][0]["state"]["battery"] == 79)
+    until(lambda: len(tablet.done) > 1 and ask(main, "list", None)[1]["screens"][0]["state"]["battery"] == 79)
     assert tablet.done[1:] == [{"on": False}], "every order once"
 
 
@@ -404,6 +404,56 @@ def test_the_switches_of_a_device_can_be_shown_but_not_pressed(main, tablet):
         assert ask(main, "set", {"id": id, **wrong})[0] == 400
     assert ask(main, "set", {"id": id, "setup": True})[0] == 200
     until(lambda: tablet.done == [{"setup": True}])
+
+
+def test_a_screen_that_leaves_says_so_at_once(main, tablet, tmp_path):
+    """Somebody made the phone its own hub again, and the page offered its camera for 40 seconds more and waited for a picture for ever."""
+    tablet.now["eyes"] = ["front", "back"]
+    id, s = joined(main, tablet), main.addons["screens"]
+    listed = lambda: ask(main, "list", None)[1]["screens"]
+    ask(main, "times", {"id": id, "dark": ["01:00", "01:01"]})
+    assert ask(main, "watch", {"id": id, "side": "back"})[0] == 200
+    until(lambda: {"camera": "back"} in tablet.done)
+    # Nobody else can say it: not without the key, not with the keys of another message, and not with an old message again.
+    h, talk, up, down = tablet.screen.line
+    assert ask(main, "bye", {"id": id})[0] >= 400
+    assert ask(main, "bye", link.seal(link.number().encode(), "up", PATH + "bye", {"screen": id, "talk": talk, "n": 99}))[0] == 403
+    assert ask(main, "bye", link.seal(up, "up", PATH + "wait", {"screen": id, "talk": talk, "n": 99}))[0] == 403
+    assert listed()[0]["there"] and not listed()[0]["left"]
+    assert tablet.screen.picture(JPEG, "back", 0) is True
+    assert ask(main, "bye", link.seal(up, "up", PATH + "bye", {"screen": id, "talk": talk, "n": 1}))[0] == 403, "a number that was used already"
+    began = time.monotonic()
+    tablet.screen.leave()
+    assert time.monotonic() - began < .5 and tablet.screen.hub is None
+    until(lambda: listed()[0]["left"], 2)
+    assert not listed()[0]["there"] and id not in s.live and s.card() is None
+    assert ask(main, "watch", {"id": id, "side": "back", "more": True})[0] == 409 and ask(main, "set", {"id": id, "on": True})[0] == 409
+    assert ask(main, "set", {"id": "all", "on": True})[0] == 404, "it is not one of all any more"
+    # It comes back with a new code, in its old place and with its times.
+    new = joined(main, tablet)
+    assert new != id and [(x["id"], x["left"], x["dark"]) for x in listed()] == [(new, False, ["01:00", "01:01"])]
+
+
+def test_leaving_works_when_the_main_hub_is_off(main, tablet):
+    joined(main, tablet)
+    main.server.shutdown()
+    main.server.server_close()
+    began = time.monotonic()
+    tablet.screen.leave()
+    assert time.monotonic() - began < .5 and tablet.screen.hub is None and tablet.store.get("hub") is None
+
+
+def test_why_a_camera_gives_no_picture(main, tablet):
+    tablet.now.update(eyes=["back"], stuck="closed")
+    id, s = joined(main, tablet), main.addons["screens"]
+    assert ask(main, "watch", {"id": id, "side": "back"})[1] == {"side": "back", "stuck": ""}, "what was the matter the last time says nothing about now"
+    until(lambda: ask(main, "watch", {"id": id, "side": "back", "more": True})[1] == {"side": "back", "stuck": "closed"}, 2)
+    for wrong in ("<b>", 7, None, ["busy"]):
+        tablet.now["stuck"] = wrong
+        tablet.now["battery"] = tablet.now["battery"] - 1
+        tablet.screen.news()
+        until(lambda: s.live[id]["state"].get("battery") == tablet.now["battery"])
+        assert "stuck" not in s.live[id]["state"]
 
 
 def test_find_it_is_only_for_one(main, tablet):

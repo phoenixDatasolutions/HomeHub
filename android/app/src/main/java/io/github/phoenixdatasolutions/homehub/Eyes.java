@@ -48,6 +48,7 @@ final class Eyes {
     private final ExecutorService post = Executors.newSingleThreadExecutor();
     private volatile String side = "";                  // empty: nobody looks
     private Motion motion;                              // not null: it waits for somebody to walk by
+    volatile String stuck = "";                         // why there is no picture although somebody looks: closed, busy or failed
     private volatile boolean sending;
     private volatile Boolean lamp;                      // null: no flashlight
     private Object turn;                                // changes with each opening, so that a late answer of Android is not mistaken for the current one
@@ -76,7 +77,7 @@ final class Eyes {
     JSONObject about() throws JSONException {
         JSONArray sides = new JSONArray();
         for (String s : new String[]{"front", "back"}) if (find(s) != null) sides.put(s);
-        return new JSONObject().put("allowed", allowed()).put("sides", sides).put("side", side).put("torch", lamp == null ? JSONObject.NULL : lamp);
+        return new JSONObject().put("allowed", allowed()).put("sides", sides).put("side", side).put("stuck", stuck).put("torch", lamp == null ? JSONObject.NULL : lamp);
     }
 
     private <T> T part(String id, CameraCharacteristics.Key<T> key) {
@@ -123,7 +124,7 @@ final class Eyes {
             if (side.equals(want)) return;
             shut();
             String id = find(want);
-            if (id == null || !MainActivity.seen) return;
+            if (id == null || !MainActivity.seen) { stuck = id == null ? "failed" : "closed"; return; }
             side = want;
             sending = false;
             Integer s = part(id, CameraCharacteristics.SENSOR_ORIENTATION);
@@ -141,16 +142,36 @@ final class Eyes {
         try {
             cameras.openCamera(id, new CameraDevice.StateCallback() {
                 @Override public void onOpened(CameraDevice c) { if (turn == mine) { camera = c; begin(mine); } else c.close(); }
-                @Override public void onDisconnected(CameraDevice c) { c.close(); if (turn == mine) shut(); }
-                @Override public void onError(CameraDevice c, int e) { Log.w(HubService.TAG, "The camera stopped: " + e); c.close(); if (turn == mine) shut(); }
+                @Override public void onDisconnected(CameraDevice c) { c.close(); if (turn == mine) fail("busy"); }
+                @Override public void onError(CameraDevice c, int e) { Log.w(HubService.TAG, "The camera stopped: " + e); c.close(); if (turn == mine) fail(e == ERROR_CAMERA_IN_USE || e == ERROR_MAX_CAMERAS_IN_USE ? "busy" : "failed"); }
             }, work);
         } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
             Log.w(HubService.TAG, "The camera cannot be used", e);
-            shut();
+            fail(why(e));
         }
     }
 
-    void close() { work.post(this::shut); }
+    private static String why(Exception e) {
+        int r = e instanceof CameraAccessException ? ((CameraAccessException) e).getReason() : 0;
+        return r == CameraAccessException.CAMERA_IN_USE || r == CameraAccessException.MAX_CAMERAS_IN_USE ? "busy" : "failed";
+    }
+
+    /** No picture. Whoever looks is told why, and the main hub asks again every few seconds. */
+    private void fail(String why) {
+        if (motion == null && !why.equals(stuck)) {
+            stuck = why;
+            post.execute(() -> {
+                try {
+                    Python.getInstance().getModule("phonehub").callAttr("stuck");
+                } catch (RuntimeException e) {
+                    Log.w(HubService.TAG, "The main hub was not told", e);
+                }
+            });
+        }
+        shut();
+    }
+
+    void close() { work.post(() -> { shut(); stuck = ""; }); }
 
     /** Wait for somebody to walk by, or stop that: only while the screen is dark, the window is there, and the person at this device wants it. */
     void guard() {
@@ -208,11 +229,11 @@ final class Eyes {
             if (motion != null && slow() != null) wish.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, slow());
             camera.createCaptureSession(Collections.singletonList(reader.getSurface()), new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession s) { if (turn == mine) { session = s; go(); } }
-                @Override public void onConfigureFailed(CameraCaptureSession s) { if (turn == mine) shut(); }
+                @Override public void onConfigureFailed(CameraCaptureSession s) { if (turn == mine) fail("failed"); }
             }, work);
         } catch (CameraAccessException | RuntimeException e) {
             Log.w(HubService.TAG, "The camera cannot be used", e);
-            shut();
+            fail(why(e));
         }
     }
 
@@ -222,7 +243,7 @@ final class Eyes {
             wish.set(CaptureRequest.FLASH_MODE, side.equals("back") && Boolean.TRUE.equals(lamp) ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
             session.setRepeatingRequest(wish.build(), null, work);
         } catch (CameraAccessException | RuntimeException e) {
-            shut();
+            fail(why(e));
         }
     }
 
@@ -239,6 +260,7 @@ final class Eyes {
             return;
         }
         sending = true;
+        stuck = "";
         String from = side;
         post.execute(() -> {
             boolean more = false;

@@ -45,7 +45,7 @@ class Screen:
         b = self.ask(o["url"], "join", link.key(s, "join", "up"), link.key(s, "join", "down"), {"code": link.name_of(s), "random": mine, "name": name})
         if b.get("yours") != mine:
             raise link.Forged()
-        self.stop()
+        self.part()
         self.offer = None
         k = link.key(s, "for good", str(b["screen"]), mine, str(b["random"])).hex()
         self.store.set("eyes", False)           # its camera has to be allowed for each main hub
@@ -54,10 +54,25 @@ class Screen:
 
     def leave(self):
         """Not a screen any more. Only the key is forgotten."""
-        self.stop()
+        self.part()
         self.offer, self.wrong = None, ""
         self.store.set("eyes", False)
         self.store.set("hub", None)
+
+    def part(self):
+        """Tell the main hub, or it would offer this screen for a while longer. This never waits for it: it may be off."""
+        line = self.line if self.run and self.ok else None
+        self.stop()
+        if line:
+            self.shots += 1
+            threading.Thread(target=self.bye, args=(line, self.shots), daemon=True, name="bye").start()
+
+    def bye(self, line, n):
+        h, talk, up, down = line
+        try:
+            self.ask(h["url"], "bye", up, down, {"screen": h["screen"], "talk": talk, "n": n})
+        except HubError as e:
+            print("The main hub will notice by itself:", e)
 
     # -- staying connected -----------------------------------------------------
     def start(self):

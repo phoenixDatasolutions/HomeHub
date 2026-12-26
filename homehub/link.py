@@ -19,6 +19,7 @@ LIMIT = 16_000                                      # characters in one message
 PICTURE = 600_000                                   # bytes in one picture of a camera
 PAGES = ("frame", "standby", "home")
 EYES = ("front", "back")
+STUCK = ("closed", "busy", "failed")                # why a camera gives no picture: the app is not on the screen, another app has it, or something else
 UNKNOWN = 410                                       # the hub does not know this screen (any more)
 
 

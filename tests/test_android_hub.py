@@ -29,7 +29,7 @@ class Android:
     """Answers like Device.java."""
     def __init__(self):
         self.asked, self.light, self.sound, self.follow, self.on = [], 80, 50, True, True
-        self.allowed, self.side, self.torch = False, "", False
+        self.allowed, self.side, self.torch, self.notes, self.stuck = False, "", False, False, ""
 
     def canHeic(self):
         return False
@@ -47,7 +47,7 @@ class Android:
         elif path == "/app/about":
             return '{"model": "Pretend tablet", "android": "15", "version": "1.2.0", "wifi": 80, "page": "/frame"}'
         elif path == "/app/eyes":
-            return json.dumps({"allowed": self.allowed, "sides": ["front", "back"], "side": self.side, "torch": self.torch})
+            return json.dumps({"allowed": self.allowed, "sides": ["front", "back"], "side": self.side, "stuck": self.stuck, "torch": self.torch})
         elif path == "/app/eyes/open":
             self.side = b["side"]
         elif path == "/app/eyes/close":
@@ -55,7 +55,9 @@ class Android:
         elif path == "/app/torch":
             self.torch = b["on"]
         elif path == "/app/state":
-            return '{"saver": true, "home": false}'
+            return json.dumps({"saver": True, "home": False, "notes": self.notes})
+        elif path == "/app/notes":
+            self.notes = False
         elif path == "/api/tts":
             return '{"error": "This phone has no voice installed"}'
         return "{}"
@@ -470,7 +472,7 @@ def test_the_camera_of_the_tablet(phone, main_hub):
         assert call(role + "role")["eyes"]["refused"] and not call(role + "role")["eyes"]["on"]
         java.allowed = True
         hub.allowed(True)
-        assert call(role + "role")["eyes"] == {"on": True, "sides": ["front", "back"], "watched": False, "torch": False, "refused": False}
+        assert call(role + "role")["eyes"] == {"on": True, "sides": ["front", "back"], "watched": False, "torch": False, "stuck": "", "refused": False}
         until(lambda: state()["eyes"] == ["front", "back"], 4)
         assert hub.picture(jpeg, "back", 90) is False, "nobody looks, so nothing is sent on"
         main("watch", {"id": id, "side": "back"})
@@ -479,12 +481,17 @@ def test_the_camera_of_the_tablet(phone, main_hub):
         assert hub.picture(jpeg, "back", 90) is True and screens.live[id]["eye"]["jpeg"] == jpeg
         main("set", {"id": id, "torch": True})
         until(lambda: java.torch)
+        java.stuck = "busy"             # another app took the camera: Java says that something is new
+        hub.stuck()
+        until(lambda: state().get("stuck") == "busy", 4)
+        java.stuck = ""
         hub.stop_eyes()                 # Stop on the sign
         assert java.side == "" and hub.picture(jpeg, "back", 90) is False and not call(role + "role")["eyes"]["on"]
         until(lambda: state()["eyes"] == [] and "eye" not in screens.live[id], 4)
         call(role + "eyes", {"on": True})
         old = hub.run["server"]
         call(role + "leave", {})
+        until(lambda: screens.one(id).get("left") and id not in screens.live, 4)
         until(lambda: hub.run["server"] is not old and call("/api/home")["cards"])
         assert json.loads((where / "screen.json").read_text()) == {"eyes": False, "hub": None}
         assert not any(b"roomroom" in open(os.path.join(d, f), "rb").read() for base in (where / "hub", main_hub.dir) for d, _, names in os.walk(base) for f in names)
@@ -573,6 +580,27 @@ def test_dark_at_set_times_on_the_phone_itself(phone, browser):
         timers.ring(None)
         hub.run["hub"].device.set("dark", None)
         here.start()
+        java.asked.clear()
+
+
+def test_the_notification_is_asked_for_once(phone, browser):
+    hub, java, where = phone
+    p = browser.page("hub phone upright").go(f"http://127.0.0.1:{PORT}/a/thisphone")
+    try:
+        for button, ask in (("#noteyes", True), ("#noteno", False)):
+            java.notes = True
+            java.asked.clear()
+            p.go(f"http://127.0.0.1:{PORT}/a/thisphone")
+            p.until("!document.querySelector('#notes').hidden")
+            p.no_sideways()
+            assert not any(a == "/app/notes" for a, _ in java.asked), "not before somebody presses a button"
+            p.click(button)
+            until(lambda: ("/app/notes", {"ask": ask}) in java.asked)
+            p.until("document.querySelector('#notes').hidden")
+            assert call("/api/addons/thisphone/state")["notes"] is False
+    finally:
+        p.close()
+        java.notes = False
         java.asked.clear()
 
 

@@ -50,13 +50,14 @@ public class MainActivity extends Activity {
     static volatile boolean seen;                         // is the window on the screen?
     static final String SETUP = "/a/thisphone";
     private String HUB;                                   // this device's own hub
-    static final int PICK = 7, CAMERA = 8, OLDEST = 111;            // the pages need this version of the browser inside Android
+    static final int PICK = 7, CAMERA = 8, NOTES = 9, OLDEST = 111;            // the pages need this version of the browser inside Android
     static final long REST = 5 * 60 * 1000;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private FrameLayout root;
     private WebView web;
     private View video;
     private TextView cover;                               // the dark screen
+    private TextView way;                                 // to the page of this device. It belongs to the app, so no page can press it.
     private LinearLayout sign;                            // over everything while somebody looks through the camera
     private TextView signed;
     private WebChromeClient.CustomViewCallback videoDone;
@@ -125,6 +126,24 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(Math.min(Math.round(440 * m.density), Math.min(m.widthPixels, m.heightPixels) - gap), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         top.topMargin = gap * 3 / 2;
         root.addView(sign, top);
+        way = new TextView(this);
+        way.setText(R.string.device);
+        way.setTextSize(15);
+        way.setTextColor(Color.WHITE);
+        way.setGravity(Gravity.CENTER);
+        way.setPadding(gap * 2 / 3, 0, gap * 2 / 3, 0);
+        way.setFocusable(true);
+        GradientDrawable round = new GradientDrawable();
+        round.setColor(0xF013203A);
+        round.setStroke(2, 0xFF8DB9FF);
+        round.setCornerRadius(gap);
+        way.setBackground(round);
+        way.setOnClickListener(v -> { away(); open(SETUP); });
+        way.setVisibility(View.GONE);
+        FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(44 * m.density), Gravity.TOP | Gravity.END);
+        corner.topMargin = Math.round(8 * m.density);
+        corner.setMarginEnd(Math.round(16 * m.density));
+        root.addView(way, corner);
         HubService.start(this);
         if (b == null) came(getIntent());
         await();
@@ -168,12 +187,29 @@ public class MainActivity extends Activity {
         sign.bringToFront();
     }
 
+    /** After a touch on the photo frame, StandBy or the home page: the way to the switches of this device. The pages of a main hub have no link to them. */
+    private void offerWay() {
+        String url = web == null ? null : web.getUrl();
+        if (url == null || video != null || cover.getVisibility() == View.VISIBLE || sign.getVisibility() == View.VISIBLE || !calm(url) && !"/".equals(Uri.parse(url).getPath())) { away(); return; }
+        way.setVisibility(View.VISIBLE);
+        way.bringToFront();
+        ui.removeCallbacks(hide);
+        ui.postDelayed(hide, 6000);
+    }
+
+    private final Runnable hide = this::away;
+
+    private void away() { ui.removeCallbacks(hide); way.setVisibility(View.GONE); }
+
+    void askForNotes() { if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTES); }
+
     void askForCamera() { requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA); }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] said) {
         super.onRequestPermissionsResult(code, names, said);
-        if (code != CAMERA) return;
         boolean yes = said.length > 0 && said[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == NOTES && yes) HubService.start(this);           // shows its notification again, now for real
+        if (code != CAMERA) return;
         new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("allowed", yes)).start();
     }
 
@@ -259,6 +295,7 @@ public class MainActivity extends Activity {
         getWindow().setAttributes(p);
         cover.setText(d.guards() && d.eyes.allowed() ? getString(R.string.guards) : "");           // the camera is on, so the dark screen says so
         cover.setVisibility(d.lit() ? View.GONE : View.VISIBLE);
+        if (!d.lit()) away();
     }
 
     /** The words on the dark screen move a little now and then: some screens keep a trace of what stands at the same place for hours. */
@@ -285,7 +322,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = SystemClock.elapsedRealtime(); Device.get(this).touched(); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = SystemClock.elapsedRealtime(); Device.get(this).touched(); if (e.getActionMasked() == MotionEvent.ACTION_DOWN) ui.post(this::offerWay); return super.dispatchTouchEvent(e); }
 
     /** The phone went from light to dark, or back. The window stays, so that the music goes on. */
     @Override public void onConfigurationChanged(Configuration c) {
@@ -312,18 +349,15 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
         if (video != null) { videoDone.onCustomViewHidden(); return; }
-        if (web != null && !Device.get(this).there.isEmpty()) {
-            // From a page of the main hub to its home page, from there to the page of this device, and then out.
-            String url = web.getUrl();
-            WebBackForwardList l = web.copyBackForwardList();
-            if (!there(url)) moveTaskToBack(true);
-            else if (l.getCurrentIndex() > 0 && there(l.getItemAtIndex(l.getCurrentIndex() - 1).getUrl())) web.goBack();
-            else open("/".equals(Uri.parse(url).getPath()) ? SETUP : Device.get(this).there + "/");
-            return;
-        }
-        if (web != null && web.canGoBack()) { web.goBack(); return; }
-        if (web != null && web.getUrl() != null && !"/".equals(Uri.parse(web.getUrl()).getPath())) { open("/"); return; }
-        moveTaskToBack(true);
+        String url = web == null ? null : web.getUrl();
+        if (url == null || url.startsWith(HUB + SETUP)) { moveTaskToBack(true); return; }
+        // One page back, but from a home page always to the page of this device, and from there out. So it never goes round in a circle.
+        String hub = there(url) ? Device.get(this).there : HUB;
+        WebBackForwardList l = web.copyBackForwardList();
+        String before = l.getCurrentIndex() > 0 ? l.getItemAtIndex(l.getCurrentIndex() - 1).getUrl() : "";
+        if ("/".equals(Uri.parse(url).getPath())) open(SETUP);
+        else if (before.startsWith(hub + "/")) web.goBack();
+        else open(!there(url) && !Device.get(this).there.isEmpty() ? SETUP : hub + "/");
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {

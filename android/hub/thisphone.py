@@ -76,7 +76,7 @@ class ThisPhone(Addon):
     @route("GET", "state")
     def state(self, req):
         d, url, photos = self.hub.device, self.address(), self.hub.photos()
-        out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "dark": d.get("dark"), "home": d.get("home"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
+        out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "dark": d.get("dark"), "notes": d.get("notes"), "home": d.get("home"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
         if out["shared"] and out["online"]:
             out["code"] = qr_code(url)
         return out
@@ -119,6 +119,8 @@ class ThisPhone(Addon):
             d.set("boot", b["boot"])
         if isinstance(b.get("home"), bool):
             d.ask("/app/home", {"on": b["home"]})
+        if isinstance(b.get("notes"), bool):
+            d.ask("/app/notes", {"ask": b["notes"]})      # True: Android asks the person
         if "dark" in b:
             d.set("dark", day_times(b["dark"]))
             self.times()
@@ -140,7 +142,7 @@ class ThisPhone(Addon):
                 pass
         if not s.offer:
             try:
-                out["moves"] = d.moves()
+                out["moves"], out["notes"] = d.moves(), d.get("notes")
             except HubError:
                 pass
         if s.offer:
