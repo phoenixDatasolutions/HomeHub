@@ -179,12 +179,12 @@ class Photos(PhotoSource):
         req.save_to(raw, MAX_UPLOAD)
         try:
             with Image.open(raw) as im:
+                pic = ImageOps.exif_transpose(im).convert("RGB")        # first: the next lines change what it goes by
                 exif = im.getexif()
                 exif.get_ifd(0x8769)
                 exif.pop(0x8825, None)                  # leave out where the photo was taken
                 exif[274] = 1
                 out = io.BytesIO()
-                pic = ImageOps.exif_transpose(im).convert("RGB")
                 pic.thumbnail((3000, 3000))
                 pic.save(out, "JPEG", quality=90, exif=exif)
         except Exception:

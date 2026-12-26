@@ -244,6 +244,29 @@ def test_photo_folder_with_videos_and_live_photos(web, hub, camera):
     assert len(web("GET", "/api/frame").data["photos"]) == 2 and not any(p.get("live") for p in hub.photos())
 
 
+@pytest.mark.parametrize("held", [1, 3, 6, 8])
+def test_an_added_photo_is_the_right_way_up(web, hub, held):
+    """A phone saves every photo the way its camera sits, and only notes how it was held. Portraits lay on their side."""
+    turn = Image.Transpose
+    im = Image.new("RGB", (600, 800), "blue")
+    im.paste("red", (0, 0, 600, 200))               # red is the sky
+    raw = im if held == 1 else im.transpose({3: turn.ROTATE_180, 6: turn.ROTATE_90, 8: turn.ROTATE_270}[held])
+    note, out = Image.Exif(), io.BytesIO()
+    note[274], note[306] = held, "2024:05:10 12:00:00"
+    note[0x8825] = {1: "N", 2: (52.0, 5.0, 0.0)}
+    raw.save(out, "JPEG", exif=note)
+    assert web("POST", "/api/addons/photos/add", out.getvalue()).status == 200
+    photos = hub.addons["photos"]
+    p = photos.mine(None)[0]
+    kept = photos.found[p["id"]]
+    with Image.open(kept["path"]) as saved:
+        assert saved.size == (600, 800) and saved.getexif().get(274) == 1 and not saved.getexif().get_ifd(0x8825)
+    assert p["ar"] == .75 and time.localtime(kept["taken"])[:3] == (2024, 5, 10)
+    shown = Image.open(io.BytesIO(web("GET", f"/photo/photos/{p['id']}?w=400").data)).convert("RGB")
+    sky, ground = shown.getpixel((shown.width // 2, 5)), shown.getpixel((shown.width // 2, shown.height - 5))
+    assert shown.height > shown.width and sky[0] > 200 > 60 > sky[2] and ground[2] > 200 > 60 > ground[0]
+
+
 def test_iphone_photos_in_heic_format(web, hub, camera, monkeypatch):
     shutil.copy(os.path.join(HERE, "iphone.heic"), camera / "IMG_4.HEIC")
     photos = hub.addons["photos"]

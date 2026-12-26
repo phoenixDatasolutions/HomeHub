@@ -25,6 +25,9 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Fixed
 
+- **Photos you add are the right way up.** Portraits from an iPhone and many other phones lay on their side. Photos that were added before lie as they were saved: remove them and add them again.
+- On a Mac the hub answers at once when you share it with other devices. It could take more than a minute.
+- A quick swipe on the photo frame counts on a slow or busy device too.
 - The front and the back camera could not be switched without stopping first.
 - The pages of StandBy did not follow a finger to the side.
 - When another Home Hub already runs on the phone, the app says so and offers to try again.
