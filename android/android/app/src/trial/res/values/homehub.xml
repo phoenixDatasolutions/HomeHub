@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The test version runs next to the real one. Another name and another colour, so that nobody mixes them up. -->
 <resources>
-    <string name="app_name">Home Hub Test</string>
-    <string name="hub_running">Home Hub Test is running</string>
+    <string name="app_name" translatable="false">Home Hub Test</string>
+    <string name="hub_running" translatable="false">Home Hub Test is running</string>
     <color name="badge">#B4540A</color>
 </resources>

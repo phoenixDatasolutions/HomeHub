@@ -242,7 +242,7 @@ apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
 // THIRD-PARTY-NOTICES.md at the root of the repository, copied into the assets at build time.
 def thirdPartyNoticesDir = layout.buildDirectory.dir('generated/third-party-notices')
 def copyThirdPartyNotices = tasks.register('copyThirdPartyNotices', Copy) {
-    from rootProject.file('../THIRD-PARTY-NOTICES.md')
+    from rootProject.file('../THIRD-PARTY-NOTICES.md'), rootProject.file('../LICENSE')
     into thirdPartyNoticesDir
 }
 android.sourceSets.main.assets.srcDir(thirdPartyNoticesDir)

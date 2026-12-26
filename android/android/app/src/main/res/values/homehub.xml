@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Home Hub</string>
-    <string name="hub_channel">Home Hub is running</string>
-    <string name="hub_running">Home Hub is running</string>
-    <string name="hub_running_more">Tap to open it</string>
-    <string name="hub_stop">Stop the hub</string>
-    <string name="hub_no_setting">This device does not have that setting</string>
+    <string name="app_name" translatable="false">Home Hub</string>
+    <string name="hub_channel" translatable="false">Home Hub is running</string>
+    <string name="hub_running" translatable="false">Home Hub is running</string>
+    <string name="hub_running_more" translatable="false">Tap to open it</string>
+    <string name="hub_stop" translatable="false">Stop the hub</string>
+    <string name="hub_no_setting" translatable="false">This device does not have that setting</string>
     <color name="badge">#1C5DD0</color>
 </resources>
