@@ -88,6 +88,9 @@ class Routines(Addon):
             todo = [i["text"] for i in active["lists"].items("todo") if not i["done"]]
             if todo:
                 out.append("To do: " + ", ".join(todo[:5]) + ".")
+        news = [x["title"].rstrip(". ") for x in self.hub._guard(self, active["news"].items, []) or []] if "news" in active else []
+        if news:
+            out.append("In the news: " + ". ".join(news[:3]) + ".")
         return out
 
     def brief(self):

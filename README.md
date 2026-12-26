@@ -22,6 +22,9 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 - **Calendar** with your own events, the holidays and festivals of 22 countries, and your Google, Apple or Outlook calendar by its link.
 - **World clock** with your own cities, on the home page and the photo frames.
 - **Routines** for morning, evening and good night, with an overview of the day on every photo frame.
+- **Birthdays**: the photo frame says "Happy birthday" and shows that person more often.
+- **File box** to pass files and texts between phones and computers at home.
+- **News** headlines, and a list of the **devices on your network**. Both are off until you switch them on.
 - **Messages** such as "Dinner is ready" on every photo frame, and your own **links** on the home page.
 - **Status:** see at once when a device stops answering, the disk is full or the kiosk phone runs low.
 - **Printer:** send a PDF or picture from any device.

@@ -8,6 +8,7 @@ import socket
 import sys
 import threading
 import time
+import urllib.parse
 import wave
 
 import pytest
@@ -1535,3 +1536,97 @@ def test_immich_people_and_descriptions(hub):
     hub.celebrated = lambda: ["Maya"]
     immich.load()
     assert set(immich.items) == {one + "1", one + "2"} and [b["personIds"] for p, b in asked if b and b.get("personIds")] == [["p1"]]
+
+
+RSS = """<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><link>https://example.com</link>
+<item><title>First &amp;amp; best</title><link>https://example.com/1</link></item><item><title><![CDATA[Second <b>one</b>]]></title><link>javascript:alert(1)</link></item><item><link>https://example.com/3</link></item></channel></rss>"""
+ATOM = """<feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title><entry><title>Hello</title><link href="https://example.com/a"/></entry></feed>"""
+
+
+def test_news(web, hub, monkeypatch):
+    from homehub.addons import news
+    assert not hub.is_on(hub.addons["news"]), "it asks other web sites, so it waits until somebody wants it"
+    assert news.headlines(RSS.encode()) == [{"title": "First & best", "link": "https://example.com/1"}, {"title": "Second one", "link": ""}]
+    assert news.headlines(ATOM.encode()) == [{"title": "Hello", "link": "https://example.com/a"}]
+    for bad in (b"<html><p>", b"{}", b"<rss/>", b'<!DOCTYPE x [<!ENTITY a "aaaa">]><rss><item><title>&a;</title></item></rss>'):
+        with pytest.raises(HubError):
+            news.headlines(bad)
+
+    def fetch(url, **kw):
+        if "gone" in url:
+            raise HubError("No answer")
+        return (ATOM if "atom" in url else RSS).encode()
+    monkeypatch.setattr(sys.modules[type(hub.addons["news"]).__module__], "fetch", fetch)
+    hub.save_addon("news", on=True)
+    api = "/api/addons/news/"
+    assert web("POST", api + "add", {"url": "example.com/atom", "name": "Blog"}).status == 200
+    for bad in ("example.com/atom", "file:///c:/x", "", "https://example.com/gone"):
+        assert web("POST", api + "add", {"url": bad}).status in (400, 502), bad
+    hub.addons["news"].load()
+    d = web("GET", api + "all").data
+    assert [(x["title"], x["of"]) for x in d["items"]] == [("First & best", "BBC World"), ("Hello", "Blog"), ("Second one", "BBC World")]
+    assert "In the news: First & best. Hello. Second one." in hub.addons["routines"].words()
+    assert web("POST", api + "remove", {"id": "first"}).status == 200 and [f["name"] for f in web("GET", api + "all").data["feeds"]] == ["Blog"]
+
+
+def test_file_box(web, hub):
+    api, name = "/api/addons/files/", "Déjà vu #1.html"
+    assert web("POST", api + "add?name=" + urllib.parse.quote("../../" + name), b"<script>alert(1)</script>").status == 200
+    assert web("POST", api + "text", {"text": " https://example.com/x "}).status == 200 and web("POST", api + "text", {"text": " "}).status == 400
+    text, file = web("GET", api + "all").data
+    assert text["text"] == "https://example.com/x" and file["name"].endswith(name) and "/" not in file["name"] and file["size"] == 25
+    r = web("GET", api + "get?id=" + file["id"])
+    assert r.data == b"<script>alert(1)</script>" and r.getheader("Content-Type") == "application/octet-stream" and r.getheader("Content-Disposition").startswith("attachment;")
+    for id in (text["id"], "..", "../hub.json", ""):
+        assert web("GET", api + "get?id=" + urllib.parse.quote(id)).status == 404
+    assert web("POST", api + "add?name=x", b"").status == 413
+    assert web("POST", api + "add?name=x", b"x", {}).status == 403, "other web sites cannot put anything in"
+    assert os.listdir(hub.path("files")) == [file["id"]]
+    for x in (text, file):
+        assert web("POST", api + "remove", {"id": x["id"]}).status == 200
+    assert web("GET", api + "all").data == [] == os.listdir(hub.path("files")) and web("POST", api + "remove", {"id": file["id"]}).status == 404
+
+
+def test_file_box_leaves_room_on_the_disk(web, hub, monkeypatch):
+    import collections
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: collections.namedtuple("u", "total used free")(10 ** 12, 10 ** 12 - 10 ** 9, 10 ** 9))
+    assert web("POST", "/api/addons/files/add?name=x", b"x").status == 400 and os.listdir(hub.path("files")) == []
+
+
+def test_devices_on_the_network(web, hub, monkeypatch):
+    from homehub.addons import network
+    windows = "Interface: 10.0.0.2 --- 0x5\n  Internet Address      Physical Address      Type\n  10.0.0.1              a4-bb-cc-dd-ee-01     dynamic\n  10.0.0.255            ff-ff-ff-ff-ff-ff     static\n  224.0.0.22   01-00-5e-00-00-16   static"
+    mac = "? (10.0.0.1) at a4:bb:cc:d:ee:1 on en0 ifscope [ethernet]\n? (10.0.0.9) at (incomplete) on en0 ifscope [ethernet]"
+    linux = "IP address  HW type  Flags  HW address  Mask  Device\n10.0.0.1  0x1  0x2  a4:bb:cc:dd:ee:01  *  eth0\n10.0.0.7  0x1  0x0  00:00:00:00:00:00  *  eth0"
+    assert network.read_table(windows) == network.read_table(linux) == {"a4:bb:cc:dd:ee:01": "10.0.0.1"} and network.read_table(mac) == {"a4:bb:cc:0d:ee:01": "10.0.0.1"}
+    for away in ("8.8.8.8", "127.0.0.1", "169.254.1.1"):
+        with pytest.raises(HubError):
+            network.neighbours(away)
+
+    n = hub.addons["network"]
+    assert not hub.is_on(n), "it only looks around when somebody wants that"
+    real = sys.modules[type(n).__module__]
+    monkeypatch.setattr(real, "neighbours", lambda own: (_ for _ in ()).throw(HubError("not in a test")))
+    monkeypatch.setattr(real, "called", lambda ip: "printer" if ip.endswith(".1") else "")
+    hub.save_addon("network", on=True)
+    router, phone, now = "a4:bb:cc:dd:ee:01", "a6:bb:cc:dd:ee:02", time.time()
+    n.look({router: "10.0.0.1"}, now - 7200)
+    assert not n.card()["urgent"], "what is there at the first look is not new"
+    n.look({phone: "10.0.0.12"}, now)
+    api = "/api/addons/network/"
+    d = web("GET", api + "all").data["devices"]
+    assert [(x["label"], x["new"], x["here"]) for x in d] == [("Phone or tablet 12", True, True), ("printer", False, False)] and n.card()["urgent"]
+    assert web("POST", api + "name", {"id": phone, "name": " My  phone "}).status == 200 and not n.card()["urgent"]
+    n.look({phone: "10.0.0.13"}, now)
+    assert [(x["label"], x["ip"]) for x in web("GET", api + "all").data["devices"]][0] == ("My phone", "10.0.0.13")
+    assert web("POST", api + "forget", {"id": router}).status == 200 and web("POST", api + "forget", {"id": router}).status == 404
+
+
+def test_internet_speed(web, hub, monkeypatch):
+    status = hub.addons["status"]
+    monkeypatch.setattr(sys.modules[type(status).__module__], "measure", lambda: {"at": 1, "wait": 9, "down": 93.4, "up": 41.0})
+    assert web("GET", "/api/addons/status/all").data["speeds"] == []
+    assert web("POST", "/api/addons/status/speed", {}).data["down"] == 93.4
+    assert [s["up"] for s in web("GET", "/api/addons/status/all").data["speeds"]] == [41.0]
+    with status.measuring:
+        assert web("POST", "/api/addons/status/speed", {}).status == 400

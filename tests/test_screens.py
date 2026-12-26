@@ -20,7 +20,7 @@ from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
 PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "routines": "/a/routines", "messages": "/a/messages", "links": "/a/links",
-         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer"}
+         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer", "news": "/a/news", "files": "/a/files", "network": "/a/network"}
 
 
 def scene(w, h, n):
@@ -58,6 +58,15 @@ def place(tmp_path_factory):
     printer = hub.addons["printer"]
     printer.start = lambda: setattr(printer, "jobs", [{"name": "Tickets.pdf", "copies": 2, "state": "sent", "error": ""}])       # its page needs no real printer
     hub.save_addon("printer", on=True)
+    news, net = hub.addons["news"], hub.addons["network"]
+    news.start = lambda: vars(news).update(wrong={}, run=None, found={"first": [{"title": f"A headline that is long enough to need a second line on a phone, number {n}", "link": "https://example.com"} for n in range(5)]})
+    net.start = lambda: vars(net).update(lock=threading.RLock(), run=None, wrong="")
+    net.data.set("devices", {f"a4:bb:cc:dd:ee:0{n}": {"first": 1, "seen": time.time() - n * 3600, "ip": f"10.0.0.{n + 1}", "name": name, "called": "", "new": n == 2} for n, name in enumerate(["Router", "Television", ""])})
+    for a in (news, net):
+        hub.save_addon(a.id, on=True)
+    files = hub.addons["files"]
+    files.data.set("items", [{"id": "a", "text": "https://example.com/a-recipe", "at": 1}, {"id": "b", "name": "Holiday plan with a rather long name for a small phone.pdf", "size": 48_000_000, "at": 1}])
+    hub.addons["status"].data.set("speeds", [{"at": 1, "wait": 9, "down": 93.4, "up": 41}])
     for i, size in enumerate([(1600, 1000), (900, 1400), (1500, 1100), (1000, 1500), (1700, 1000), (900, 1300)]):
         path = f"{hub.dir}/photo.jpg"
         with open(path, "wb") as f:
@@ -548,6 +557,42 @@ def test_a_birthday_and_a_caption_on_the_photo_frame(look, place):
         agenda.data["own"] = [o for o in agenda.data["own"] if o["title"] != "Maya"]
 
 
+def test_a_text_and_a_file_through_the_box(look, place):
+    files, before = place.addons["files"], place.addons["files"].items()
+    a, b = look("/a/files", "computer"), look("/a/files", "small phone")
+    try:
+        a.until("document.querySelectorAll('#box li').length === 2")
+        a.js("(() => { document.querySelector('#text textarea').value = 'The door code is on the fridge'; document.querySelector('#text button').click(); })()")
+        b.until("document.querySelector('#box li p')?.innerText === 'The door code is on the fridge'")
+        a.js("(() => { const d = new DataTransfer(); d.items.add(new File(['hello'], 'Straße #1.txt')); const f = document.querySelector('#files'); f.files = d.files; f.dispatchEvent(new Event('change')); })()")
+        b.until("document.querySelector('#box a.button')?.download === 'Straße #1.txt'")
+        assert b.js("fetch(document.querySelector('#box a.button').href).then(r => r.text())") == "hello"
+        b.no_sideways()
+        b.shot("the file box on a phone")
+    finally:
+        for x in files.items():
+            if x not in before and "name" in x:
+                os.remove(files.file(x["id"]))
+        files.data.set("items", before)
+
+
+def test_the_menu_is_about_the_photo_that_is_on_the_screen(look, place):
+    """The next photo is on its way at the moment somebody opens the menu."""
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": "cinema"})
+    p = look("/frame", "tablet")
+    try:
+        p.until("document.querySelectorAll('.scene.on').length === 1")
+        for _ in range(3):
+            old = p.js("document.querySelector('.scene:last-child [data-id]').dataset.id")
+            place.emit("step", {"by": 1})
+            p.js("document.body.classList.contains('menu') || document.querySelector('#shade').click()")
+            p.until(f"document.querySelectorAll('.scene').length === 1 && document.querySelector('.scene [data-id]').dataset.id !== '{old}'")
+            assert p.js("document.querySelectorAll('.scene .aimed').length") == 1
+    finally:
+        place.save_hub_settings({"look": before})
+
+
 def test_write_a_caption_on_the_photos_page(look, place):
     p = look("/a/photos", "small phone")
     try:
@@ -600,7 +645,7 @@ def test_hide_a_photo_on_the_frame(look, place, style, size):
     try:
         p.until("document.querySelector('.scene.on [data-id]')")
         p.js("(() => { const t = document.querySelector('.scene:last-child [data-id]').getBoundingClientRect(); const x = Math.max(2, Math.min(innerWidth - 2, t.x + t.width / 2)), y = t.y + t.height / 3; document.querySelector('#shade').dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: x, clientY: y})); })()")
-        p.until("document.querySelector('.tile.aimed') && !document.querySelector('#this').hidden")
+        p.until("document.querySelectorAll('.scene').length === 1 && document.querySelector('.tile.aimed') && !document.querySelector('#this').hidden")
         id = p.js("document.querySelector('.tile.aimed').dataset.id")
         assert p.js("document.querySelectorAll('.aimed').length === 1 && getComputedStyle(document.querySelector('.aimed'), '::after').borderTopWidth === '5px'"), "one can see which photo it is about"
         p.click("#like")
