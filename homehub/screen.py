@@ -151,6 +151,15 @@ class Screen:
         line = self.line
         if not self.ok or not line or len(jpeg) > link.PICTURE:
             return False
+        try:
+            return self.show(line, jpeg, side, turn)
+        except HubError as e:
+            newer = self.line
+            if e.code != 409 or not newer or newer is line:
+                raise
+            return self.show(newer, jpeg, side, turn)       # just now a new connection took over, and this picture still had the keys of the old one
+
+    def show(self, line, jpeg, side, turn):
         h, talk, up, down = line
         self.shots += 1
         n = self.shots

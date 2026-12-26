@@ -45,7 +45,7 @@ class Android:
         elif path == "/api/volume":
             self.sound = b["value"]
         elif path == "/app/about":
-            return '{"model": "Pretend tablet", "android": "15", "version": "1.2.0", "wifi": 80, "page": "/frame"}'
+            return '{"model": "Pretend tablet", "android": "15", "version": "1.2.0", "wifi": 80, "page": "/frame", "front": true}'
         elif path == "/app/eyes":
             return json.dumps({"allowed": self.allowed, "sides": ["front", "back"], "side": self.side, "stuck": self.stuck, "torch": self.torch})
         elif path == "/app/eyes/open":
@@ -458,7 +458,7 @@ def test_the_camera_of_the_tablet(phone, main_hub):
         with pytest.raises(urllib.error.HTTPError):
             main("watch", {"id": id, "side": "back"})
         assert refused(role + "eyes", {"on": True}, {"X-Hub": "1", "Origin": main_hub.url}) == 403, "a page of the main hub cannot switch it on"
-        until(lambda: state().get("cameras") == ["front", "back"] and state().get("moves") is False)
+        until(lambda: state().get("cameras") == ["front", "back"] and state().get("moves") is False and state().get("front") is True)
         java.asked.clear()
         main("set", {"id": id, "setup": True})
         until(lambda: any(a == "/api/url" for a, _ in java.asked))

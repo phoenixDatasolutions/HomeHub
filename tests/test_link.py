@@ -448,12 +448,44 @@ def test_why_a_camera_gives_no_picture(main, tablet):
     id, s = joined(main, tablet), main.addons["screens"]
     assert ask(main, "watch", {"id": id, "side": "back"})[1] == {"side": "back", "stuck": ""}, "what was the matter the last time says nothing about now"
     until(lambda: ask(main, "watch", {"id": id, "side": "back", "more": True})[1] == {"side": "back", "stuck": "closed"}, 2)
+    # The app is on the screen again: the camera is asked for at once, and not only with the next question of the page.
+    until(lambda: {"camera": "back"} in tablet.done)
+    tablet.done.clear()
+    s.live[id]["eye"]["last"] = time.monotonic()
+    tablet.now["stuck"] = ""
+    tablet.screen.news()
+    until(lambda: {"camera": "back"} in tablet.done, 2)
+    until(lambda: s.live[id]["sent"] is None)       # it has said that the order arrived
+    tablet.done.clear()
+    tablet.screen.news()
+    time.sleep(.5)
+    assert tablet.done == [], "only once"
     for wrong in ("<b>", 7, None, ["busy"]):
         tablet.now["stuck"] = wrong
         tablet.now["battery"] = tablet.now["battery"] - 1
         tablet.screen.news()
         until(lambda: s.live[id]["state"].get("battery") == tablet.now["battery"])
         assert "stuck" not in s.live[id]["state"]
+
+
+def test_a_picture_during_a_new_connection(main, tablet, monkeypatch):
+    """The picture was refused, and the camera stopped for some seconds."""
+    tablet.now["eyes"] = ["back"]
+    id, s = joined(main, tablet), main.addons["screens"]
+    ask(main, "watch", {"id": id, "side": "back"})
+    until(lambda: {"camera": "back"} in tablet.done and s.live[id]["sent"] is None)
+    real, tries = tablet.screen.ask, []
+
+    def slow(url, what, *rest):
+        if what == "picture":
+            tries.append(what)
+            if len(tries) == 1:
+                old = s.live[id]["talk"]
+                tablet.screen.news()
+                until(lambda: s.live[id]["talk"] is not old)
+        return real(url, what, *rest)
+    monkeypatch.setattr(tablet.screen, "ask", slow)
+    assert tablet.screen.picture(JPEG, "back", 0) is True and len(tries) == 2 and s.live[id]["eye"]["jpeg"] == JPEG
 
 
 def test_find_it_is_only_for_one(main, tablet):

@@ -213,13 +213,13 @@ public class MainActivity extends Activity {
         new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("allowed", yes)).start();
     }
 
-    @Override protected void onStart() { super.onStart(); seen = true; Device.get(this).eyes.guard(); }
+    @Override protected void onStart() { super.onStart(); seen = true; Device.get(this).eyes.guard(); Device.get(this).eyes.back(); }
 
     @Override protected void onStop() {
         super.onStop();
         if (now != this) return;
         seen = false;
-        Device.get(this).eyes.close();          // never while the sign cannot be seen
+        Device.get(this).eyes.hidden();         // never while the sign cannot be seen
     }
 
     /** The photo frame or StandBy, here or on the main hub. */

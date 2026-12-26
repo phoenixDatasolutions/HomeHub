@@ -327,6 +327,9 @@ class Screens(Addon):
             if live.get("eye") and live["eye"]["side"] not in live["state"]["eyes"]:
                 live.pop("eye")                         # switched off at the device
                 self.change.notify_all()
+            eye = live.get("eye")
+            if eye and eye["until"] > live["seen"] and was[1].get("stuck") and not live["state"].get("stuck"):
+                eye["last"], live["do"]["camera"] = live["seen"], eye["side"]           # somebody still looks, and it can start again
             news = was != (True, live["state"])
         if joined:
             self.hub.emit("joined", {"id": id, "name": self.one(id)["name"]})
@@ -355,7 +358,7 @@ def clean(state):
     """What a screen says about itself. Only what is expected, and nothing that could surprise a page."""
     s = state if isinstance(state, dict) else {}
     out = {k: link.whole(s.get(k)) for k in ("battery", "light", "volume", "wifi", "storage")}
-    out.update({k: s[k] if isinstance(s.get(k), bool) else None for k in ("charging", "follow", "on", "watched", "torch", "moves")})
+    out.update({k: s[k] if isinstance(s.get(k), bool) else None for k in ("charging", "follow", "on", "watched", "torch", "moves", "front")})
     for k in ("cameras", "eyes"):                       # which it has, and which the person there allows
         out[k] = [e for e in link.EYES if isinstance(s.get(k), list) and e in s[k]]
     out["cameras"] = out["cameras"] or out["eyes"]      # an older app only tells what is allowed

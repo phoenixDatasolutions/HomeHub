@@ -31,14 +31,14 @@ $('#allshow').append(...shows('all')); $('#allon').onclick = () => tell({id: 'al
 
 function card(s) {
   Controls.KINDS[kind(s.id)] = {name: s.name, icon: 'phone', idle: '', light: 'Brightness of ' + s.name, volume: 'Volume of ' + s.name, switches: {follow: 'Follow the room', on: 'Screen on', torch: 'Flashlight'}};
-  const c = {name: h('h2'), how: h('p', {class: 'soft', role: 'status'}), pages: h('div', {class: 'shows'}, shows(s.id)), about: h('dl'), box: h('div')};
+  const c = {name: h('h2'), how: h('p', {class: 'soft', role: 'status'}), pages: h('div', {class: 'shows'}, shows(s.id)), about: h('dl'), box: h('div'), behind: h('p', {role: 'status', hidden: true})};
   c.eye = eye(s.id, () => c.name.textContent); c.open = () => { c.off.hidden = true; c.eye.open(c.sides.includes('back') ? 'back' : c.sides[0]); c.eye.root.scrollIntoView({block: 'center'}); };
   c.look = h('button', {hidden: true, onclick: () => { if (c.sides.length) return c.open(); c.off.hidden = false; c.off.scrollIntoView({block: 'center'}); }}, 'Camera');
   /* Only somebody at the device can switch these on. This page says where, and can open that page there. */
   const there = () => h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, setup: true}); toast(`Look at ${c.name.textContent}: it shows the switch now`); })}, 'Show the switch there');
   c.why = h('p', {role: 'status'}); c.by = h('p', {class: 'soft'}, 'By hand: touch the screen of the device and tap \u201cThis device\u201d at the top.'); c.off = h('div', {class: 'eye', hidden: true}, c.why, h('div', {class: 'line'}, there(), h('button', {onclick: () => { c.off.hidden = true; }}, 'Close')), c.by);
   c.walk = h('small'); c.moves = h('div', {class: 'line moves', hidden: true}, h('div', {}, 'Wakes when somebody walks by', c.walk), there());
-  c.here = h('div', {style: 'display:grid;gap:16px'}, c.pages, c.eye.root, c.off, c.box, h('div', {class: 'line'}, c.look, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
+  c.here = h('div', {style: 'display:grid;gap:16px'}, c.behind, c.pages, c.eye.root, c.off, c.box, h('div', {class: 'line'}, c.look, h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, find: true}); toast('It makes a sound now'); })}, 'Find it'), h('button', {onclick: act(async () => { await post(api + 'set', {id: s.id, reload: true}); toast('It loads its page again'); })}, 'Load again')));
   c.times = darkTimes(async dark => { await post(api + 'times', {id: s.id, dark}); await load(); });
   c.root = h('section', {class: 'card', 'data-screen': s.id}, h('div', {class: 'who'}, h('span', {class: 'round'}, icon('phone')), h('div', {}, c.name, c.how)), c.here, c.times.root, c.moves,
     h('details', {}, h('summary', {}, 'About this device'), c.about, h('div', {class: 'line'},
@@ -57,7 +57,7 @@ function eye(id, name) {
   };
   const e = {root: h('div', {class: 'eye', hidden: true}, cv = h('canvas', {role: 'img', 'aria-label': 'Picture of the camera'}), say = h('p', {class: 'soft', role: 'status'}),
     h('div', {class: 'line'}, sides = h('span', {class: 'line'}, ['back', 'front'].map(s => h('button', {'data-side': s, onclick: () => e.open(s)}, s === 'back' ? 'Back camera' : 'Front camera'))), h('button', {onclick: () => e.close()}, 'Close the camera'))),
-    show(all, why, gone) { stuck = why || ''; for (const b of sides.children) b.hidden = !all.includes(b.dataset.side); if (!(run % 2)) return; if (all.length) words(); else e.close(gone || `The camera was switched off at \u201c${name()}\u201d.`); },
+    show(all, why, gone) { if (stuck && !why) began = performance.now(); stuck = why || ''; for (const b of sides.children) b.hidden = !all.includes(b.dataset.side); if (!(run % 2)) return; if (all.length) words(); else e.close(gone || `The camera was switched off at \u201c${name()}\u201d.`); },
     close(why) { if (!(run % 2)) return; run++; clearInterval(tick); e.root.hidden = true; if (why) toast(why); else post(at, {id, side: null}).catch(() => {}); },
     async open(want) {
       run += run % 2 ? 2 : 1; const me = run; side = want; let n = 0; clearInterval(tick);
@@ -87,6 +87,7 @@ async function load() {
     if (!cards.has(s.id)) { const c = card(s); cards.set(s.id, c); $('#list').append(c.root); }
     const c = cards.get(s.id), i = s.state; c.name.textContent = s.name; c.root.classList.toggle('gone', !s.there); c.here.hidden = !s.there;
     c.how.textContent = s.left ? 'It left and is its own hub again. To bring it back, press \u201cAdd a screen\u201d and scan the new code with it.' : !s.there ? 'Not connected. Is it on, and is Home Hub open on it?' : [i.battery != null && `Battery ${i.battery}%`, i.charging && 'charging', i.on === false && 'screen off'].filter(Boolean).join(', ') || 'Connected';
+    c.behind.hidden = i.front !== false; c.behind.textContent = `\u201c${s.name}\u201d shows another app right now. Open ${i.version?.endsWith('-test') ? 'Home Hub Test' : 'Home Hub'} there: only then the brightness, the pages and the camera work.`;
     for (const b of c.pages.children) b.setAttribute('aria-pressed', String(i.page === b.dataset.page));
     Controls.push(kind(s.id), {name: s.name, light: i.light, volume: i.volume, follow: i.follow, on: i.on, torch: i.torch});
     c.sides = i.eyes || []; const has = i.cameras || c.sides; c.look.hidden = !has.length; c.eye.show(s.there ? c.sides : [], i.stuck, s.left ? `\u201c${s.name}\u201d left and is its own hub again` : !s.there && `\u201c${s.name}\u201d does not answer any more`);

@@ -97,7 +97,7 @@ class Device:
         page = {"/frame": "frame", "/a/standby": "standby", "/": "home"}.get(more.get("page"))
         return {"battery": part("battery").get("level"), "charging": part("battery").get("charging"), "warm": part("battery").get("temperature"), "light": part("screen").get("brightness"),
                 "on": part("screen").get("on"), "volume": part("audio").get("volume"), "follow": part("autoBrightness").get("enabled"), "storage": part("storage").get("usedPercent"),
-                "page": page, "cameras": eyes["sides"], "eyes": eyes["sides"] if eyes["on"] else [], "moves": self.moves()["on"], "watched": eyes["watched"], "stuck": eyes["stuck"], "torch": eyes["torch"], **{k: more.get(k) for k in ("wifi", "model", "android", "version")}}
+                "page": page, "cameras": eyes["sides"], "eyes": eyes["sides"] if eyes["on"] else [], "moves": self.moves()["on"], "watched": eyes["watched"], "stuck": eyes["stuck"], "torch": eyes["torch"], **{k: more.get(k) for k in ("wifi", "model", "android", "version", "front")}}
 
     def obey(self, orders):
         from homehub.addon import HubError
@@ -226,7 +226,7 @@ def picture(jpeg, side, turn):
 
 
 def stuck():
-    """The camera could not start, or another app took it. The main hub says so to whoever looks."""
+    """The camera could not start, or this app came to the front or went behind another one. The main hub says so to whoever looks."""
     run["hub"].device.screen.news()
 
 

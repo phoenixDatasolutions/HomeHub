@@ -199,7 +199,7 @@ public class Device implements SensorEventListener {
     @SuppressWarnings("deprecation")
     private JSONObject about() throws Exception {
         String made = Build.MANUFACTURER, model = Build.MODEL, page = MainActivity.at;
-        JSONObject out = new JSONObject().put("model", model.toLowerCase(Locale.ROOT).startsWith(made.toLowerCase(Locale.ROOT)) ? model : made + " " + model).put("android", Build.VERSION.RELEASE)
+        JSONObject out = new JSONObject().put("front", MainActivity.seen).put("model", model.toLowerCase(Locale.ROOT).startsWith(made.toLowerCase(Locale.ROOT)) ? model : made + " " + model).put("android", Build.VERSION.RELEASE)
                 .put("version", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
         if (!there.isEmpty() && page.startsWith(there + "/")) out.put("page", Uri.parse(page).getPath());
         WifiInfo w = ((WifiManager) c.getSystemService(Context.WIFI_SERVICE)).getConnectionInfo();

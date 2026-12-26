@@ -158,18 +158,39 @@ final class Eyes {
 
     /** No picture. Whoever looks is told why, and the main hub asks again every few seconds. */
     private void fail(String why) {
-        if (motion == null && !why.equals(stuck)) {
-            stuck = why;
-            post.execute(() -> {
-                try {
-                    Python.getInstance().getModule("phonehub").callAttr("stuck");
-                } catch (RuntimeException e) {
-                    Log.w(HubService.TAG, "The main hub was not told", e);
-                }
-            });
-        }
+        if (motion == null) tell(why);
         shut();
     }
+
+    private void tell(String why) {
+        if (why.equals(stuck)) return;
+        stuck = why;
+        news();
+    }
+
+    /** Something is new for the main hub: why there is no picture, or whether this app is on the screen. */
+    private void news() {
+        if (HubService.ready) post.execute(() -> {
+            try {
+                Python.getInstance().getModule("phonehub").callAttr("stuck");
+            } catch (RuntimeException e) {
+                Log.w(HubService.TAG, "The main hub was not told", e);
+            }
+        });
+    }
+
+    /** The window is not on the screen any more, and nobody could see the sign. */
+    void hidden() {
+        work.post(() -> {
+            boolean was = !side.isEmpty();
+            shut();
+            stuck = was ? "closed" : "";
+            news();
+        });
+    }
+
+    /** The window is back. Whoever still looks gets the picture now and not only when the main hub asks the next time. Android allows the camera a moment after the window is there. */
+    void back() { work.postDelayed(() -> { if (!MainActivity.seen) return; if (side.isEmpty()) stuck = ""; news(); }, 700); }
 
     void close() { work.post(() -> { shut(); stuck = ""; }); }
 

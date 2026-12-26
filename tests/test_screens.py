@@ -809,6 +809,25 @@ def test_the_camera_on_the_page_of_the_screens(look, place, tablets, size):
 
 
 @pytest.mark.parametrize("size", ["small phone", "computer"])
+def test_the_page_says_that_another_app_is_in_front(look, place, tablets, size):
+    """The slider moved and the phone did not change: another app was in front, and nothing said so."""
+    t, first = tablets[0], "[data-screen='" + tablets[0].id + "'] "
+    p = look("/a/screens", size)
+    p.until("document.querySelectorAll('#list .card').length === 2")
+    note = "[...document.querySelectorAll(\"" + first + "p\")].find(e => e.textContent.includes('shows another app'))"
+    assert p.js(note + ".hidden"), "an older app says nothing about it"
+    t.now.update(front=False, version="1.2.0-test")
+    t.screen.news()
+    p.until(f"!{note}.hidden")
+    assert "Kitchen tablet" in p.js(note + ".innerText") and "Open Home Hub Test there" in p.js(note + ".innerText")
+    p.no_sideways()
+    p.shot(f"another app is in front {size}")
+    t.now.update(front=True)
+    t.screen.news()
+    p.until(note + ".hidden")
+
+
+@pytest.mark.parametrize("size", ["small phone", "computer"])
 def test_the_page_says_why_there_is_no_picture(look, place, tablets, size):
     """It stayed at "Starting the camera" for ever, and nobody knew why."""
     import io
