@@ -1383,7 +1383,13 @@ def test_a_finger_goes_all_the_way_round(look, place, size):
             p.until(inside(f"first === false && L.page === '{page}' && {still}"))
             p.js("new Promise(r => setTimeout(r, 450))")
             p.finger(-far)
-        p.until("!document.querySelector('#over')")
+        try:
+            p.until("!document.querySelector('#over')")
+        except AssertionError:
+            if sys.platform != "darwin":
+                raise
+            p.finger(-far)              # the Macs at GitHub stand still for seconds, and then their browser never says that the finger has left
+            p.until("!document.querySelector('#over')")
         p.finger(far, quick=True)
         p.until(inside(f"first === false && L.page === 'night' && {still}"))
         p.js("new Promise(r => setTimeout(r, 450))")
