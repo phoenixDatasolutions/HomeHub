@@ -33,7 +33,7 @@ def versions():
 
 
 def page():
-    every, out = versions(), []
+    every, out = [v for v in versions() if re.fullmatch(r"\d{1,2} \w+ \d{4}", v[1])], []         # one without a date is not published yet
     for i, (n, day, groups) in enumerate(every):
         files, app = f"{REPO}/releases/download/v{n}", n == TEST_APP or tuple(map(int, n.split("."))) > tuple(map(int, TEST_APP.split(".")))
         changes = "".join(f"<h3>{h}</h3><ul>{''.join(f'<li>{text(x)}</li>' for x in lines)}</ul>" for h, lines in groups if lines)

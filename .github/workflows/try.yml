@@ -2,8 +2,10 @@
 # the key of the releases is only given to version tags and the branch android. Whoever has it signs the file, and only when the update works.
 name: try
 on:
+  pull_request:
+    paths: ["android/**", "homehub/**", ".github/workflows/try.yml"]
   push:
-    branches: ["next-*"]
+    branches: [main, "next-*"]
     paths: ["android/**", "homehub/**", ".github/workflows/try.yml"]
 permissions:
   contents: read

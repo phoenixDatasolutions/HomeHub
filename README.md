@@ -10,19 +10,21 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 
 ## What it does
 
-- **Photo frame** that shows every photo whole, or fills the screen if you like that better. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. The clock takes its colour from the photo and changes corners to spare the screen.
+- **Photo frame** that shows every photo whole, or fills the screen if you like that better. Photos of the same moment are put side by side, and there are four styles: side by side, moving film, cinema and gallery. Swipe up or down for another style, and to the side for StandBy. The clock takes its colour from the photo and changes corners to spare the screen.
 - **On this day:** photos from this day in earlier years come by more often, with how long ago it was. Screenshots are left out. Nothing is ever deleted.
-- **Music** from your own songs, internet radio, a search in YouTube Music with playlists, favourites and similar songs, or a pasted Spotify or YouTube link. Every source is on the music page, with its switch and all it needs. Pick a song on your phone, hear it on the hub.
+- **Music** from your own songs, internet radio, a search in YouTube Music with playlists, favourites and similar songs, or a pasted Spotify or YouTube link. Your own songs are sorted by folder and artist. Every source is on the music page, with its switch and all it needs. Pick a song on your phone, hear it on the hub.
 - **The same controls everywhere:** a tile for the music, the photos, the kiosk phone and the timers on the home page, with play, pause, volume and brightness right on it. Tap it for more. A change on one screen shows on the others. The photos dim at night by themselves.
 - **Photos** from a folder, also iPhone photos, videos and Live Photos, from [Immich](https://immich.app), or sent from any phone at home.
-- **Timers, alarms, lists and weather** for the whole house.
+- **Timers, alarms, lists and weather** for the whole house. Timers you named and things you bought before come back with one tap.
+- **Camera:** see what the camera of the Android hub sees, from the home page. It is off until you switch it on at that device, which shows a sign while somebody looks.
+- **Home Assistant:** the Android hub appears there with its sensors and buttons, through MQTT. Off until you switch it on.
 - **StandBy**, a bedside screen for a phone on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap, a hand or a bump. It can wake you with a sunrise: the screen slowly gets light before the alarm.
 - **Calendar** with your own events, the holidays and festivals of 22 countries, and your Google, Apple or Outlook calendar by its link.
 - **World clock** with your own cities, on the home page and the photo frames.
 - **Messages** such as "Dinner is ready" on every photo frame, and your own **links** on the home page.
 - **Status:** see at once when a device stops answering, the disk is full or the kiosk phone runs low.
 - **Printer:** send a PDF or picture from any device.
-- **Kiosk phone:** control an Android screen that runs [FreeKiosk](https://github.com/RushB-fr/freekiosk). Its light sensor can keep the photos bright while the lamps are on.
+- **Kiosk phone:** when the hub runs on a computer, control an Android screen that runs [FreeKiosk](https://github.com/RushB-fr/freekiosk). Its light sensor can keep the photos bright while the lamps are on.
 
 The photo frame and the music player are the core. The photo and music sources and everything else are add-ons: switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
 
@@ -32,15 +34,13 @@ The photo frame and the music player are the core. The photo and music sources a
 
 ## Get it
 
-Install it on a computer that is usually on. Every other screen only needs a browser.
+Install it on a computer that is usually on, or use one spare Android phone or tablet as the hub and the screen in one. Every other screen only needs a browser.
+
+> This page describes version 1.2.0, which is nearly ready. Until it is published, the two downloads below give you version 1.0.0. With 1.2.0 come an app for Mac (Apple and Intel chips) and a download for Linux (PC and ARM, such as a Raspberry Pi) that need nothing else.
 
 **Windows 10 and 11:** [download HomeHub-windows.zip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-windows.zip), extract it, and double-click **Start Home Hub**. There is nothing else to install. The file is not signed, so Windows may warn you: choose More info, then Run anyway.
 
-**Mac**, macOS 11 or newer: download it for an [Apple chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-apple.dmg) or an [Intel chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-intel.dmg), and drag Home Hub into Applications. The app is not registered with Apple, so the first time choose Open Anyway in System Settings, Privacy & Security.
-
-**Linux**, 64-bit: download it for a [PC](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-x64.tar.gz) or for [ARM](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-arm64.tar.gz), extract it and run `./start-home-hub`.
-
-**From the source**, with [Python](https://www.python.org/downloads/) 3.10 or newer:
+**Mac and Linux**, with [Python](https://www.python.org/downloads/) 3.10 or newer. This gives you version 1.2.0 already:
 
 ```
 git clone https://github.com/phoenixDatasolutions/HomeHub
@@ -54,7 +54,7 @@ sh start.sh
 docker compose up -d
 ```
 
-**One Android phone and nothing else:** [download the app](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-android.apk). It is the hub and the screen at the same time. See [android](android/README.md).
+**One Android phone or tablet and nothing else:** [download the app](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-android.apk). It is the hub and the screen at the same time, keeps the screen on, dims it at night and can lock it to Home Hub. For Android 7 and newer. See [android](android/README.md).
 
 ## First steps
 
@@ -75,7 +75,7 @@ If the hub opens on its own Windows computer but other devices get no answer, th
 
 A new version in a new folder may need step 1 again, because Windows remembers the place of the program.
 
-**Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
+**Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. The Mac app keeps the data in `Library/Application Support/HomeHub` in your home folder, and the Linux download in `~/.local/share/HomeHub`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
 
 **The Android app is built on [FreeKiosk](https://github.com/RushB-fr/freekiosk)** by Rushb (MIT licence), which looks after the screen, the lock, the camera and the way into Home Assistant. Its licence is in [THIRD-PARTY-NOTICES](android/THIRD-PARTY-NOTICES.md).
 
@@ -85,8 +85,8 @@ Every version, the newest first. The [changelog](CHANGELOG.md) has every change,
 
 | Version | What it brings |
 |---|---|
-| **1.2.0**<br>in preparation | **One app for the phone on the wall.** The camera on the home page, music that goes on while you look at other pages, swipes between photo frame, StandBy and night, and every setting of the screen in one place, also for Home Assistant. New downloads for Mac and Linux that need nothing else. |
-| **1.1.0**<br>26 December 2026 | **Search YouTube Music.** Type a song or an artist and tap it to play. Playlists, favourites, played lately and similar songs. The photo frame shows the name of the song and its buttons. The code for your other devices is on the home page and the photo frame. Well-known songs that YouTube refused before now play. Also small repairs in StandBy and in the Android app. |
+| **1.2.0**<br>in preparation | **One app for the phone on the wall.** The camera on the home page, music that goes on while you look at other pages, swipes between photo frame, StandBy and night, and every setting of the screen in one place, also for Home Assistant. An app for Mac and a download for Linux that need nothing else. Photos by date, songs by folder and artist, and timers and lists that remember. |
+| **1.1.0**<br>part of 1.2.0 | **Search YouTube Music.** Type a song or an artist and tap it to play. Playlists, favourites, played lately and similar songs. The photo frame shows the name of the song and its buttons. The code for your other devices is on the home page and the photo frame. Well-known songs that YouTube refused before now play. Also small repairs in StandBy and in the Android app. |
 | **1.0.0**<br>25 December 2026 | **A new look, all your music in one place, and updates that keep your data.** A calm design in white and blue with a dark theme, photos shown whole, 24 included photos, and your own songs. The Android app can now be updated without losing anything, and on Windows your photos and settings are kept outside the program folder. |
 | **0.7.2**<br>25 December 2026 | **The Android app to download,** as a test version. It also shows a code to join your Wi-Fi. Backups now include the calendar and the looks of StandBy. |
 | **0.7.1**<br>25 December 2026 | **The Android app, in testing:** one spare phone is the hub and the display, without a computer. A kiosk phone no longer stays dark after its screen was switched off and on. |
@@ -106,7 +106,7 @@ Take the newest one: only it gets repairs. How to update is under [First steps](
 | Option | Meaning |
 |---|---|
 | `--port 8090` | Another port |
-| `--data folder` | Where settings, photos, music and your own add-ons are kept. The default is `data`, and `%LOCALAPPDATA%\HomeHub` for the Windows download |
+| `--data folder` | Where settings, photos, music and your own add-ons are kept. The default is `data`, `%LOCALAPPDATA%\HomeHub` for the Windows download, and the folders under [First steps](#first-steps) for Mac and Linux |
 | `--open` | Open the hub in the browser when it starts |
 | `--lock-settings` | Settings can only be changed on the computer itself |
 | `--only-this-computer` | Do not answer other devices |
@@ -123,6 +123,6 @@ Take the newest one: only it gets repairs. How to update is under [First steps](
 
 ## Build on it
 
-Home Assistant, Jellyfin, a doorbell, the bus times: start with [docs/ADDONS.md](docs/ADDONS.md) and the [example](examples/countdown.py). [CONTRIBUTING.md](CONTRIBUTING.md) says how to share it.
+Jellyfin, a doorbell, the bus times: start with [docs/ADDONS.md](docs/ADDONS.md) and the [example](examples/countdown.py). [CONTRIBUTING.md](CONTRIBUTING.md) says how to share it.
 
 MIT licence. Home Hub is not connected to or endorsed by any of the services named here.

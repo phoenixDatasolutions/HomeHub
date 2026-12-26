@@ -4,9 +4,21 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 
 **Android phone or tablet:** download `HomeHub-android.apk` on the phone and open it. It is the hub and the screen at the same time, without a computer, for Android 7 and newer. Android asks whether your browser may install apps: allow it for this once. Later versions install over it and keep everything. Do you have the test version 0.7.2? It is an app of its own, so remove it yourself. That deletes the photos and settings inside it.
 
-**Mac, Linux and Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
+**Mac,** macOS 11 or newer: download `HomeHub-mac-apple.dmg` for an Apple chip or `HomeHub-mac-intel.dmg` for an Intel chip, and drag Home Hub into Applications. It is not registered with Apple, so the first time choose Open Anyway in System Settings, Privacy & Security.
 
-New in 1.1.0:
+**Linux,** 64-bit: download `HomeHub-linux-x64.tar.gz` for a PC or `HomeHub-linux-arm64.tar.gz` for ARM, extract it and run `./start-home-hub`.
+
+**Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
+
+New in 1.2.0:
+- **One Android app** that is hub, screen and kiosk in one, built on FreeKiosk. It installs over the version before and keeps everything.
+- **The camera** of the Android hub on the home page. Off until you switch it on at that device.
+- **An app for Mac and a download for Linux** that need nothing else.
+- **Swipe** between the photo frame, StandBy and the night, and between the photo styles. The music goes on.
+- **Home Assistant:** the Android hub appears there through MQTT, when you switch it on.
+- **Photos by date,** songs by folder and artist, and timers and lists that remember.
+
+Also new since 1.0.0, from 1.1.0:
 - **Search YouTube Music:** type a song or an artist on the music page and tap it to play.
 - **Playlists, favourites, played lately** and similar songs that keep the music going.
 - **Photo frame:** the name of the song and its buttons in a corner. Tap the name for the large player.

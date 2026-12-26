@@ -12,6 +12,10 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Settings of this device**: brightness, screensaver, waking by movement, times for a dark screen, lock, PIN, other pages and apps, printing and more, in Settings on the phone and in the look of Home Hub.
 - **Home Assistant**: the phone appears there with its sensors and buttons through MQTT, or answers its commands. Both are off until you switch them on.
 - **An app for Mac**, for Apple and Intel chips, and **a download for Linux**, for PCs and ARM computers such as a Raspberry Pi. There is nothing else to install, and updates keep your photos, music and settings.
+- **Photos by date**: a setting shows them from the oldest to the newest instead of mixed.
+- **Your own songs by folder and by artist** on the music page, or all of them mixed.
+- **Timers you named come back**: one tap starts "Pasta" with the same time again.
+- **Lists remember**: something you bought before comes back when you add it again, instead of standing there twice. The home page shows the shopping list and the to-do list apart from each other.
 - A new world clock: a small round clock for each city, full while it is day there and empty at night.
 
 ### Changed
@@ -24,8 +28,12 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - The front and the back camera could not be switched without stopping first.
 - The pages of StandBy did not follow a finger to the side.
 - When another Home Hub already runs on the phone, the app says so and offers to try again.
+- The photo frame and StandBy load again by themselves when a part of the page did not arrive.
+- "Previous photo" works on the moving strip of photos.
+- Songs from YouTube Music start at once when the player page on the website cannot be reached. Each one waited six seconds.
+- A screen that may not make a sound yet says so when a timer or an alarm rings: tap it once, then it can ring too.
 
-## 1.1.0, 26 December 2026
+## 1.1.0, part of 1.2.0
 
 ### Added
 

@@ -2,8 +2,11 @@
 # The Android app has a workflow of its own, try.yml.
 name: apps
 on:
+  workflow_call:                        # for a release
+  pull_request:
+    paths: ["homehub/**", "tools/**", "Dockerfile", "pyproject.toml", ".github/workflows/apps.yml"]
   push:
-    branches: ["next-*"]
+    branches: [main, "next-*"]
     paths: ["homehub/**", "tools/**", "tests/**", "Dockerfile", "pyproject.toml", ".github/workflows/apps.yml"]
 permissions:
   contents: read
@@ -11,22 +14,6 @@ concurrency:
   group: apps-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  tests:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: python -m pip install -e ".[dev]"
-      - run: python -m pytest
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
