@@ -47,8 +47,11 @@
 <label><span>When the app opens, show</span><select id="start"><option value="welcome">This page</option><option value="frame">Photo frame</option><option value="standby">StandBy</option><option value="home">Home page</option></select></label>
 <label class="tick" style="margin-top:10px"><input type="checkbox" id="boot"><span>Start the hub again after the phone restarts<small>If this phone has a PIN, the hub starts after you have unlocked it once. Until then no alarm rings.</small></span></label>
 <label class="tick"><input type="checkbox" id="home"><span>Open the hub by itself after a restart, as the home screen of this phone</span></label>
+<div id="moves" hidden><label class="tick"><input type="checkbox" id="walk"><span>Wake the dark screen when somebody walks by<small>While the screen is dark, the camera waits for movement. It compares the pictures on this device, and nothing is kept or sent. After five minutes without a touch the screen goes dark again.</small></span></label>
+<p id="refused2" hidden>Android does not let Home Hub use the camera. Allow it in the settings of Android: Apps, Home Hub, Permissions, Camera.</p></div>
 <div id="saver" style="margin-top:12px"><p class="soft">Android stops apps to save power. Allow this one, so that timers and your other devices keep working.</p><button id="allow">Let it run in the background</button></div></section>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
+<p class="soft"><a href="/addon-files/thisphone/thisphone-notices.txt">Licences</a></p>
 </main><script type="module">
 import {$, h, icon, get, post, act, bar, signature, drawing} from '/web/hub.js';
 bar(); document.querySelector('main').append(signature()); for (const b of document.querySelectorAll('[data-icon]')) b.prepend(h('span', {class: 'round'}, icon(b.dataset.icon))); const api = '/api/addons/thisphone/';
@@ -72,6 +75,9 @@ async function load() {
   $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
   return s.ready;                    // not while the hub starts again for other devices, or without them
 }
+/* only the phone itself is asked about its camera, and only it may change that */
+async function moves() { const m = (await get(api + 'role')).moves; $('#moves').hidden = !m?.there; if (m) { $('#walk').checked = m.on; $('#refused2').hidden = !m.refused; } }
+$('#walk').onchange = act(async () => { await post(api + 'moves', {on: $('#walk').checked}); await moves(); });
 const set = o => act(async () => { await post(api + 'set', o()); });
 $('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { if (await load()) break; } catch {} } });
 $('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true}));
@@ -80,5 +86,6 @@ $('#songs').onclick = () => { location.href = '/a/music_folder'; };
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = act(() => post(api + 'go', {page: b.dataset.go})));
 $('#become').onclick = () => { $('#typed').hidden = !$('#typed').hidden; };
 $('#typed').onsubmit = e => { e.preventDefault(); act(async () => { const f = e.target.elements; await post(api + 'offer', {hub: f.hub.value, code: f.code.value}); location.reload(); })(); };
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { moves().catch(() => {}); setInterval(() => { if (!document.hidden) moves().catch(() => {}); }, 2000); }
 load(); setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 5000);
 </script></body></html>

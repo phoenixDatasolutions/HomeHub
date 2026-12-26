@@ -66,7 +66,9 @@ def phone(tmp_path_factory):
     where, before = tmp_path_factory.mktemp("android"), {k: v for k, v in sys.modules.items() if k.split(".")[0] == "homehub"}
     code = where / "code"
     shutil.copytree(os.path.join(ROOT, "homehub"), code / "homehub", ignore=shutil.ignore_patterns("__pycache__", "tests.*", "printer.*"))
-    for f in ("thisphone.py", "thisphone.html", "joined.html"):
+    for f in os.listdir(os.path.join(ROOT, "android", "hub")):
+        if f.startswith("__"):
+            continue
         shutil.copy(os.path.join(ROOT, "android", "hub", f), code / "homehub" / "addons" / f)
     for k in before:
         del sys.modules[k]
@@ -490,12 +492,50 @@ def test_the_camera_of_the_tablet(phone, main_hub):
         java.asked.clear()
 
 
+def test_the_dark_screen_wakes_when_somebody_walks_by(phone, browser):
+    """Off until somebody switches it on at this device and Android agrees. It is not the camera for the main hub, and it stays after a restart."""
+    hub, java, where = phone
+    role, d = "/api/addons/thisphone/", hub.run["hub"].device
+    p = browser.page("hub phone upright").go(f"http://127.0.0.1:{PORT}/a/thisphone")
+    try:
+        p.until("!document.querySelector('#moves').hidden && !document.querySelector('#walk').checked")
+        assert refused(role + "moves", {"on": True}, {"X-Hub": "1", "Origin": "http://192.168.1.10:8090"}) == 403
+        java.asked.clear()
+        p.click("#walk")
+        until(lambda: ("/app/eyes/ask", {}) in java.asked)
+        assert not any(a == "/app/motion" for a, _ in java.asked), "Android asks first"
+        hub.allowed(False)
+        p.until("!document.querySelector('#refused2').hidden && !document.querySelector('#walk').checked")
+        java.allowed = True
+        p.click("#walk")
+        until(lambda: ("/app/motion", {"on": True}) in java.asked)
+        p.until("document.querySelector('#walk').checked && document.querySelector('#refused2').hidden")
+        p.no_sideways()
+        p.js("document.querySelector('#moves').scrollIntoView({block: 'center'})")
+        p.shot("wake the dark screen in the app")
+        assert json.loads((where / "screen.json").read_text())["motion"] is True and not d.screen.store.get("eyes"), "nobody else may look because of this"
+        assert not any(a == "/app/eyes/open" for a, _ in java.asked)
+        # the same question of Android, now for the switch of the main hub: it must not change this one
+        java.allowed = False
+        assert call(role + "role")["moves"]["on"] is False, "taken back in the settings of Android"
+        java.allowed = True
+        p.click("#walk")
+        until(lambda: java.asked and ("/app/motion", {"on": False}) in java.asked)
+        p.go(f"http://127.0.0.1:{PORT}/addon-files/thisphone/thisphone-notices.txt")
+        assert p.js("document.body.innerText.includes('Copyright (c) 2025 Rushb') && document.body.innerText.includes('WITHOUT WARRANTY OF ANY KIND')")
+    finally:
+        p.close()
+        java.allowed = False
+        d.screen.store.set("motion", False)
+        java.asked.clear()
+
+
 def test_an_old_browser_that_says_nothing_about_the_other_website(phone):
     """Android 8 has browsers without Sec-Fetch-Site. Another website still cannot read or change anything."""
     hub, java, where = phone
     role, evil = "/api/addons/thisphone/", {"Origin": "http://evil.example"}
     assert refused(role + "role", None, evil) == 403 and refused(role + "wifi?show", None, evil) == 403
-    for what in ("set", "offer", "join", "leave", "eyes", "go", "wifi"):
+    for what in ("set", "offer", "join", "leave", "eyes", "moves", "go", "wifi"):
         assert refused(role + what, {}, evil) == 403, what
     c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)        # what a browser asks before it sends a header of its own
     c.request("OPTIONS", role + "eyes", headers={**evil, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "x-hub"})

@@ -102,6 +102,11 @@ class ThisPhone(Addon):
                 out["eyes"] = d.eyes()
             except HubError:
                 pass
+        if not s.offer:
+            try:
+                out["moves"] = d.moves()
+            except HubError:
+                pass
         if s.offer:
             try:
                 out["model"] = d.ask("/app/about").get("model", "")
@@ -145,6 +150,12 @@ class ThisPhone(Addon):
         """The camera of this device, for the main hub. Only somebody at this device can switch it on."""
         only_here(req)
         self.hub.device.look(req.json().get("on") is True)
+
+    @route("POST", "moves")
+    def moves(self, req):
+        """The camera wakes the dark screen when somebody walks by. Only somebody at this device can switch it on."""
+        only_here(req)
+        self.hub.device.guard(req.json().get("on") is True)
 
     @route("POST", "again")
     def again(self, req):

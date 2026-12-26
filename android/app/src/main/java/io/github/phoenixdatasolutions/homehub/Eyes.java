@@ -21,6 +21,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.Log;
+import android.util.Range;
 import android.util.Size;
 import android.view.Display;
 
@@ -37,7 +38,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** The camera of this device, for its main hub. It runs only while the window is on the screen and somebody looks, and a sign over the page says so and stops it.
- *  No picture is kept: each goes to the main hub, and the next one is made when it has arrived. */
+ *  No picture is kept: each goes to the main hub, and the next one is made when it has arrived.
+ *  It can also wait for somebody to walk by while the screen is dark. Those pictures are only compared with each other and never leave this class. */
 final class Eyes {
     private static final int WIDTH = 640, HEIGHT = 480, PAUSE = 120, GOOD = 72;
     private final Device d;
@@ -45,6 +47,7 @@ final class Eyes {
     private final Handler work;                         // everything about the camera happens on this thread
     private final ExecutorService post = Executors.newSingleThreadExecutor();
     private volatile String side = "";                  // empty: nobody looks
+    private Motion motion;                              // not null: it waits for somebody to walk by
     private volatile boolean sending;
     private volatile Boolean lamp;                      // null: no flashlight
     private Object turn;                                // changes with each opening, so that a late answer of Android is not mistaken for the current one
@@ -121,29 +124,69 @@ final class Eyes {
             shut();
             String id = find(want);
             if (id == null || !MainActivity.seen) return;
-            Object mine = turn = new Object();
             side = want;
             sending = false;
             Integer s = part(id, CameraCharacteristics.SENSOR_ORIENTATION);
             sensor = s == null ? 0 : s;
-            Size z = size(id);
-            reader = ImageReader.newInstance(z.getWidth(), z.getHeight(), ImageFormat.YUV_420_888, 2);
-            reader.setOnImageAvailableListener(r -> seen(r, mine), work);
             sign(hub);
-            try {
-                cameras.openCamera(id, new CameraDevice.StateCallback() {
-                    @Override public void onOpened(CameraDevice c) { if (turn == mine) { camera = c; begin(mine); } else c.close(); }
-                    @Override public void onDisconnected(CameraDevice c) { c.close(); if (turn == mine) shut(); }
-                    @Override public void onError(CameraDevice c, int e) { Log.w(HubService.TAG, "The camera stopped: " + e); c.close(); if (turn == mine) shut(); }
-                }, work);
-            } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
-                Log.w(HubService.TAG, "The camera cannot be used", e);
-                shut();
-            }
+            start(id);
         });
     }
 
+    private void start(String id) {
+        Object mine = turn = new Object();
+        Size z = size(id);
+        reader = ImageReader.newInstance(z.getWidth(), z.getHeight(), ImageFormat.YUV_420_888, 2);
+        reader.setOnImageAvailableListener(r -> { if (motion == null) seen(r, mine); else compare(r, mine); }, work);
+        try {
+            cameras.openCamera(id, new CameraDevice.StateCallback() {
+                @Override public void onOpened(CameraDevice c) { if (turn == mine) { camera = c; begin(mine); } else c.close(); }
+                @Override public void onDisconnected(CameraDevice c) { c.close(); if (turn == mine) shut(); }
+                @Override public void onError(CameraDevice c, int e) { Log.w(HubService.TAG, "The camera stopped: " + e); c.close(); if (turn == mine) shut(); }
+            }, work);
+        } catch (CameraAccessException | SecurityException | IllegalArgumentException e) {
+            Log.w(HubService.TAG, "The camera cannot be used", e);
+            shut();
+        }
+    }
+
     void close() { work.post(this::shut); }
+
+    /** Wait for somebody to walk by, or stop that: only while the screen is dark, the window is there, and the person at this device wants it. */
+    void guard() {
+        work.post(() -> {
+            work.removeCallbacks(again);
+            boolean want = d.guards() && !d.lit() && MainActivity.seen && side.isEmpty() && allowed();
+            if (want) work.postDelayed(again, 30000);   // another app may have taken the camera
+            if (want == (motion != null)) return;
+            if (!want) { shut(); return; }
+            String id = find("front");
+            if (id == null) id = find("back");
+            if (id == null) return;
+            motion = new Motion();
+            start(id);
+        });
+    }
+
+    private final Runnable again = this::guard;
+
+    private void compare(ImageReader r, Object mine) {
+        try (Image i = r.acquireLatestImage()) {
+            if (i == null || turn != mine || !motion.moved(i)) return;
+        } catch (IllegalStateException e) {
+            return;
+        }
+        shut();
+        d.stir();
+    }
+
+    /** As few pictures as the camera can make: enough to see a person, and the device stays cool. */
+    private Range<Integer> slow() {
+        Range<Integer>[] all = part(camera.getId(), CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+        Range<Integer> best = null;
+        if (all != null) for (Range<Integer> x : all) if (best == null || x.getUpper() < best.getUpper()) best = x;
+        return best;
+    }
 
     /** About 640 x 480: enough to see a room, and small enough for each Wi-Fi. */
     private Size size(String id) {
@@ -162,6 +205,7 @@ final class Eyes {
             wish = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
             wish.addTarget(reader.getSurface());
             wish.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+            if (motion != null && slow() != null) wish.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, slow());
             camera.createCaptureSession(Collections.singletonList(reader.getSurface()), new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession s) { if (turn == mine) { session = s; go(); } }
                 @Override public void onConfigureFailed(CameraCaptureSession s) { if (turn == mine) shut(); }
@@ -240,6 +284,7 @@ final class Eyes {
 
     private void shut() {
         turn = null;
+        motion = null;
         boolean was = !side.isEmpty(), light = side.equals("back") && Boolean.TRUE.equals(lamp);
         side = "";
         sending = false;

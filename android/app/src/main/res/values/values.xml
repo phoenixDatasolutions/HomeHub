@@ -9,6 +9,7 @@
     <string name="eyes_on">“%1$s” is looking through the camera of this device</string>
     <string name="stop_eyes">Stop</string>
     <string name="eyes_off">The camera is off for the main hub. It can only be switched on again here.</string>
+    <string name="guards">The camera waits for somebody to walk by. Nothing is kept or sent.</string>
     <string name="starting">Starting your hub</string>
     <string name="failed">The hub could not start. %1$s</string>
     <string name="old_browser">This phone has an old version of Android System WebView, which shows the pages of the hub. Update it, then open Home Hub again.</string>

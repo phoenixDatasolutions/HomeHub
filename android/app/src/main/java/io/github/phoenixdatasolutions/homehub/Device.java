@@ -42,7 +42,8 @@ public class Device implements SensorEventListener {
     private final SensorManager sensors;
     private volatile float light = -1, near = -1;
     private volatile float[] push;
-    private volatile boolean on = true;
+    private volatile boolean on = true, guards;          // guards: a dark screen goes on when somebody walks by
+    private static final long STAY = 5 * 60 * 1000;     // and dark again after this time without a touch
     volatile String there = "";              // the address of the main hub, when this device is a screen of it
     final Eyes eyes;
     private boolean feeling;
@@ -74,8 +75,8 @@ public class Device implements SensorEventListener {
                 case "/api/autoBrightness/enable": keep.edit().putBoolean("follow", true).apply(); show(); break;
                 case "/api/autoBrightness/disable": keep.edit().putInt("light", brightness()).putBoolean("follow", false).apply(); show(); break;
                 case "/api/volume": volume(limit(b.getInt("value"))); break;
-                case "/api/screen/on": on = true; show(); break;
-                case "/api/screen/off": eyes.close(); on = false; show(); break;
+                case "/api/screen/on": turn(true); break;
+                case "/api/screen/off": eyes.close(); turn(false); break;
                 case "/api/tts": speak(b.getString("text")); break;
                 case "/api/url": open(b.optString("hub"), b.getString("url")); break;
                 case "/app/role": there = b.optString("hub"); break;
@@ -90,6 +91,7 @@ public class Device implements SensorEventListener {
                     eyes.open(b.getString("side"), b.getString("hub"));
                     break;
                 case "/app/eyes/close": eyes.close(); break;
+                case "/app/motion": guards = b.getBoolean("on"); show(); break;
                 case "/app/torch": eyes.torch(b.getBoolean("on")); break;
                 case "/app/state": out.put("saver", !c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName())).put("home", isHome()); break;
                 case "/app/battery": screen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))); break;
@@ -145,9 +147,30 @@ public class Device implements SensorEventListener {
 
     boolean lit() { return on; }
 
-    void wake() { on = true; show(); }
+    boolean guards() { return guards; }
 
-    private void show() { ui.post(() -> { if (MainActivity.now != null) MainActivity.now.light(); }); }
+    void wake() { turn(true); }
+
+    /** Somebody decided it, so it stays that way. */
+    private void turn(boolean want) { on = want; show(); ui.post(() -> { passing = false; ui.removeCallbacks(dark); }); }
+
+    private boolean passing;                            // on only because somebody walked by. Used on the thread of the window.
+    private final Runnable dark = () -> { passing = false; on = false; eyes.close(); show(); };
+
+    /** Somebody walks by. The screen goes on for a while, as if it had never been anything but dark. */
+    void stir() {
+        ui.post(() -> {
+            if (on || !guards) return;
+            on = passing = true;
+            show();
+            ui.postDelayed(dark, STAY);
+        });
+    }
+
+    /** A touch: whoever is there still needs it. On the thread of the window. */
+    void touched() { if (passing) { ui.removeCallbacks(dark); ui.postDelayed(dark, STAY); } }
+
+    private void show() { ui.post(() -> { if (MainActivity.now != null) MainActivity.now.light(); }); eyes.guard(); }
 
     private void volume(int percent) {
         AudioManager a = c.getSystemService(AudioManager.class);
@@ -158,8 +181,8 @@ public class Device implements SensorEventListener {
     private void open(String hub, String path) {
         if (!path.startsWith("/") || !hub.isEmpty() && !hub.equals(there)) throw new IllegalArgumentException("Only pages of the hub can be opened");
         window();
-        on = true;
-        ui.post(() -> { if (MainActivity.now != null) { MainActivity.now.light(); MainActivity.now.open(hub + path); } });
+        turn(true);
+        ui.post(() -> { if (MainActivity.now != null) MainActivity.now.open(hub + path); });
     }
 
     /** What the main hub shows about this device. */

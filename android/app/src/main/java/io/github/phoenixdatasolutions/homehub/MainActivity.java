@@ -55,7 +55,8 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private FrameLayout root;
     private WebView web;
-    private View cover, video;
+    private View video;
+    private TextView cover;                               // the dark screen
     private LinearLayout sign;                            // over everything while somebody looks through the camera
     private TextView signed;
     private WebChromeClient.CustomViewCallback videoDone;
@@ -89,8 +90,12 @@ public class MainActivity extends Activity {
         say.setText(R.string.starting);
         hello.addView(say);
         root.addView(hello, full());
-        cover = new View(this);
+        cover = new TextView(this);
         cover.setBackgroundColor(Color.BLACK);
+        cover.setTextColor(0xFF4A4A4A);
+        cover.setTextSize(14);
+        cover.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        cover.setPadding(gap, gap, gap, gap);
         cover.setVisibility(View.GONE);
         cover.setOnClickListener(v -> Device.get(this).wake());
         root.addView(cover, full());
@@ -172,7 +177,7 @@ public class MainActivity extends Activity {
         new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("allowed", yes)).start();
     }
 
-    @Override protected void onStart() { super.onStart(); seen = true; }
+    @Override protected void onStart() { super.onStart(); seen = true; Device.get(this).eyes.guard(); }
 
     @Override protected void onStop() {
         super.onStop();
@@ -252,6 +257,7 @@ public class MainActivity extends Activity {
         WindowManager.LayoutParams p = getWindow().getAttributes();
         p.screenBrightness = !d.lit() ? 0.004f : d.follows() ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.004f, d.brightness() / 100f);
         getWindow().setAttributes(p);
+        cover.setText(d.guards() && d.eyes.allowed() ? getString(R.string.guards) : "");           // the camera is on, so the dark screen says so
         cover.setVisibility(d.lit() ? View.GONE : View.VISIBLE);
     }
 
@@ -272,7 +278,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = SystemClock.elapsedRealtime(); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = SystemClock.elapsedRealtime(); Device.get(this).touched(); return super.dispatchTouchEvent(e); }
 
     /** The phone went from light to dark, or back. The window stays, so that the music goes on. */
     @Override public void onConfigurationChanged(Configuration c) {

@@ -891,21 +891,27 @@ def test_a_missing_player_page_costs_no_time(look, place):
 
 def test_the_strip_of_photos_goes_back(look, place):
     """On a wide screen the photos run by. "Previous photo" did nothing there."""
-    was, move = place.hub_settings()["look"], "document.querySelector('.scene.film .track').getAnimations()[0]"
+    was, move, first = place.hub_settings()["look"], "document.querySelector('.scene.film .track').getAnimations()[0]", "document.querySelector('.scene.film .track').firstElementChild"
+    back = lambda: send(place, "/api/frame/step", b'{"by": -1}')
     send(place, "/api/settings", json.dumps({"look": "film"}).encode())
     try:
         p = look("/frame", "computer")
         p.until("document.querySelector('.scene.film .track')?.getAnimations()[0]?.playState === 'running'")
-        p.js(move + ".currentTime = 0")
-        send(place, "/api/frame/step", b'{"by": -1}')
-        time.sleep(.3)
-        assert 0 <= p.js(move + ".currentTime") < 2000 and p.js(move + ".playbackRate") == 1, "there is nothing before it"
-        assert p.js(move + ".effect.getTiming().duration") > 16000
-        p.js(move + ".currentTime = 15000")
-        send(place, "/api/frame/step", b'{"by": -1}')
-        p.until(move + ".playbackRate === 1 && " + move + ".currentTime < 9000", 5)
-        assert p.js(move + ".currentTime") > 500 and p.js(move + ".playState") == "running"
+        for name in "ab":                       # two photos run out of the picture
+            p.js(f"{first}.mark = '{name}'; {move}.finish()")
+            p.until(f"!{first}.mark && {move}.playState === 'running'")
+        p.js(f"{first}.mark = 'c'")
+        for name in "baa":                      # both come back, and before the first one there is nothing
+            back()
+            p.until(f"{first}.mark === '{name}' && {move}.playState === 'running' && {move}.effect.getTiming().duration !== 700", 5)
+        assert p.js("[...document.querySelector('.scene.film .track').children].slice(0, 3).map(e => e.mark)") == ["a", "b", "c"], "in the same order as before"
+        send(place, "/api/screens", b'{"paused": true}')
+        p.until(f"{move}.playState === 'paused'")
+        p.js(f"{move}.currentTime = 2000")
+        back()
+        p.until(f"{move}.playState === 'paused' && {move}.currentTime < 100", 5)
     finally:
+        send(place, "/api/screens", b'{"paused": false}')
         send(place, "/api/settings", json.dumps({"look": was}).encode())
 
 

@@ -20,7 +20,7 @@ class Device:
         from homehub.screen import Screen
         self.java, self.store, self.wifi = java, store, wifi
         self.defaults = {"shared": False, "start": "welcome", "boot": True, "page": "frame"}
-        self.refused = False
+        self.refused, self.wants = False, "eyes"          # wants: what Android was asked for
         self.screen = Screen(keys, self.tell, self.obey, self.turned)
 
     def ask(self, path, body=None):
@@ -59,7 +59,7 @@ class Device:
         return {"on": bool(self.screen.hub and self.screen.store.get("eyes") and e.get("allowed")), "sides": e.get("sides") or [], "watched": bool(e.get("side")), "torch": e.get("torch"), "refused": self.refused}
 
     def look(self, on):
-        self.refused = False
+        self.refused, self.wants = False, "eyes"
         if on and not self.screen.hub:
             from homehub.addon import HubError
             raise HubError("Only a screen of a main hub can show its camera", 409)
@@ -70,6 +70,19 @@ class Device:
         if not on:
             self.ask("/app/eyes/close")
         self.screen.news()
+
+    def moves(self):
+        """Does the dark screen go on when somebody walks by? This works with and without a main hub, and no picture leaves the device."""
+        e = self.ask("/app/eyes")
+        return {"on": bool(self.screen.store.get("motion") and e.get("allowed")), "there": bool(e.get("sides")), "refused": self.refused}
+
+    def guard(self, on):
+        self.refused, self.wants = False, "motion"
+        if on and not self.ask("/app/eyes").get("allowed"):
+            self.ask("/app/eyes/ask")
+            return
+        self.screen.store.set("motion", on)
+        self.ask("/app/motion", {"on": on})
 
     def tell(self):
         """How this device is, for the main hub."""
@@ -167,6 +180,7 @@ def start(java, code, data, port=None):
     run["hub"] = hub
     hub.only = {"thisphone"} if hub.device.screen.hub else None
     hub.device.window()
+    hub.device.ask("/app/motion", {"on": bool(hub.device.screen.store.get("motion"))})
     hub.load_addons()
     serve()
     hub.device.screen.start()
@@ -190,7 +204,7 @@ def offer(text):
 def allowed(yes):
     """The person has answered Android's question about the camera."""
     d = run["hub"].device
-    d.look(bool(yes))
+    (d.guard if d.wants == "motion" else d.look)(bool(yes))
     d.refused = not yes
 
 

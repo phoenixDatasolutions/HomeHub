@@ -217,7 +217,7 @@ async function show(view) {
 }
 function film(first, me) {
   const track = h('div', {class: 'track'}), el = h('div', {class: 'scene film'}, track), speed = Math.max(12, Math.min(60, innerHeight * .8 / seconds()));
-  let moving, over = false;
+  let moving, over = false; const gone = [];       // the last photos that ran out of the picture, for the way back
   const length = () => [...track.children].reduce((s, t) => s + t.offsetWidth + 3, 0);
   const fill = async p => { for (let tries = 0; !over && tries < 30 && length() < innerWidth * 2.2; tries++) { p ||= draw1(); used(p); if (dated()) keep(p); const im = await picture(p, .5).catch(() => null); if (im && !over) { const t = tile(p, im, true); t.style.width = Math.round(innerHeight * p.ar) + 'px'; track.append(t); } p = null; } };
   const roll = () => {
@@ -226,12 +226,20 @@ function film(first, me) {
     const middle = [...track.children].find((x, i, a) => a.slice(0, i + 1).reduce((s, y) => s + y.offsetWidth, 0) > innerWidth / 2); if (middle) tint(middle.querySelector('img'));
     moving = track.animate([{transform: 'none'}, {transform: `translate3d(${-w}px,0,0)`}], {duration: w / speed * 1000});
     if (L.paused) moving.pause();
-    moving.onfinish = () => { t.remove(); roll(); fill(); };
+    moving.onfinish = () => { t.remove(); gone.push(t); if (gone.length > 6) gone.shift(); roll(); fill(); };
   };
   el.stop = () => { over = true; moving?.cancel(); };
   el.hold = on => { if (moving) on ? moving.pause() : moving.play(); };
-  /* Quickly on, or back as far as the strip still has photos. */
-  el.skip = by => { const time = by > 0 ? 900 : Math.min(900, ((moving?.currentTime || 0) - 1500) / 14); if (!moving || time <= 0) return; moving.updatePlaybackRate(14 * by); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (L.paused) moving?.pause(); }, time); };
+  /* Quickly on, or the photo before comes in again from the left. */
+  el.skip = by => {
+    if (!moving) return;
+    if (by > 0) { moving.updatePlaybackRate(14); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (L.paused) moving?.pause(); }, 900); return; }
+    const at = new DOMMatrix(getComputedStyle(track).transform).m41, t = gone.pop();
+    moving.cancel();
+    if (t) track.prepend(t);
+    moving = track.animate([{transform: `translate3d(${at - (t ? t.offsetWidth + 3 : 0)}px,0,0)`}, {transform: 'none'}], {duration: 700, easing: 'ease-out'});
+    moving.onfinish = roll;
+  };
   put(el);
   fill(first).then(() => { if (me !== turn) return; roll(); });
 }

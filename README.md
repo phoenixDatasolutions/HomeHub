@@ -118,4 +118,4 @@ Take the newest one: only it gets repairs. How to update is under [First steps](
 
 Home Assistant, Jellyfin, a doorbell, the bus times: start with [docs/ADDONS.md](docs/ADDONS.md) and the [example](examples/countdown.py). [CONTRIBUTING.md](CONTRIBUTING.md) says how to share it.
 
-MIT licence. Home Hub is not connected to or endorsed by any of the services named here.
+MIT licence. The movement detection of the Android app comes from [FreeKiosk](https://github.com/RushB-fr/freekiosk), also under the MIT licence: see [the notice](android/hub/thisphone-notices.txt). Home Hub is not connected to or endorsed by any of the services named here.
