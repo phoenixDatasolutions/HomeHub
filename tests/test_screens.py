@@ -874,6 +874,41 @@ def test_youtube_says_nothing(look, place):
         place.save_addon("youtube", on=False)
 
 
+def test_a_missing_player_page_costs_no_time(look, place):
+    """The page on the website cannot always be reached. Each song waited six seconds for it."""
+    place.save_addon("youtube", on=True)
+    p = look("/music", "hub phone upright")
+    try:
+        said, took = p.js("""import('/addon-files/youtube/youtube-player.js').then(m => {
+            m.patience.answer = 300; let n = 0, second; const from = performance.now(), box = document.createElement('div'), real = document.createElement.bind(document); document.body.append(box);
+            document.createElement = t => { const e = real(t); if (t === 'iframe') Object.defineProperty(e, 'src', {get: () => location.origin,
+              set: () => { if (!n++) e.srcdoc = 'There is nothing here'; else { second = performance.now() - from; setTimeout(() => dispatchEvent(new MessageEvent('message', {source: e.contentWindow, origin: location.origin, data: {homehub: {up: true}}})), 20); } }}); return e; };
+            return m.create(box, {video: 'abcdefghijk'}, () => {}).then(() => 'started', e => e.message).finally(() => { document.createElement = real; }).then(x => [x, second]) })""")
+        assert said == "YouTube does not answer" and 600 < took < 3000, (said, took)
+    finally:
+        place.save_addon("youtube", on=False)
+
+
+def test_the_strip_of_photos_goes_back(look, place):
+    """On a wide screen the photos run by. "Previous photo" did nothing there."""
+    was, move = place.hub_settings()["look"], "document.querySelector('.scene.film .track').getAnimations()[0]"
+    send(place, "/api/settings", json.dumps({"look": "film"}).encode())
+    try:
+        p = look("/frame", "computer")
+        p.until("document.querySelector('.scene.film .track')?.getAnimations()[0]?.playState === 'running'")
+        p.js(move + ".currentTime = 0")
+        send(place, "/api/frame/step", b'{"by": -1}')
+        time.sleep(.3)
+        assert 0 <= p.js(move + ".currentTime") < 2000 and p.js(move + ".playbackRate") == 1, "there is nothing before it"
+        assert p.js(move + ".effect.getTiming().duration") > 16000
+        p.js(move + ".currentTime = 15000")
+        send(place, "/api/frame/step", b'{"by": -1}')
+        p.until(move + ".playbackRate === 1 && " + move + ".currentTime < 9000", 5)
+        assert p.js(move + ".currentTime") > 500 and p.js(move + ".playState") == "running"
+    finally:
+        send(place, "/api/settings", json.dumps({"look": was}).encode())
+
+
 def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):
     """The answer with the photos was made before the alarm began, and says that nothing rings."""
     timers = place.addons["timers"]

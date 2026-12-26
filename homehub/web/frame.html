@@ -230,7 +230,8 @@ function film(first, me) {
   };
   el.stop = () => { over = true; moving?.cancel(); };
   el.hold = on => { if (moving) on ? moving.pause() : moving.play(); };
-  el.skip = () => { if (!moving) return; moving.updatePlaybackRate(14); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (L.paused) moving?.pause(); }, 900); };
+  /* Quickly on, or back as far as the strip still has photos. */
+  el.skip = by => { const time = by > 0 ? 900 : Math.min(900, ((moving?.currentTime || 0) - 1500) / 14); if (!moving || time <= 0) return; moving.updatePlaybackRate(14 * by); moving.play(); setTimeout(() => { moving?.updatePlaybackRate(1); if (L.paused) moving?.pause(); }, time); };
   put(el);
   fill(first).then(() => { if (me !== turn) return; roll(); });
 }
@@ -250,7 +251,7 @@ function plan() { ahead = make(); if (!['film', 'clip'].includes(ahead.k)) ahead
 function step(by) {
   if (!photos.size && !clips.some(p => !cannot.has(p.id))) return;
   shownAt = Date.now();                                           // give a slow picture time to arrive
-  if (scene?.skip && look() === 'film' && by > 0) return scene.skip();
+  if (scene?.skip && look() === 'film') return scene.skip(by);
   if (by < 0) { if (at > 0) show(past[--at]); return; }
   if (at < past.length - 1) return show(past[++at]);
   const good = ahead && (ahead.k === look() || ['wall', 'clip'].includes(ahead.k)); if (!good && dated()) deck = [];

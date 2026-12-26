@@ -19,7 +19,9 @@ export async function create(box, play, tell) {
   const listen = e => { if (e.source === frame.contentWindow && e.origin === new URL(frame.src).origin && e.data?.homehub) heard(e.data.homehub); };
   const stop = () => { removeEventListener('message', listen); frame.remove(); };
   addEventListener('message', listen);
-  const open = src => new Promise(ok => { const late = setTimeout(ok, 6000, false); heard = m => { if (m.up) { clearTimeout(late); ok(true); } }; frame.src = src; if (!frame.isConnected) box.append(frame); });
+  // The right page says "up" while it loads. One that has loaded and says nothing is an error page, so there is no need to wait longer.
+  const open = src => new Promise(ok => { let late = setTimeout(ok, 6000, false); heard = m => { if (m.up) { clearTimeout(late); ok(true); } };
+    frame.onload = () => { clearTimeout(late); late = setTimeout(ok, 700, false); }; frame.src = src; if (!frame.isConnected) box.append(frame); });
   try {
     let up = false;
     for (const src of places()) if (!up) up = await open(src);
