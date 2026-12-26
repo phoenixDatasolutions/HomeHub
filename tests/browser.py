@@ -193,15 +193,16 @@ class Page:
                 return
         raise AssertionError(f"{what} always moves away")
 
-    def finger(self, dx, busy=0):
+    def finger(self, dx, quick=False):
         """Like a finger that takes its time, so that the browser itself scrolls. `swipe` is too quick for that.
-        Every step says when the finger was there, so a slow computer (or `busy`) does not turn it into a slow finger."""
+        `quick` says when the finger was there, so that a slow computer does not make a slow swipe of it. Only for pages that do not scroll."""
         x, y, began = self.width / 2 - dx / 2, self.height / 2, time.time()
-        self.call("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}], timestamp=began)
+        when = lambda i: {"timestamp": began + i * .02} if quick else {}
+        self.call("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}], **when(0))
         for i in range(1, 13):
-            time.sleep(.016 + busy)
-            self.call("Input.dispatchTouchEvent", type="touchMove", touchPoints=[{"x": x + dx * i / 12, "y": y}], timestamp=began + i * .02)
-        self.call("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[], timestamp=began + .26)
+            time.sleep(.016)
+            self.call("Input.dispatchTouchEvent", type="touchMove", touchPoints=[{"x": x + dx * i / 12, "y": y}], **when(i))
+        self.call("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[], **when(13))
 
     def swipe(self, dx, dy=0):
         x, y = self.width / 2, self.height / 2

@@ -1377,13 +1377,13 @@ def test_a_finger_goes_all_the_way_round(look, place, size):
     far = p.width * .7
     try:
         p.until("document.querySelector('.scene.on') && !document.querySelector('#standby').hidden")
-        p.finger(-far)
+        p.finger(-far, quick=True)
         for page in ("clock", "widgets", "photos", "timers", "night"):
             p.until(inside(f"first === false && L.page === '{page}'"))
             p.js("new Promise(r => setTimeout(r, 450))")
             p.finger(-far)
         p.until("!document.querySelector('#over')")
-        p.finger(far)
+        p.finger(far, quick=True)
         p.until(inside("first === false && L.page === 'night'"))
         p.js("new Promise(r => setTimeout(r, 450))")
         p.finger(far)
