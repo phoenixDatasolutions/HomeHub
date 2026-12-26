@@ -433,6 +433,10 @@ def test_very_many_photos(hub, monkeypatch):
     photos, today = hub.addons["photos"], datetime.date.today()
     monkeypatch.setattr(sys.modules[type(photos).__module__], "SHOWN", 50)
     old = at_noon(next(d for d, y in tools.years_back(today).items() if y == 5))
+    end = time.time() + 10
+    while not photos.looked:                    # the first look at the empty folder must not come in between
+        assert time.time() < end
+        time.sleep(.01)
     photos.found = {str(n): {"ar": 1, "taken": old if n == 777 else 0, "path": ""} for n in range(1000)}
     got = photos.photos()
     assert 50 <= len(got) <= 51 and got == photos.photos() and "777" in [p["id"] for p in got]
