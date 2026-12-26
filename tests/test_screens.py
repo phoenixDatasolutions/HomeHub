@@ -764,6 +764,62 @@ def test_youtube_says_nothing(look, place):
         place.save_addon("youtube", on=False)
 
 
+def test_a_missing_player_page_costs_no_time(look, place):
+    """The page on the website cannot always be reached. Each song waited six seconds for it."""
+    place.save_addon("youtube", on=True)
+    p = look("/music", "hub phone upright")
+    try:
+        said, took = p.js("""import('/addon-files/youtube/youtube-player.js').then(m => {
+            m.patience.answer = 300; let n = 0, second; const from = performance.now(), box = document.createElement('div'), real = document.createElement.bind(document); document.body.append(box);
+            document.createElement = t => { const e = real(t); if (t === 'iframe') Object.defineProperty(e, 'src', {get: () => location.origin,
+              set: () => { if (!n++) e.srcdoc = 'There is nothing here'; else { second = performance.now() - from; setTimeout(() => dispatchEvent(new MessageEvent('message', {source: e.contentWindow, origin: location.origin, data: {homehub: {up: true}}})), 20); } }}); return e; };
+            return m.create(box, {video: 'abcdefghijk'}, () => {}).then(() => 'started', e => e.message).finally(() => { document.createElement = real; }).then(x => [x, second]) })""")
+        assert said == "YouTube does not answer" and 600 < took < 3000, (said, took)
+    finally:
+        place.save_addon("youtube", on=False)
+
+
+def test_the_strip_of_photos_goes_back(look, place):
+    """On a wide screen the photos run by. "Previous photo" did nothing there."""
+    was, move, first = place.hub_settings()["look"], "document.querySelector('.scene.film .track').getAnimations()[0]", "document.querySelector('.scene.film .track').firstElementChild"
+    back = lambda: send(place, "/api/frame/step", b'{"by": -1}')
+    send(place, "/api/settings", json.dumps({"look": "film"}).encode())
+    try:
+        p = look("/frame", "computer")
+        p.until("document.querySelector('.scene.film .track')?.getAnimations()[0]?.playState === 'running'")
+        for name in "ab":                       # two photos run out of the picture
+            p.js(f"{first}.mark = '{name}'; {move}.finish()")
+            p.until(f"!{first}.mark && {move}.playState === 'running'")
+        p.js(f"{first}.mark = 'c'")
+        for name in "baa":                      # both come back, and before the first one there is nothing
+            back()
+            p.until(f"{first}.mark === '{name}' && {move}.playState === 'running' && {move}.effect.getTiming().duration !== 700", 5)
+        assert p.js("[...document.querySelector('.scene.film .track').children].slice(0, 3).map(e => e.mark)") == ["a", "b", "c"], "in the same order as before"
+        send(place, "/api/screens", b'{"paused": true}')
+        p.until(f"{move}.playState === 'paused'")
+        p.js(f"{move}.currentTime = 2000")
+        back()
+        p.until(f"{move}.playState === 'paused' && {move}.currentTime < 100", 5)
+    finally:
+        send(place, "/api/screens", b'{"paused": false}')
+        send(place, "/api/settings", json.dumps({"look": was}).encode())
+
+
+@pytest.mark.parametrize("path, part, shown", [("/frame", "controls.js", "#time"), ("/frame", "hub.js", "#time"), ("/a/standby", "controls.js", "#pages")])
+def test_a_screen_on_the_wall_whose_page_came_only_half(browser, place, path, part, shown):
+    """The Wi-Fi was away for a moment while the page loaded. Without a person it stayed broken."""
+    p = browser.page("hub phone")
+    try:
+        p.call("Network.enable")
+        p.call("Network.setBlockedURLs", urls=["*/web/" + part])
+        p.go(place.url + path)
+        p.js("window.half = true")
+        p.call("Network.setBlockedURLs", urls=[])
+        p.until("!window.half && window.Controls && document.querySelector('" + shown + "')?.innerText.trim()", 8)
+    finally:
+        p.close()
+
+
 def test_an_alarm_rings_on_while_the_frame_still_loads(look, place):
     """The answer with the photos was made before the alarm began, and says that nothing rings."""
     timers = place.addons["timers"]
