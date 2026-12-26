@@ -221,6 +221,9 @@ def by_itself():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
     wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 90, "the photos are still there after the update by itself")
     wait(lambda: call("/api/addons/kiosk/status").get("brightness") is not None, 60, "the screen answers the hub after the update by itself")
+    wait(lambda: all(call("/api/addons/kiosk/status")[k] == v for k, v in before["brightness"].items()), 30, "the brightness is the same after the update by itself")      # the screen says 50 until it has read its settings
+    time.sleep(6)
+    shot("9 opened after the update by itself")
     after = kept()
     before.pop("timers")                    # the one from the start may be over by now, and the first update has checked it
     lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else not same(v, after[k]))}
