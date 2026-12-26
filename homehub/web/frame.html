@@ -362,11 +362,11 @@ function standby(page) {
 addEventListener('popstate', () => { if (!over) return; const o = over; over = null; o.animate([side(0), side(away)], EASE).onfinish = () => o.remove(); away = 1; shownAt = Date.now(); load().catch(() => {}); });
 addEventListener('message', e => { if (over && e.source === over.contentWindow && e.data?.hub === 'photos') { away = e.data.to < 0 ? -1 : 1; history.back(); } });
 let from = null;
-addEventListener('touchstart', e => { const t = e.touches[0]; from = e.touches.length === 1 && !e.target.closest('#big,#notice,#menu,#remote,#song,#tap') && !document.body.classList.contains('big') ? {x: t.clientX, y: t.clientY, at: Date.now()} : null; }, {passive: true});
+addEventListener('touchstart', e => { const t = e.touches[0]; from = e.touches.length === 1 && !e.target.closest('#big,#notice,#menu,#remote,#song,#tap') && !document.body.classList.contains('big') ? {x: t.clientX, y: t.clientY, at: e.timeStamp} : null; }, {passive: true});
 addEventListener('touchcancel', () => { from = null; });
 addEventListener('touchend', e => {
   if (!from) return;
-  const t = e.changedTouches[0], x = t.clientX - from.x, y = t.clientY - from.y, long = Date.now() - from.at; from = null;
+  const t = e.changedTouches[0], x = t.clientX - from.x, y = t.clientY - from.y, long = e.timeStamp - from.at; from = null;     // the time of the finger, also when the page is busy
   if (long > 1000 || Math.max(Math.abs(x), Math.abs(y)) < 50) return;
   if (Math.abs(x) > Math.abs(y)) standby(x < 0 ? 'clock' : 'night'); else style(y < 0 ? 1 : -1);
 }, {passive: true});
