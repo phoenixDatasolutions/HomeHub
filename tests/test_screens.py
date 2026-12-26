@@ -568,6 +568,7 @@ def test_a_text_and_a_file_through_the_box(look, place):
         b.until("document.querySelector('#box a.button')?.download === 'Straße #1.txt'")
         assert b.js("fetch(document.querySelector('#box a.button').href).then(r => r.text())") == "hello"
         b.no_sideways()
+        assert b.js("getComputedStyle(document.querySelector('textarea')).fontFamily === getComputedStyle(document.body).fontFamily")
         b.shot("the file box on a phone")
     finally:
         for x in files.items():
