@@ -21,6 +21,7 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 - **StandBy**, a bedside screen for a phone on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap, a hand or a bump. It can wake you with a sunrise: the screen slowly gets light before the alarm.
 - **Calendar** with your own events, the holidays and festivals of 22 countries, and your Google, Apple or Outlook calendar by its link.
 - **World clock** with your own cities, on the home page and the photo frames.
+- **Routines** for morning, evening and good night, with an overview of the day on every photo frame.
 - **Messages** such as "Dinner is ready" on every photo frame, and your own **links** on the home page.
 - **Status:** see at once when a device stops answering, the disk is full or the kiosk phone runs low.
 - **Printer:** send a PDF or picture from any device.

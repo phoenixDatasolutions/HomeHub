@@ -1438,3 +1438,57 @@ def test_the_hub_answers_at_once_without_looking_for_a_name(tmp_path, monkeypatc
     from homehub.server import make_server
     monkeypatch.setattr(socket, "getfqdn", lambda *a: pytest.fail("it looks for a name"))
     make_server(Hub(tmp_path), "0.0.0.0", 0).server_close()
+
+
+def test_routines(web, hub):
+    r, api = hub.addons["routines"], "/api/addons/routines/"
+    r.run = None                                    # the test looks at the clock itself
+    assert not any(x["on"] for x in r.all().values()), "nothing starts by itself until somebody switches it on"
+    at = lambda h, m, day=5: time.mktime((2026, 1, day, h, m, 0, 0, 0, -1))      # 5 January 2026 is a Monday
+    went = []
+    r.go = lambda id: went.append(id)
+    r.check(at(7, 0))
+    assert not went
+    r.data.set("routines", {"morning": {"on": True}, "night": {"on": True}})
+    r.check(at(6, 59))
+    assert not went
+    r.check(at(7, 0)), r.check(at(7, 0) + 5), r.check(at(7, 9))
+    assert went == ["morning"], "once"
+    r.check(at(7, 5, 6)), r.check(at(7, 5, 10)), r.check(at(7, 30, 7))
+    assert went == ["morning"] * 2, "not on a Saturday, and not half an hour late"
+    del r.go
+
+    hub.music.volume = 50
+    assert web("POST", api + "set", {"id": "night", "volume": 20, "light": 30}).data["routines"]["night"]["volume"] == 20
+    assert web("POST", api + "start", {"id": "night"}).status == 200
+    s = hub.lights.state()
+    assert s["night"] and s["brightness"] == 30 and hub.music.volume == 20 and not hub.notice
+    web("POST", "/api/addons/lists/add", {"list": "todo", "text": "Water the plants"})
+    assert web("POST", api + "start", {"id": "morning"}).status == 200
+    assert not hub.lights.night() and "It is " in hub.notice["text"] and "To do: Water the plants." in hub.notice["text"]
+    assert web("POST", api + "seen", {}).status == 200 and not hub.notice
+
+    for wrong in ({"time": "25:00"}, {"days": "all"}, {"light": "bright"}, {"volume": 101}, {"night": "yes"}, {"light": True}):
+        assert web("POST", api + "set", {"id": "morning", **wrong}).status == 400, wrong
+    assert web("POST", api + "set", {"id": "noon"}).status == 404 and web("POST", api + "start", {"id": "noon"}).status == 404
+    web("POST", api + "set", {"id": "evening", "time": "00:00", "on": True})
+    went.clear()
+    r.go = lambda id: went.append(id)
+    r.check(time.time())
+    assert "evening" not in went, "a time that is just over begins the next day"
+
+
+def test_the_overview_is_read_out_only_when_asked(hub):
+    r, said = hub.addons["routines"], []
+    hub.save_addon("kiosk", on=True, settings={"address": "http://127.0.0.1:9"})
+    hub.addons["kiosk"].ask = lambda path, body=None: said.append((path, body)) or {}
+    r.brief()
+    time.sleep(.2)
+    assert not [x for x in said if x[0] == "/api/tts"]
+    r.data.set("aloud", True)
+    r.brief()
+    end = time.time() + 3
+    while not [x for x in said if x[0] == "/api/tts"]:
+        assert time.time() < end
+        time.sleep(.02)
+    assert "It is " in [x for x in said if x[0] == "/api/tts"][0][1]["text"]

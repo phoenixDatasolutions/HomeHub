@@ -19,7 +19,7 @@ from homehub.hub import Hub
 from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
-PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
+PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "routines": "/a/routines", "messages": "/a/messages", "links": "/a/links",
          "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer"}
 
 
@@ -516,6 +516,36 @@ def test_photos_have_their_sources_on_their_page(look, place):
         p.no_sideways()
     finally:
         place.save_addon("immich", on=False)
+
+
+def test_a_routine_from_its_page_to_the_photo_frame(look, place):
+    r, lists = place.addons["routines"], place.addons["lists"]
+    lists.keep("todo", [{"id": "a", "text": "Water the plants", "done": False}, {"id": "b", "text": "Call the plumber", "done": False}])
+    page, frame = look("/a/routines", "hub phone upright"), look("/frame", "tablet")
+    try:
+        page.until("document.querySelectorAll('#all section').length === 3")
+        page.js("(() => { const s = document.querySelector('#morning [aria-label=\"Brightness of the photos\"]'); s.value = '40'; s.dispatchEvent(new Event('change')); })()")
+        place_wait(lambda: r.all()["morning"]["light"] == 40)
+        page.js("document.querySelector('#morning .days button:last-child').click()")
+        place_wait(lambda: r.all()["morning"]["days"] == [0, 1, 2, 3, 4, 6])
+        page.until("document.querySelector('#morning .days button:last-child').getAttribute('aria-pressed') === 'true'")
+        page.no_sideways()
+        assert page.js("[...document.querySelectorAll('#morning select')].every(s => s.getBoundingClientRect().width > 200)"), "the choices can be read"
+        page.shot("routines on a phone")
+        frame.until("document.querySelector('.scene.on')")
+        page.click("#morning .head button")
+        frame.until("!document.querySelector('#notice').hidden && document.querySelector('#nx').innerText.startsWith('It is ')")
+        assert place.lights.state()["brightness"] == 40
+        assert float(frame.js("parseFloat(getComputedStyle(document.querySelector('#nx')).fontSize)")) >= 28, "to be read from across the room"
+        frame.no_sideways()
+        frame.shot("the overview of the day")
+        frame.click("#nb")
+        frame.until("document.querySelector('#notice').hidden")
+    finally:
+        r.data.set("routines", {})
+        lists.keep("todo", [])
+        place.lights.command({"brightness": 100, "night": False})
+        place.hide_notice(r)
 
 
 @pytest.mark.parametrize("style, size", [("wall", "tablet"), ("film", "hub phone"), ("cinema", "small phone")])
