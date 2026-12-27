@@ -154,7 +154,7 @@ def kept():
     """Everything an update must not change."""
     t, s, f = call("/api/addons/thisphone/state"), call("/api/settings"), call("/api/frame")
     alarms = call("/api/addons/timers/state")
-    return {**{k: t[k] for k in ("photos", "own", "shared", "start", "boot", "home")}, "names of the photos": sorted(p["id"] for p in f["photos"]), "settings of the hub": f["settings"], "clocks": f["clocks"],
+    return {**{k: t[k] for k in ("photos", "own", "shared", "start", "boot", "home")}, "names of the photos": sorted(p["id"] for p in f["photos"]), "settings of the hub": {k: v for k, v in f["settings"].items() if k != "theme"}, "clocks": f["clocks"],
             "add-ons that are on": sorted(a["id"] for a in s["addons"] if a["on"]), "backups": [b["name"] for b in s["backups"]], "alarms": alarms["alarms"], "timers": alarms["timers"],
             "lists": call("/api/addons/lists/all"), "Wi-Fi code": call("/api/addons/thisphone/wifi?show=1")["code"], "light of the screens": f["screens"]["brightness"],
             "brightness": {k: call("/api/addons/kiosk/status")[k] for k in ("brightness", "follow")}}
@@ -184,13 +184,13 @@ def press(text):
     adb("shell", "input", "tap", str((l + r) // 2), str((t + b) // 2))
 
 
-def kiosk_settings(look):
+def kiosk_settings():
     """Each group of the settings that come from FreeKiosk opens from the hub, and Back leaves it."""
     for group, title in (("display", "Screen"), ("security", "Lock"), ("assistant", "Home Assistant"), ("general", "Pages and apps"), ("dashboard", "Tiles"), ("advanced", "More")):
         call("/api/addons/thisphone/set", {"all": group})
         wait(lambda: {"This device", title} <= {t for t, _ in words()}, 30, f"the settings '{title}' open")
         time.sleep(1.5)
-        shot(f"8 settings {title}, {look}")
+        shot(f"8 settings {title}")
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         press("Leave without saving")
         time.sleep(3)
@@ -352,14 +352,12 @@ try:
         assert not call("/api/addons/kiosk/status")["on"]
         adb("shell", "input", "tap", "200", "300")
         wait(awake, 25, "a touch wakes the screen after the update")
-        for look in ("light", "dark"):
-            call("/api/settings", {"theme": look})
-            for page in ("home", "standby"):
-                call("/api/addons/thisphone/go", {"page": page})
-                time.sleep(6)
-                shot(f"7 {page}, {look}")
-            kiosk_settings(look)
-        step("all six groups of settings open in light and dark, and Back leaves them")
+        for page in ("home", "standby"):
+            call("/api/addons/thisphone/go", {"page": page})
+            time.sleep(6)
+            shot(f"7 {page}")
+        kiosk_settings()
+        step("all six groups of settings open, and Back leaves them")
         healthy()
         by_itself()
         healthy()

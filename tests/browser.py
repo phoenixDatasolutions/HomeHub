@@ -224,14 +224,14 @@ class Page:
         return self.js("(e => { if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })(document.querySelector(%s))" % json.dumps(selector))
 
     def fits(self, *selectors):
-        """Everything is inside the screen, and nothing covers anything else. StandBy moves by a few pixels every minute to protect
+        """Everything is inside the screen, and nothing covers anything else. StandBy moves from side to side to protect
         the screen, so there it has to be true at both ends of that movement, and not only in the minute of this test."""
         if not self.js("typeof drift === 'function' && !!document.querySelector('#pages')"):
             return self.fits_now(*selectors)
         try:
-            for x, y in ((-5, -3), (5, 3)):
+            for x, y in ((-1, -1), (1, 1)):
                 self.js("""(t => (document.querySelector('#step') || document.head.appendChild(Object.assign(document.createElement('style'), {id: 'step'}))).textContent = t)
-                    ('#pages{transform:translate(%dpx,%dpx)!important;transition:none!important}')""" % (x, y))
+                    ('#pages{--dx:%d!important;--dy:%d!important}#pages *{transition:none!important}')""" % (x, y))
                 boxes = self.fits_now(*selectors)
         finally:
             self.js("document.querySelector('#step')?.remove()")

@@ -12,7 +12,6 @@ import {
   NativeModules,
   DeviceEventEmitter,
   Platform,
-  useColorScheme,
 } from 'react-native';
 
 const { HttpServerModule } = NativeModules;
@@ -189,9 +188,8 @@ const WebViewComponent = forwardRef<WebViewComponentRef, WebViewComponentProps>(
   const [error, setError] = useState<boolean>(false);
   const [retryKey, setRetryKey] = useState<number>(0);
   const [errorReason, setErrorReason] = useState<string | null>(null);
-  // The loading overlay follows the device's dark theme, so a dark dashboard is not
-  // preceded by a white flash on every load.
-  const darkLoading = useColorScheme() === 'dark';
+  // Home Hub is dark, so its pages are not preceded by a white flash.
+  const darkLoading = true;
   const [pageLoaded, setPageLoaded] = useState<boolean>(false);
   const [blockedUrlMessage, setBlockedUrlMessage] = useState<string | null>(null);
   // App version for the error-overlay footer — read from the installed APK (build.gradle)

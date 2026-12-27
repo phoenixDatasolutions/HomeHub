@@ -188,10 +188,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ext = os.path.splitext(path)[1].lower()
         if not path.startswith(os.path.realpath(folder) + os.sep) or ext == ".py" or not os.path.isfile(path):
             raise HubError("Not found", 404)
-        theme = self.hub.hub_settings()["theme"] if ext == ".html" else "auto"
-        if theme != "auto":                 # written into the page, so that it never shows in the other colours first
-            with open(path, encoding="utf-8") as f:
-                return Response(f.read().replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1), TYPES[ext], headers={"Cache-Control": "no-cache"})
         return Response(file=path, type=TYPES.get(ext) or mimetypes.guess_type(path)[0] or "application/octet-stream",
                         headers={"Cache-Control": "no-cache"})
 
@@ -314,7 +310,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.remote(req)
 
     def get_api_home(self, req):
-        return {"remote": self.remote(req), "settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
+        weather = next((a for a in self.hub.active() if a.id == "weather"), None)
+        return {"remote": self.remote(req), "sky": getattr(weather, "facts", None), "settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 
     def get_api_settings(self, req):
         here = re.sub(r":\d+$", "", req.headers.get("Host") or "") in ("localhost", "127.0.0.1", "[::1]", "")

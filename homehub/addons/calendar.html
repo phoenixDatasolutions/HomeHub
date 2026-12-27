@@ -2,12 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='3' y='5' width='18' height='16' rx='3' fill='%231c5dd0'/><path d='M3 10h18' stroke='%23fff' stroke-width='2'/></svg>">
 <link rel="stylesheet" href="/web/hub.css"><style>
-:root{color-scheme:light;--ground:#f2f6fc;--raised:#fff;--field:#f2f6fc;--tone:#e3edfd;--on-tone:#143f86;--line:#16305217;--rim:#b9c6da;--ink:#13203a;--soft:#53627b;--lamp:#1c5dd0;--on-lamp:#fff;--leaf:#0e7468;--rose:#a83257;--sky:#1c5dd0;--bad:#b42a1d;--lift:0 1px 2px #1630520f,0 6px 20px #1630520a}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--ground:#0a111e;--raised:#141d2e;--field:#0d1524;--tone:#1f2f4b;--on-tone:#cfe0ff;--line:#ffffff14;--rim:#4a5a76;--ink:#e9eff9;--soft:#a0afc7;--lamp:#8db9ff;--on-lamp:#08234f;--leaf:#76d2c4;--rose:#f3a6b8;--sky:#8db9ff;--bad:#ffb3a7;--lift:none}}
-:root[data-theme=dark]{color-scheme:dark;--ground:#0a111e;--raised:#141d2e;--field:#0d1524;--tone:#1f2f4b;--on-tone:#cfe0ff;--line:#ffffff14;--rim:#4a5a76;--ink:#e9eff9;--soft:#a0afc7;--lamp:#8db9ff;--on-lamp:#08234f;--leaf:#76d2c4;--rose:#f3a6b8;--sky:#8db9ff;--bad:#ffb3a7;--lift:none}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--ground);color:var(--ink);font:400 16.5px/1.45 ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",Roboto,system-ui,sans-serif}
-main{max-width:1120px;margin:0 auto;padding:16px clamp(14px,4vw,32px) 24px}a{color:inherit}h1{font-size:clamp(25px,6vw,36px);font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0;flex:1;min-width:0}h2{font-size:18px;margin:0 0 8px}
-.card{background:var(--raised);border-radius:24px;padding:18px;margin:0 0 14px;box-shadow:var(--lift)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;color:var(--ink);font:400 17px/1.45 ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",Roboto,system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:16px clamp(14px,4vw,32px) 24px}a{color:inherit}h1{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0;flex:1;min-width:0}h2{font-size:17px;margin:0 0 8px}
+.card{background:var(--raised);border-radius:28px;padding:20px;margin:0 0 14px;box-shadow:var(--lift)}
 button,input,select{font:inherit;color:inherit;min-height:46px;min-width:0}button{border:0;border-radius:23px;background:var(--tone);color:var(--on-tone);font-weight:600;padding:0 16px;cursor:pointer}button.main{background:var(--lamp);color:var(--on-lamp);padding:0 20px}button.bare{background:none;color:var(--soft);min-width:44px;padding:0}
 :focus-visible{outline:3px solid var(--lamp);outline-offset:2px}.line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.line>.grow{flex:1 1 150px}.soft{color:var(--soft)}
 #top{display:flex;align-items:center;gap:6px;margin:8px 4px 14px}#prev,#next{min-width:46px;padding:0;font-size:22px;line-height:1}

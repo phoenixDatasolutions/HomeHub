@@ -3,7 +3,7 @@
  * Java files under io/github/phoenixdatasolutions/homehub). FreeKiosk shows its pages and does what it asks.
  */
 import React, { useEffect, useState } from 'react';
-import { DeviceEventEmitter, NativeModules, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { DeviceEventEmitter, NativeModules, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebView } from 'react-native-webview';
 import { StorageService } from './utils/storage';
@@ -72,7 +72,6 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const [hub, setHub] = useState('');
   const [video, setVideo] = useState(false);
   const [lives, setLives] = useState(0);
-  const dark = useColorScheme() === 'dark';
 
   const begin = () => {
     setState('starting');
@@ -129,8 +128,6 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
             try {
               const told = JSON.parse(e.nativeEvent.data);
               if ('view' in told) setVideo(told.view === true);
-              // light, dark or automatic: chosen once, in the settings of the hub
-              if (told.theme) StorageService.saveAppTheme(told.theme === 'auto' ? 'system' : told.theme).catch(() => {});
             } catch {}
           }}
           onRenderProcessGone={() => setLives((n) => n + 1)}
@@ -154,8 +151,8 @@ const styles = StyleSheet.create({
   aside: { left: -340, top: 0 },
   inView: { right: 16, top: 16, borderRadius: 12 },
   film: { flex: 1, backgroundColor: '#000000' },
-  wait: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: '#F2F6FC' },
-  night: { backgroundColor: '#0A111E' },
+  wait: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: '#E6EDF8' },
+  night: { backgroundColor: '#070B16' },
   say: { fontSize: 21, textAlign: 'center', color: '#13203A' },
   pale: { color: '#E9EFF9' },
   again: { marginTop: 24, borderRadius: 24, paddingVertical: 14, paddingHorizontal: 28, backgroundColor: '#1C5DD0' },

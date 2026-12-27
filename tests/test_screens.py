@@ -151,39 +151,23 @@ return out.slice(0, 12); })()"""
 
 
 @pytest.mark.parametrize("name", [n for n in PAGES if n != "standby"])
-def test_easy_to_read_in_light_and_dark(look, name):
+def test_easy_to_read(look, name):
     p = look(PAGES[name], "hub phone upright")
     p.until("document.body.innerText.trim().length > 20")
     p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: '*{transition:none!important;animation:none!important}'})); new Promise(r => setTimeout(r, 400))")
     grounds = []
-    for theme in ("light", "dark"):
+    for theme in ("light", "dark"):                 # one look, and it is dark: also on a device that prefers light
         p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": theme}])
         p.js("new Promise(r => setTimeout(r, 60))")
         assert p.js(HARD) == [], theme
         grounds.append(p.js("getComputedStyle(document.body).backgroundColor"))
-    assert grounds[0] != grounds[1]
+    assert grounds[0] == grounds[1]
 
 
 def test_the_checker_finds_what_is_hard_to_read(browser):
     p = browser.page("hub phone").go("data:text/html,<meta name=viewport content=width=device-width><body style='background:white'><p style='color:rgb(150,150,150)'>grey</p><p style='color:black'>fine</p><button style='width:20px;height:20px'>x</button>")
     assert [x.split(":")[0].split()[0] for x in p.js(HARD)] == ["contrast", "small"]
     p.close()
-
-
-def test_colors_can_be_chosen(look, place):
-    ground = "getComputedStyle(document.body).backgroundColor"
-    p = look("/settings", "hub phone upright")
-    p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": "light"}])
-    p.until("document.querySelector('[name=theme]')")
-    light = p.js(ground)
-    try:
-        p.js("(() => { const s = document.querySelector('[name=theme]'); s.value = 'dark'; s.dispatchEvent(new Event('change', {bubbles: true})); })()")       # saves itself
-        p.until("document.documentElement.dataset.theme === 'dark'")
-        assert place.hub_settings()["theme"] == "dark" and p.js(ground) != light
-        assert look("/a/calendar").js(ground) == p.js(ground)          # the calendar brings its own colours, and they are the same
-    finally:
-        place.save_hub_settings({"theme": "auto"})
-    assert p.go(place.url + "/settings").js("document.documentElement.dataset.theme || ''") == ""
 
 
 def test_every_source_of_music_is_on_the_music_page(look, place):
@@ -788,13 +772,41 @@ def test_turn_a_photo_remove_it_and_bring_it_back(look, place, size):
 
 
 @pytest.mark.parametrize("size", ["computer", "hub phone upright"])
-def test_the_photo_on_the_home_page_is_not_cut_off(look, size):
+def test_the_photo_on_the_home_page_is_not_cut_off(look, place, size):
     """A little at the edges is fine, half a plane is not."""
-    p = look("/", size)
-    p.until("document.querySelector('.pane.on img:last-child')?.naturalWidth")
+    place.save_hub_settings({"scene": "photos"})
+    try:
+        p = look("/", size)
+        p.until("document.querySelector('.pane.on img:last-child')?.naturalWidth")
+    finally:
+        place.save_hub_settings({"scene": "world"})
     seen = p.js("""(() => { const pane = document.querySelector('.pane.on'), i = pane.lastElementChild, r = i.getBoundingClientRect(), part = r.width / r.height / (i.naturalWidth / i.naturalHeight);
         return pane.classList.contains('whole') ? getComputedStyle(i).objectFit === 'contain' && pane.firstElementChild.src === i.src ? 1 : 0 : Math.min(part, 1 / part); })()""")
     assert seen >= .8, seen
+
+
+def test_the_earth_on_the_home_page(look, place):
+    """The house stands in the view, the lines of light reach the cities, and nothing covers the clock."""
+    place.save_addon("clocks", on=True, settings={"cities": [{"name": "New York", "region": "", "zone": "America/New_York"}, {"name": "Tokyo", "region": "", "zone": "Asia/Tokyo"}]})
+    for size in ("hub phone", "hub phone upright", "small phone"):
+        p = look("/", size, zone="Asia/Kolkata")
+        p.until("document.querySelectorAll('.city').length > 0 && document.querySelector('#time').textContent")
+        p.no_sideways()
+        over = p.js("""(() => { const text = document.createRange(); text.selectNodeContents(document.querySelector('#time')); const c = text.getBoundingClientRect(), card = [...document.querySelectorAll('main .card, #c-day')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+            return [...document.querySelectorAll('.city')].flatMap(e => { const r = e.getBoundingClientRect(), hits = o => r.left < o.right && r.right > o.left && r.top < o.bottom - o.height * .12 && r.bottom > o.top; return [r.left < 0 || r.right > innerWidth ? 'outside' : '', hits(c) ? 'clock' : '', card.some(hits) ? 'card' : ''].filter(Boolean).map(w => e.textContent + ': ' + w); }); })()""")
+        assert over == [], size
+        assert p.js("document.querySelector('.spark').getAttribute('d')").startswith("M")
+
+
+def test_nothing_stands_still_for_hours(look):
+    """Against burn-in: every minute the clock, the song and the menu go on, from side to side."""
+    start = "window.setInterval = (f, ms, ...a) => { if (ms === 60000) (window.minutes ||= []).push(f); return 0; };"
+    for path, what in (("/frame", "#foot"), ("/", ".bar"), ("/a/standby?screen=test", "#pages .time")):
+        p = look(path, "hub phone", start=start)
+        p.until(f"window.minutes?.length && document.querySelector('{what}')")
+        p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: '*{transition:none!important;animation:none!important}'})); 1")
+        ways = p.js("[...Array(20)].map(() => { minutes.forEach(f => { try { f(); } catch {} }); return document.querySelector('%s').getBoundingClientRect().left; })" % what)
+        assert max(ways) - min(ways) >= 12, (path, ways)
 
 
 def test_settings_save_themselves(look, place):

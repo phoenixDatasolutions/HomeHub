@@ -6,6 +6,8 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Added
 
+- **A new look: layers of glass in ambient light.** The home page shows your home from above: a small house of glass over the turning earth at night, with one of your photos in its window and lines of light to the cities of your world clock. The way of the sun shows how far the day is. There is one look now, and it is dark: the light colours are gone. Settings, Home can show your photos instead of the earth.
+- **Protection against burn-in** on OLED screens: the clock, the player and the menu wander from side to side, a little further every minute.
 - **The camera of the phone on the home page.** One tap for the front or the back camera, and one tap from one to the other. It is off until you switch it on at the phone, and the phone shows a sign with Stop while somebody looks.
 - **An Update button** in Settings. In the Android app it loads the new version over Wi-Fi, checks it, and Android asks you before it goes over the old one. Photos and settings stay. You can also put a version in the File box from another device and install it on the phone. On a computer the button shows whether there is something newer. Nothing is looked up before you tap.
 - **Turning the phone** gives the photos on the frame their new places at once. Before, two photos could stay above each other in a narrow strip for a while.

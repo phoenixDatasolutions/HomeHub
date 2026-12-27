@@ -1,34 +1,48 @@
-/* Home Hub. White cards on a very pale blue by day, deep navy by night, and one clear blue for everything that can be touched.
-   Pages only use the names below, so both themes change here. The hub writes data-theme when the settings say light or dark. */
-:root{color-scheme:light;--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.500 12.500 3.800 3.800 7.400-8' fill='none' stroke='%23fff' stroke-width='2.800' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--ground:#f2f6fc;--raised:#fff;--field:#f2f6fc;--tone:#e3edfd;--on-tone:#143f86;--line:#16305217;--rim:#b9c6da;--ink:#13203a;--soft:#53627b;--lamp:#1c5dd0;--on-lamp:#fff;--leaf:#0e7468;--rose:#a83257;--sky:#1c5dd0;--bad:#b42a1d;
-  --lift:0 1px 2px #1630520f,0 6px 20px #1630520a;--float:0 2px 6px #16305218,0 10px 34px #16305226;
-  --font:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",Roboto,system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.500 12.500 3.800 3.800 7.400-8' fill='none' stroke='%2308234f' stroke-width='2.800' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--ground:#0a111e;--raised:#141d2e;--field:#0d1524;--tone:#1f2f4b;--on-tone:#cfe0ff;--line:#ffffff14;--rim:#4a5a76;--ink:#e9eff9;--soft:#a0afc7;--lamp:#8db9ff;--on-lamp:#08234f;--leaf:#76d2c4;--rose:#f3a6b8;--sky:#8db9ff;--bad:#ffb3a7;--lift:none;--float:0 0 0 1px #ffffff14,0 10px 34px #0009}}
-:root[data-theme=dark]{color-scheme:dark;--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.500 12.500 3.800 3.800 7.400-8' fill='none' stroke='%2308234f' stroke-width='2.800' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--ground:#0a111e;--raised:#141d2e;--field:#0d1524;--tone:#1f2f4b;--on-tone:#cfe0ff;--line:#ffffff14;--rim:#4a5a76;--ink:#e9eff9;--soft:#a0afc7;--lamp:#8db9ff;--on-lamp:#08234f;--leaf:#76d2c4;--rose:#f3a6b8;--sky:#8db9ff;--bad:#ffb3a7;--lift:none;--float:0 0 0 1px #ffffff14,0 10px 34px #0009}
+/* Home Hub. Layers of dark glass in ambient light.
+   Pages only use the names below, so the look changes here. There is one look, and it is dark. */
+:root{color-scheme:dark;--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.500 12.500 3.800 3.800 7.400-8' fill='none' stroke='%2308234f' stroke-width='2.800' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--ground:#070b16;--raised:linear-gradient(165deg,#ffffff21,#ffffff0d 45%,#ffffff08),#0b1222a6;--sheet:#0b1222c7;--field:#ffffff12;--tone:#ffffff21;--on-tone:#eef3ff;--line:#ffffff17;--rim:#ffffff52;--ink:#f1f5fd;--soft:#bcc7da;--lamp:#8db9ff;--on-lamp:#08234f;--leaf:#7fdccd;--rose:#f3a6b8;--sky:#8db9ff;--bad:#ffb8ad;
+  --ll:.84;--lc:.1;--ol:.24;--oc:.05;--al:.36;--ac:1;
+  --edge-light:inset 0 1px 0 #ffffff47,inset 0 0 0 1px #ffffff17;--lift:var(--edge-light),0 22px 40px -22px #000000d9;--float:var(--edge-light),0 18px 48px -8px #000000b3;
+  --font:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",Roboto,system-ui,sans-serif;
+  /* the four sizes of text */ --t1:clamp(72px,23vmin,132px);--t2:28px;--t3:17px;--t4:14.5px;--dx:0;--dy:0}
+/* What can be touched takes its colour from the light. Lightness is fixed and only the hue changes, so everything stays as easy to read with any photo. */
+@supports(color:oklch(.8 .1 200)){:root{--lamp:oklch(var(--ll) calc(var(--lc)*var(--k,1)) var(--hue,66));--on-lamp:oklch(var(--ol) var(--oc) var(--hue,66))}}
+
+/* The light in the room. It comes from the photo that was on the screen last, or from the time of day, and lies behind the glass on every page. */
+#air{position:fixed;inset:0;z-index:-1;overflow:hidden;contain:strict;background:var(--ground)}
+#air i{position:absolute;inset:0;opacity:0;transition:opacity 2.4s}#air i.on{opacity:1}
+@supports(color:oklch(.8 .1 200)){#air i:not(.art){--1:oklch(var(--al) calc(var(--c1)*var(--ac)) var(--h1));--2:oklch(var(--al) calc(var(--c2)*var(--ac)) var(--h2));--3:oklch(var(--al) calc(var(--c3)*var(--ac)) var(--h3));
+  background:radial-gradient(130% 62% at 12% -4%,var(--1),transparent 74%),radial-gradient(95% 58% at 108% 42%,var(--2),transparent 74%),radial-gradient(130% 56% at 22% 106%,var(--3),transparent 72%)}}
+#air .art{inset:-12%;background:center/cover;filter:blur(48px) saturate(1.5) brightness(.6)}#air .art.on{opacity:.42}
+#air:after{content:"";position:absolute;inset:0;opacity:.07;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* The view while there are no photos: the edge of the world at this time of day. */
+.earth{position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--s1),var(--s2) 62%);--s1:#2f6fc4;--s2:#a9cdf5;--g:#fff;--e:#2d5d74;--f:#16384f}
+.earth[data-sky=dawn]{--s1:#28406f;--s2:#f0b48e;--g:#ffd9ae;--e:#3a3a58;--f:#1b2038}.earth[data-sky=dusk]{--s1:#1d2350;--s2:#d9828a;--g:#ffb58a;--e:#2a2547;--f:#12122a}.earth[data-sky=night]{--s1:#050817;--s2:#1c2c66;--g:#a9c1ff;--e:#0c1330;--f:#05070f}
+.earth:before{content:"";position:absolute;left:50%;top:62%;width:max(300vw,1500px);aspect-ratio:1;translate:-50% 0;border-radius:50%;background:linear-gradient(var(--e),var(--f) 22%);box-shadow:0 -1px 3px var(--g),0 -8px 40px var(--g),0 -30px 130px color-mix(in srgb,var(--g) 60%,transparent)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--ground);color:var(--ink);font:400 16.5px/1.45 var(--font);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--t3)/1.45 var(--font);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 a{color:inherit}main p a,.link{color:var(--lamp);text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 
 /* The menu floats at the bottom, where the thumb is. On a wide or a low screen it stands at the side. */
 .framed{padding-bottom:104px}
-.bar{position:fixed;z-index:20;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;width:min(440px,calc(100vw - 24px));padding:6px;border-radius:26px;background:var(--raised);box-shadow:var(--float)}
-.bar a{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:2px;padding:7px 2px 6px;border-radius:20px;color:var(--soft);font-size:12.5px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap}
-.bar .icon{width:24px;height:24px}.bar a:hover{color:var(--ink)}.bar a[aria-current]{background:var(--tone);color:var(--on-tone)}
+.bar{position:fixed;z-index:20;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;width:min(440px,calc(100vw - 24px));padding:6px;border-radius:30px;background:var(--sheet);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:var(--float);view-transition-name:bar;translate:calc(var(--dx)*8px) calc(var(--dy)*6px);transition:translate 6s ease-in-out,opacity 2s}.idle .bar{opacity:.45}
+.bar a{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:2px;padding:7px 2px 6px;border-radius:24px;color:var(--soft);font-size:12.5px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap}
+.bar .icon{width:24px;height:24px}.bar a:hover{color:var(--ink)}.bar a[aria-current]{background:var(--tone);color:var(--on-tone);box-shadow:var(--edge-light)}
 @media(min-width:900px),(min-width:560px) and (max-height:500px){.framed{padding:0 env(safe-area-inset-right) 0 calc(104px + env(safe-area-inset-left))}
   .bar{left:calc(12px + env(safe-area-inset-left));top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;width:84px}.bar a{flex:none;padding:10px 2px 9px;font-size:12px;white-space:normal}}
 
 main{max-width:720px;margin:0 auto;padding:22px clamp(14px,4vw,32px) 24px}
-h1{font-weight:600;font-size:clamp(28px,6vw,36px);line-height:1.15;letter-spacing:-.02em;margin:6px 4px 6px}
-h2{font-weight:600;font-size:18px;line-height:1.3;margin:0 0 10px}
+h1{font-weight:600;font-size:var(--t2);line-height:1.2;letter-spacing:-.025em;margin:8px 4px 8px}
+h2{font-weight:600;font-size:var(--t3);line-height:1.3;margin:0 0 10px}
 p{margin:0 0 12px;max-width:62ch}.soft{color:var(--soft)}.bad{color:var(--bad)}main>p{margin-left:4px;margin-right:4px}
-.card{background:var(--raised);border-radius:24px;padding:18px;margin:14px 0;box-shadow:var(--lift)}.card>:last-child{margin-bottom:0}.card>form:not(:first-child){margin-top:14px}
+.card{background:var(--raised);border-radius:28px;padding:20px;margin:16px 0;box-shadow:var(--lift)}.card>:last-child{margin-bottom:0}.card>form:not(:first-child){margin-top:14px}
 button,.button,select,input{font:inherit;color:inherit}
 button,.button{min-height:44px;padding:8px 18px;border:0;border-radius:22px;background:var(--tone);color:var(--on-tone);font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s}
 button:hover,.button:hover{background:color-mix(in srgb,var(--tone),var(--lamp) 14%)}
 button:disabled{opacity:.45;cursor:default}
-.main{background:var(--lamp);color:var(--on-lamp)}.main:hover{background:color-mix(in srgb,var(--lamp),var(--ink) 16%)}
+.main{background:linear-gradient(#ffffff2e,#fff0) var(--lamp);color:var(--on-lamp);box-shadow:inset 0 1px 0 #ffffff59,0 10px 24px -12px var(--lamp)}.main:hover{background:color-mix(in srgb,var(--lamp),var(--ink) 16%)}
 .bare{background:none;padding:8px;min-width:44px;color:var(--soft)}.bare:hover{background:var(--tone)}
 [aria-pressed=true],[aria-pressed=true]:hover{background:var(--lamp);color:var(--on-lamp)}
 textarea{font:inherit;color:inherit}
@@ -48,18 +62,24 @@ label.tick{display:flex;flex-direction:row-reverse;justify-content:space-between
 .rows>li{display:flex;gap:12px;align-items:center;min-height:56px;padding:6px 0;border-top:1px solid var(--line)}.rows>li:first-child{border-top:0}
 .rows .grow{flex:1;min-width:0;overflow-wrap:anywhere}.rows small{display:block;color:var(--soft)}.rows img{width:48px;height:48px;border-radius:12px;object-fit:cover;flex:none}
 .fields{display:grid;gap:4px}.fields>label:not(.tick){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);gap:2px 14px;align-items:center;min-height:60px}.fields>label:not(.tick)>span{margin:0}.fields>label small{grid-column:1/-1;margin:0 0 6px}.fields.wide>label:not(.tick){grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:8px}label.tick small{margin:0}
-summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--lamp);font-weight:600;font-size:15px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary .icon{width:20px;height:20px;transition:transform .15s}details[open]>summary .icon{transform:rotate(180deg)}
+summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--lamp);font-weight:600;font-size:var(--t4);cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary .icon{width:20px;height:20px;transition:transform .15s}details[open]>summary .icon{transform:rotate(180deg)}
 /* Where music and photos come from: a line each, with its switch. What it needs is inside the line. */
 .sources{list-style:none;margin:0;padding:0}.source{border-top:1px solid var(--line)}.source:first-child{border-top:0}.source .top{display:flex;align-items:center;gap:12px;min-height:68px}
-.source .name{flex:1;min-width:0;justify-content:flex-start;gap:12px;padding:8px 0;border-radius:16px;background:none;color:inherit;text-align:left;line-height:1.3}.source .name>span:nth-child(2){min-width:0;flex:0 1 auto}.source .name small{display:block;font-weight:400;font-size:14.5px;color:var(--soft)}.source .name small.bad{color:var(--bad)}
+.source .name{flex:1;min-width:0;justify-content:flex-start;gap:12px;padding:8px 0;border-radius:16px;background:none;color:inherit;text-align:left;line-height:1.3}.source .name>span:nth-child(2){min-width:0;flex:0 1 auto}.source .name small{display:block;font-weight:400;font-size:var(--t4);color:var(--soft)}.source .name small.bad{color:var(--bad)}
 .source .name>.icon{width:20px;height:20px;margin-left:auto;color:var(--soft);transition:transform .15s}.source .name[aria-expanded=true]>.icon{transform:rotate(180deg)}.source.off .round{background:var(--field);color:var(--soft)}
-.room{display:grid;gap:12px;padding:2px 0 18px}.room p{margin:0;font-size:15px}.room details{margin:-4px 0 -8px}@media(min-width:560px){.room{padding-left:52px}}
+.room{display:grid;gap:12px;padding:2px 0 18px}.room p{margin:0;font-size:var(--t4)}.room details{margin:-4px 0 -8px}@media(min-width:560px){.room{padding-left:52px}}
 /* A line that opens a page of its own */
-.rows .go{width:100%;justify-content:flex-start;gap:14px;padding:8px 0;border-radius:16px;background:none;color:inherit;text-align:left;line-height:1.3}.rows .go small{font-weight:400;font-size:14.5px}.rows .go>.icon{width:20px;height:20px;color:var(--soft)}
+.rows .go{width:100%;justify-content:flex-start;gap:14px;padding:8px 0;border-radius:16px;background:none;color:inherit;text-align:left;line-height:1.3}.rows .go small{font-weight:400;font-size:var(--t4)}.rows .go>.icon{width:20px;height:20px;color:var(--soft)}
 .done{text-decoration:line-through;color:var(--soft)}
+option{background:#151c30;color:#f1f5fd}
 #toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,20px);width:max-content;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:18px;background:var(--ink);color:var(--ground);box-shadow:var(--float);opacity:0;pointer-events:none;transition:.2s;z-index:50}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .icon{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.round{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--tone);color:var(--on-tone)}.round .icon{width:22px;height:22px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+.round{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:linear-gradient(150deg,#ffffff2e,#fff0 60%) var(--tone);color:var(--on-tone);box-shadow:var(--edge-light)}.round .icon{width:22px;height:22px}
+/* Depth: a page comes from behind the glass, a tile gives way under the finger. */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:leave .22s ease-in both}::view-transition-new(root){animation:arrive .42s cubic-bezier(.2,.8,.2,1) both}
+@keyframes leave{to{opacity:0;transform:perspective(1200px) translateZ(120px)}}@keyframes arrive{from{opacity:0;transform:perspective(1200px) translateZ(-160px) rotateX(3deg)}}
+.leans{transition:transform .5s cubic-bezier(.2,1.6,.4,1)}.leans.leant{transform:perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(.985);transition-duration:.14s}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}.leans.leant{transform:none}*{transition:none!important;animation-duration:.01s!important}}
 .by{display:flex;align-items:center;gap:14px;margin:30px 4px 10px;line-height:1.35}.by img{width:40px;height:40px;border-radius:12px}.by small{display:block;color:var(--soft)}.by .heart{color:var(--lamp)}
