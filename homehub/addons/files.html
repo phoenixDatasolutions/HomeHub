@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>File box</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>#box li p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:12em;overflow:auto}#text textarea{flex:1 1 100%;min-height:84px;resize:vertical}</style></head><body><main>
+<h1>File box</h1><p class="soft">Put something in on one device and take it out on another. Everybody at home can see what is in the box.</p>
+<section class="card"><div class="line"><label class="button main">Put files in<input id="files" type="file" multiple hidden></label><span id="busy" role="status"></span></div>
+<form id="text" class="line" style="margin-top:14px"><textarea name="text" placeholder="Or a text or a link" aria-label="A text or a link" maxlength="5000" required></textarea><button>Put the text in</button></form></section>
+<section class="card"><h2>In the box</h2><ul id="box" class="rows"></ul></section>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, toast, sendFiles} from '/web/hub.js';
+bar();
+const api = '/api/addons/files/', size = n => n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(1) + ' MB' : (n / 1e9).toFixed(1) + ' GB';
+const when = t => new Date(t * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+async function copy(text) {                                 // a page of the home network may not use the clipboard directly
+  try { await navigator.clipboard.writeText(text); } catch { const t = h('textarea', {value: text, style: 'position:fixed;opacity:0'}); document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw new Error('This browser does not allow it. Mark the text and copy it.'); }
+  toast('Copied');
+}
+async function load() {
+  const all = await get(api + 'all');
+  $('#box').replaceChildren(...(all.length ? all.map(x => h('li', {},
+    x.name ? h('span', {class: 'grow'}, x.name, h('small', {}, `${size(x.size)}, ${when(x.at)}`)) : h('div', {class: 'grow'}, /^https?:\/\/\S+$/.test(x.text) ? h('a', {href: x.text, target: '_blank', rel: 'noopener noreferrer'}, x.text) : h('p', {}, x.text), h('small', {class: 'soft'}, when(x.at))),
+    x.name ? h('a', {class: 'button', href: `${api}get?id=${x.id}`, download: x.name}, 'Take') : h('button', {onclick: act(() => copy(x.text))}, 'Copy'),
+    h('button', {class: 'bare', 'aria-label': 'Delete ' + (x.name || 'this text'), onclick: act(async () => { if (confirm(`Delete ${x.name || 'this text'} from the box? It cannot be brought back.`)) await post(api + 'remove', {id: x.id}); })}, icon('cross')))) : [h('li', {class: 'soft'}, 'The box is empty.')]));
+}
+$('#files').onchange = act(async e => { const {done, bad} = await sendFiles(e.target.files, f => api + 'add?name=' + encodeURIComponent(f.name), t => { $('#busy').textContent = t; }); e.target.value = ''; toast(bad || (done === 1 ? 'The file is in the box' : done + ' files are in the box')); });
+$('#text').onsubmit = act(async e => { e.preventDefault(); await post(api + 'text', {text: e.target.elements.text.value}); e.target.reset(); });
+const again = () => load().catch(e => toast(e.message));
+listen({open: again, files: again});
+</script></body></html>

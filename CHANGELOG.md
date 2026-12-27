@@ -6,7 +6,15 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Added
 
+- **A new look: layers of glass in ambient light.** The home page shows your home from above: a small house of glass over the turning earth at night, with one of your photos in its window and lines of light to the cities of your world clock. The way of the sun shows how far the day is. There is one look now, and it is dark: the light colours are gone. Settings, Home can show your photos instead of the earth.
+- **Protection against burn-in** on OLED screens: the clock, the player and the menu wander from side to side, a little further every minute.
 - **The camera of the phone on the home page.** One tap for the front or the back camera, and one tap from one to the other. It is off until you switch it on at the phone, and the phone shows a sign with Stop while somebody looks.
+- **An Update button** in Settings. In the Android app it loads the new version over Wi-Fi, checks it, and Android asks you before it goes over the old one. Photos and settings stay. You can also put a version in the File box from another device and install it on the phone. On a computer the button shows whether there is something newer. Nothing is looked up before you tap.
+- **Turning the phone** gives the photos on the frame their new places at once. Before, two photos could stay above each other in a narrow strip for a while.
+- Repaired: photos of a birthday, of this day in other years and favourites also come more often in the Cinema style.
+- Repaired: a quick second swipe also leads from StandBy back to the photos. Before, it did nothing while the page was still gliding into its place.
+- Repaired: while the menu of the photo frame is open, the photo stays, also in the moving film. Before, the next one could slide in, and "Hide this photo" then hid that one. The same happened when the bars of Android came up with the tap and changed the size of the page.
+- Repaired: on the photo frame, a video could lie over the button that starts it, for 20 minutes at a time. And a page whose controls did not arrive, because the Wi-Fi dropped just then, loads again by itself.
 - **Music goes on** when you leave the photo frame for the home page, the music page or the settings of the phone that runs the hub.
 - **Swipe on the photo frame**: to the side for StandBy and the night, up or down for another photo style. The music goes on.
 - **Settings of this device**: brightness, screensaver, waking by movement, times for a dark screen, lock, PIN, other pages and apps, printing and more, in Settings on the phone and in the look of Home Hub.
@@ -17,6 +25,20 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Timers you named come back**: one tap starts "Pasta" with the same time again.
 - **Lists remember**: something you bought before comes back when you add it again, instead of standing there twice. The home page shows the shopping list and the to-do list apart from each other.
 - A new world clock: a small round clock for each city, full while it is day there and empty at night.
+- **Hide a photo, or make it a favourite**, right on the photo frame: tap the photo, then the button. A hidden photo is gone from every screen, is never deleted, and comes back from the Photos page.
+- **Favourites and new photos come up more often.** New are the photos of the last 7 days. You can switch it off.
+- **Routines**: Morning, Evening and Good night set light, music and volume in one go, at a set time or with one tap on the home page. Nothing starts by itself until you switch it on.
+- **The overview of the day** on every photo frame: the date, the weather, holidays, your calendar and your to-do list. The hub phone can read it out, when you switch that on.
+- **Other photos on every screen**: tap the photo frame and pick an album for this screen. Every folder inside your photo folder is an album.
+- **Birthdays and anniversaries** in the calendar. On the day, the photo frame says "Happy birthday, Maya", and photos of Maya come up more often: photos with the name in their caption and, from Immich, photos of that person.
+- **Captions**: write a few words under a photo on the Photos page. Photos from Immich bring their description along.
+- **File box**: put a file or a text in on one device and take it out on another. Everything stays on the hub.
+- **News**: headlines from the newspapers you pick, on the home page and in the overview of the day. Off until you switch it on.
+- **Devices on the network**: which devices are at home, and a note when a new one turns up. Off until you switch it on. It needs a hub on a computer, because Android does not allow it.
+- **Speed of the internet**: measure it with one tap on the Status page.
+- **Turn a photo** with one tap, on the Photos page. For portraits that earlier versions laid on their side.
+- **Removed photos can come back** for 30 days. Before, they were deleted at once.
+- **Only good photos from your folder**: blurry and very dark ones, pictures of papers, and all but the best of the same picture stay off the photo frame. Nothing is changed or deleted, photos you added yourself are always shown, and you can switch it off.
 
 ### Changed
 
@@ -25,6 +47,9 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Fixed
 
+- **Photos you add are the right way up.** Portraits from an iPhone and many other phones lay on their side. Photos that were added before stay as they were saved: turn them with one tap on the Photos page.
+- On a Mac the hub answers at once when you share it with other devices. It could take more than a minute.
+- A quick swipe on the photo frame counts on a slow or busy device too.
 - The front and the back camera could not be switched without stopping first.
 - The pages of StandBy did not follow a finger to the side.
 - When another Home Hub already runs on the phone, the app says so and offers to try again.

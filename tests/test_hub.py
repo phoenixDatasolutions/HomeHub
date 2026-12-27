@@ -8,6 +8,7 @@ import socket
 import sys
 import threading
 import time
+import urllib.parse
 import wave
 
 import pytest
@@ -193,6 +194,123 @@ def test_uploaded_photos_lose_their_place(web, hub):
         assert not im.getexif().get_ifd(0x8825)
 
 
+def test_look_for_an_update(web, hub, monkeypatch):
+    from homehub import __version__, update
+    assert update.number("v1.10.0") > update.number("1.9.2") > update.number("nonsense") == (0, 0, 0)
+    asked = []
+    monkeypatch.setattr(update, "fetch_json", lambda url: asked.append(url) or {"tag_name": tag, "assets": []})
+    s = web("GET", "/api/update").data
+    assert s["version"] == __version__ and s["found"] is None and not asked, "GitHub hears nothing before the tap"
+    for tag, newer in (("v99.0.0", True), ("v" + __version__, False), ("v0.7.2", False)):
+        s = web("POST", "/api/update", {}).data
+        assert s["found"] == {"version": tag[1:], "newer": newer} and not s["app"] and not s["files"]
+    assert web("POST", "/api/update", {"install": ""}).status == 400, "a computer does not install it by itself"
+
+
+def test_turn_an_added_photo(web, hub):
+    im = Image.new("RGB", (300, 200), "blue")
+    im.paste("red", (0, 0, 60, 200))                # red on the left, so a quarter to the right brings it to the top
+    out, note = io.BytesIO(), Image.Exif()
+    note[306] = "2024:05:01 10:00:00"
+    im.save(out, "JPEG", exif=note)
+    web("POST", "/api/addons/photos/add", out.getvalue())
+    photos = hub.addons["photos"]
+    p = photos.mine(None)[0]
+    r = web("POST", "/api/addons/photos/turn", {"id": p["id"]})
+    assert r.status == 200 and r.data["id"] == photos.mine(None)[0]["id"] and len(photos.found) == 1
+    kept = photos.found[r.data["id"]]
+    with Image.open(kept["path"]) as im:
+        assert im.size == (200, 300) and im.getpixel((100, 5))[0] > 200 and im.getpixel((100, 290))[2] > 200
+    assert kept["ar"] == .667 and time.localtime(kept["taken"]).tm_year == 2024
+    assert web("POST", "/api/addons/photos/turn", {"id": "nobody"}).status == 404
+
+
+def test_a_removed_photo_comes_back(web, hub):
+    web("POST", "/api/addons/photos/add", picture(300, 200))
+    photos = hub.addons["photos"]
+    before = open(next(iter(photos.found.values()))["path"], "rb").read()
+    web("POST", "/api/addons/photos/remove", {"id": next(iter(photos.found))})
+    gone = web("GET", "/api/addons/photos/removed").data
+    assert not photos.found and len(gone) == 1 and gone[0]["days"] == 30
+    assert web("GET", f"/photo/photos/{gone[0]['id']}?w=400").status == 200, "the page shows what it was"
+    assert web("POST", "/api/addons/photos/back", {"id": gone[0]["id"]}).status == 200
+    assert open(next(iter(photos.found.values()))["path"], "rb").read() == before and web("GET", "/api/addons/photos/removed").data == []
+    assert web("POST", "/api/addons/photos/back", {"id": gone[0]["id"]}).status == 404
+
+    web("POST", "/api/addons/photos/remove", {"id": next(iter(photos.found))})
+    photos.tidy()
+    name, = os.listdir(photos.bin)
+    old = f"{int(time.time()) - 31 * 86400} {name.split(' ', 1)[1]}"
+    os.rename(os.path.join(photos.bin, name), os.path.join(photos.bin, old))
+    photos.tidy()
+    assert os.listdir(photos.bin) == [], "after a month it is deleted"
+
+
+def test_hide_a_photo_and_favourites(web, hub):
+    for n in range(3):
+        web("POST", "/api/addons/photos/add", picture(300 + n, 200))
+    mark = lambda id, do: web("POST", "/api/photos/mark", {"id": id, "do": do}).status
+    shown = lambda: {p["id"]: p for p in web("GET", "/api/frame").data["photos"]}
+    a, b, c = shown()
+    assert all(p["fresh"] for p in shown().values()), "they came today"
+    assert mark(a, "hide") == 200 and mark(b, "like") == 200
+    assert set(shown()) == {b, c} and shown()[b]["liked"] and "liked" not in shown()[c]
+    assert [p["id"] for p in web("GET", "/api/photos/hidden").data] == [a]
+    assert a in Hub(hub.dir).marks.get("hidden"), "also after a restart"
+    turned = web("POST", "/api/addons/photos/turn", {"id": b.split("/")[1]}).data["id"]
+    assert shown()["photos/" + turned]["liked"], "a favourite stays one when it is turned"
+    assert mark(a, "show") == 200 and len(shown()) == 3 and web("GET", "/api/photos/hidden").data == []
+    assert mark("photos/" + turned, "unlike") == 200 and not any(p.get("liked") for p in shown().values())
+    for id, do in (("photos/none", "hide"), (5, "hide"), (None, "like"), (["x"], "show")):
+        assert mark(id, do) in (400, 404)
+    assert mark(a, "delete") == 400
+    for id in shown():
+        mark(id, "hide")
+    assert shown() and all(id.startswith("included/") for id in shown()), "the frame is never empty"
+    old = os.path.join(hub.path("photos"), "20200101-120000-abcdef.jpg")
+    with open(old, "wb") as f:
+        f.write(picture(500, 400))
+    hub.addons["photos"].scan()
+    (p,) = shown().values()
+    assert "fresh" not in p
+
+
+def test_only_photos_worth_the_wall(web, hub, tmp_path):
+    """From the extra folder. What somebody added by hand is always shown."""
+    from PIL import ImageFilter
+    own, camera = tmp_path / "own", Image.Exif()
+    own.mkdir()
+    camera[271], camera[306] = "Apple", "2024:05:01 10:00:00"
+
+    def view(seed):
+        import random
+        r, small = random.Random(seed), Image.new("RGB", (12, 9))
+        small.frombytes(bytes(r.randrange(40, 230) for _ in range(324)))
+        return small.resize((1200, 900), Image.NEAREST)
+    paper = Image.new("RGB", (900, 1200), "white")
+    for y in range(60, 1150, 40):
+        paper.paste("black", (80, y, 800, y + 6))
+    for name, im, note in (("good.jpg", view(1), camera), ("again.jpg", view(1).filter(ImageFilter.GaussianBlur(4)), camera), ("other.jpg", view(2), camera),
+                           ("blurry.jpg", view(3).filter(ImageFilter.GaussianBlur(160)), camera), ("dark.jpg", view(4).point(lambda v: v // 12), camera), ("paper.jpg", paper, None)):
+        im.save(own / name, **({"exif": note} if note else {}))
+    photos = hub.addons["photos"]
+    names = lambda: sorted(os.path.basename(v["path"]) for v in photos.found.values())
+    hub.save_addon("photos", settings={"folder": str(own)})
+    photos = hub.addons["photos"]
+    photos.scan()
+    photos.judge(photos.run)
+    photos.scan()
+    assert names() == ["good.jpg", "other.jpg"] and photos.poor == 4 and "4 poor or double photos left out" in photos.card()["text"]
+    assert len(os.listdir(own)) == 6, "nothing is deleted"
+    assert not photos.judge(photos.run), "each photo is looked at only once"
+    web("POST", "/api/addons/photos/add", open(own / "blurry.jpg", "rb").read())
+    assert len(names()) == 3
+    hub.save_addon("photos", settings={"pick": False})
+    photos = hub.addons["photos"]
+    photos.scan()
+    assert len(names()) == 7
+
+
 def test_not_a_picture(web, hub):
     assert web("POST", "/api/addons/photos/add", b"hello").status == 400
     assert os.listdir(hub.path("photos")) == []
@@ -222,7 +340,7 @@ def camera(hub, tmp_path):
     (own / "IMG_2.jpg").write_bytes(picture(300, 400))
     shutil.copy(os.path.join(HERE, "clip.mp4"), own / "IMG_3.MP4")
     (own / "broken.mov").write_bytes(b"no video")
-    hub.save_addon("photos", settings={"folder": str(own)})
+    hub.save_addon("photos", settings={"pick": False, "folder": str(own)})
     hub.addons["photos"].scan()
     return own
 
@@ -242,6 +360,29 @@ def test_photo_folder_with_videos_and_live_photos(web, hub, camera):
     hub.save_addon("photos", settings={"videos": False, "live": False})
     hub.addons["photos"].scan()
     assert len(web("GET", "/api/frame").data["photos"]) == 2 and not any(p.get("live") for p in hub.photos())
+
+
+@pytest.mark.parametrize("held", [1, 3, 6, 8])
+def test_an_added_photo_is_the_right_way_up(web, hub, held):
+    """A phone saves every photo the way its camera sits, and only notes how it was held. Portraits lay on their side."""
+    turn = Image.Transpose
+    im = Image.new("RGB", (600, 800), "blue")
+    im.paste("red", (0, 0, 600, 200))               # red is the sky
+    raw = im if held == 1 else im.transpose({3: turn.ROTATE_180, 6: turn.ROTATE_90, 8: turn.ROTATE_270}[held])
+    note, out = Image.Exif(), io.BytesIO()
+    note[274], note[306] = held, "2024:05:10 12:00:00"
+    note[0x8825] = {1: "N", 2: (52.0, 5.0, 0.0)}
+    raw.save(out, "JPEG", exif=note)
+    assert web("POST", "/api/addons/photos/add", out.getvalue()).status == 200
+    photos = hub.addons["photos"]
+    p = photos.mine(None)[0]
+    kept = photos.found[p["id"]]
+    with Image.open(kept["path"]) as saved:
+        assert saved.size == (600, 800) and saved.getexif().get(274) == 1 and not saved.getexif().get_ifd(0x8825)
+    assert p["ar"] == .75 and time.localtime(kept["taken"])[:3] == (2024, 5, 10)
+    shown = Image.open(io.BytesIO(web("GET", f"/photo/photos/{p['id']}?w=400").data)).convert("RGB")
+    sky, ground = shown.getpixel((shown.width // 2, 5)), shown.getpixel((shown.width // 2, shown.height - 5))
+    assert shown.height > shown.width and sky[0] > 200 > 60 > sky[2] and ground[2] > 200 > 60 > ground[0]
 
 
 def test_iphone_photos_in_heic_format(web, hub, camera, monkeypatch):
@@ -289,7 +430,7 @@ def test_photo_folder_without_screenshots(web, hub, tmp_path):
     note.get_ifd(0x8769)[37510] = b"ASCII\0\0\0Screenshot"
     Image.new("RGB", (300, 400)).save(own / "IMG_5.jpg", exif=note)
     photos = hub.addons["photos"]
-    hub.save_addon("photos", settings={"folder": str(own)})
+    hub.save_addon("photos", settings={"pick": False, "folder": str(own)})
     photos.scan()
     assert {os.path.basename(p["path"]) for p in photos.found.values()} == {"IMG_3.jpg", "IMG_4.jpg", "drawing.png"}
     assert photos.shots == 4 and photos.card()["text"] == "4 screenshots left out"
@@ -305,6 +446,10 @@ def test_very_many_photos(hub, monkeypatch):
     photos, today = hub.addons["photos"], datetime.date.today()
     monkeypatch.setattr(sys.modules[type(photos).__module__], "SHOWN", 50)
     old = at_noon(next(d for d, y in tools.years_back(today).items() if y == 5))
+    end = time.time() + 10
+    while not photos.looked:                    # the first look at the empty folder must not come in between
+        assert time.time() < end
+        time.sleep(.01)
     photos.found = {str(n): {"ar": 1, "taken": old if n == 777 else 0, "path": ""} for n in range(1000)}
     got = photos.photos()
     assert 50 <= len(got) <= 51 and got == photos.photos() and "777" in [p["id"] for p in got]
@@ -1303,3 +1448,231 @@ def test_own_music_next_to_a_music_folder(web, hub, songs, tmp_path):
         assert "Choose music" in m.trouble()
     finally:
         hub.device = None
+
+
+def test_the_hub_answers_at_once_without_looking_for_a_name(tmp_path, monkeypatch):
+    """Python's web server asks the network for the name of this computer. On a Mac that can take longer than a page waits."""
+    import socket
+    from homehub.server import make_server
+    monkeypatch.setattr(socket, "getfqdn", lambda *a: pytest.fail("it looks for a name"))
+    make_server(Hub(tmp_path), "0.0.0.0", 0).server_close()
+
+
+def test_routines(web, hub):
+    r, api = hub.addons["routines"], "/api/addons/routines/"
+    r.run = None                                    # the test looks at the clock itself
+    assert not any(x["on"] for x in r.all().values()), "nothing starts by itself until somebody switches it on"
+    at = lambda h, m, day=5: time.mktime((2026, 1, day, h, m, 0, 0, 0, -1))      # 5 January 2026 is a Monday
+    went = []
+    r.go = lambda id: went.append(id)
+    r.check(at(7, 0))
+    assert not went
+    r.data.set("routines", {"morning": {"on": True}, "night": {"on": True}})
+    r.check(at(6, 59))
+    assert not went
+    r.check(at(7, 0)), r.check(at(7, 0) + 5), r.check(at(7, 9))
+    assert went == ["morning"], "once"
+    r.check(at(7, 5, 6)), r.check(at(7, 5, 10)), r.check(at(7, 30, 7))
+    assert went == ["morning"] * 2, "not on a Saturday, and not half an hour late"
+    del r.go
+
+    hub.music.volume = 50
+    assert web("POST", api + "set", {"id": "night", "volume": 20, "light": 30}).data["routines"]["night"]["volume"] == 20
+    assert web("POST", api + "start", {"id": "night"}).status == 200
+    s = hub.lights.state()
+    assert s["night"] and s["brightness"] == 30 and hub.music.volume == 20 and not hub.notice
+    web("POST", "/api/addons/lists/add", {"list": "todo", "text": "Water the plants"})
+    assert web("POST", api + "start", {"id": "morning"}).status == 200
+    assert not hub.lights.night() and "It is " in hub.notice["text"] and "To do: Water the plants." in hub.notice["text"]
+    assert web("POST", api + "seen", {}).status == 200 and not hub.notice
+
+    for wrong in ({"time": "25:00"}, {"days": "all"}, {"light": "bright"}, {"volume": 101}, {"night": "yes"}, {"light": True}):
+        assert web("POST", api + "set", {"id": "morning", **wrong}).status == 400, wrong
+    assert web("POST", api + "set", {"id": "noon"}).status == 404 and web("POST", api + "start", {"id": "noon"}).status == 404
+    web("POST", api + "set", {"id": "evening", "time": "00:00", "on": True})
+    went.clear()
+    r.go = lambda id: went.append(id)
+    r.check(time.time())
+    assert "evening" not in went, "a time that is just over begins the next day"
+
+
+def test_the_overview_is_read_out_only_when_asked(hub):
+    r, said = hub.addons["routines"], []
+    hub.save_addon("kiosk", on=True, settings={"address": "http://127.0.0.1:9"})
+    hub.addons["kiosk"].ask = lambda path, body=None: said.append((path, body)) or {}
+    r.brief()
+    time.sleep(.2)
+    assert not [x for x in said if x[0] == "/api/tts"]
+    r.data.set("aloud", True)
+    r.brief()
+    end = time.time() + 3
+    while not [x for x in said if x[0] == "/api/tts"]:
+        assert time.time() < end
+        time.sleep(.02)
+    assert "It is " in [x for x in said if x[0] == "/api/tts"][0][1]["text"]
+
+
+def test_captions_and_birthdays(web, hub):
+    for n in range(3):
+        web("POST", "/api/addons/photos/add", picture(300 + n, 200))
+    shown = lambda: {p["id"]: p for p in web("GET", "/api/frame").data["photos"]}
+    say = lambda id, text: web("POST", "/api/photos/mark", {"id": id, "do": "caption", "text": text}).status
+    a, b, c = shown()
+    assert say(a, "  Maya  at the lake ") == 200 and say(b, "Mayans in Mexico") == 200 and say("photos/none", "x") == 404 and say(None, "x") == 404
+    assert shown()[a]["caption"] == "Maya at the lake" and "caption" not in shown()[c] and len(shown()) == 3
+    assert not any(p.get("party") for p in shown().values())
+    today = time.strftime("%Y-%m-%d")
+    web("POST", "/api/addons/calendar/do", {"op": "add", "value": {"title": "Maya", "date": today, "repeat": "birthday"}})
+    assert [i for i, p in shown().items() if p.get("party")] == [a], "whole words only"
+    assert "Happy birthday, Maya" in web("GET", "/api/frame").data["today"]
+    words = " ".join(hub.addons["routines"].words())
+    assert words.count("Maya") == 1, words
+    turned = "photos/" + web("POST", "/api/addons/photos/turn", {"id": a.split("/")[1]}).data["id"]
+    assert shown()[turned]["caption"] == "Maya at the lake", "the caption stays when a photo is turned"
+    assert say(turned, "") == 200 and "caption" not in shown()[turned]
+    hub.addons["photos"].photos = lambda: [{"id": "x", "ar": 1.5, "taken": 0, "place": "", "people": ["maya"]}]
+    (p,) = shown().values()
+    assert p["party"] and "people" not in p, "names of people stay on the hub"
+
+
+def test_immich_people_and_descriptions(hub):
+    immich, asked, one = hub.addons["immich"], [], "0" * 8 + "-0000-0000-0000-" + "0" * 11
+    asset = lambda n, **more: {"id": one + str(n), "originalFileName": "a.jpg", "exifInfo": {"exifImageWidth": 4, "exifImageHeight": 3, "make": "x", **more.pop("exif", {})}, **more}
+
+    def ask(path, body=None):
+        asked.append((path, body))
+        if path.startswith("/api/search/person"):
+            return [{"id": "p1", "name": "Maya"}, {"id": "p2", "name": "Mayank"}]
+        if path == "/api/search/random":
+            return [asset(2)] if body.get("personIds") else [asset(1, exif={"description": "At the\n lake"}, people=[{"name": "Maya"}, {"name": ""}])]
+        raise HubError("no")
+    immich.ask = ask
+    immich.load()
+    assert set(immich.items) == {one + "1"} and immich.items[one + "1"]["caption"] == "At the lake" and immich.items[one + "1"]["people"] == ["Maya"]
+    assert not any("person" in p for p, _ in asked), "people are only looked up on a birthday"
+    hub.celebrated = lambda: ["Maya"]
+    immich.load()
+    assert set(immich.items) == {one + "1", one + "2"} and [b["personIds"] for p, b in asked if b and b.get("personIds")] == [["p1"]]
+
+
+RSS = """<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title><link>https://example.com</link>
+<item><title>First &amp;amp; best</title><link>https://example.com/1</link></item><item><title><![CDATA[Second <b>one</b>]]></title><link>javascript:alert(1)</link></item><item><link>https://example.com/3</link></item></channel></rss>"""
+ATOM = """<feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title><entry><title>Hello</title><link href="https://example.com/a"/></entry></feed>"""
+
+
+def test_news(web, hub, monkeypatch):
+    from homehub.addons import news
+    assert not hub.is_on(hub.addons["news"]), "it asks other web sites, so it waits until somebody wants it"
+    assert news.headlines(RSS.encode()) == [{"title": "First & best", "link": "https://example.com/1"}, {"title": "Second one", "link": ""}]
+    assert news.headlines(ATOM.encode()) == [{"title": "Hello", "link": "https://example.com/a"}]
+    for bad in (b"<html><p>", b"{}", b"<rss/>", b'<!DOCTYPE x [<!ENTITY a "aaaa">]><rss><item><title>&a;</title></item></rss>'):
+        with pytest.raises(HubError):
+            news.headlines(bad)
+
+    def fetch(url, **kw):
+        if "gone" in url:
+            raise HubError("No answer")
+        return (ATOM if "atom" in url else RSS).encode()
+    monkeypatch.setattr(sys.modules[type(hub.addons["news"]).__module__], "fetch", fetch)
+    hub.save_addon("news", on=True)
+    api = "/api/addons/news/"
+    assert web("POST", api + "add", {"url": "example.com/atom", "name": "Blog"}).status == 200
+    for bad in ("example.com/atom", "file:///c:/x", "", "https://example.com/gone"):
+        assert web("POST", api + "add", {"url": bad}).status in (400, 502), bad
+    hub.addons["news"].load()
+    d = web("GET", api + "all").data
+    assert [(x["title"], x["of"]) for x in d["items"]] == [("First & best", "BBC World"), ("Hello", "Blog"), ("Second one", "BBC World")]
+    assert "In the news: First & best. Hello. Second one." in hub.addons["routines"].words()
+    assert web("POST", api + "remove", {"id": "first"}).status == 200 and [f["name"] for f in web("GET", api + "all").data["feeds"]] == ["Blog"]
+
+
+def test_file_box(web, hub):
+    api, name = "/api/addons/files/", "Déjà vu #1.html"
+    assert web("POST", api + "add?name=" + urllib.parse.quote("../../" + name), b"<script>alert(1)</script>").status == 200
+    assert web("POST", api + "text", {"text": " https://example.com/x "}).status == 200 and web("POST", api + "text", {"text": " "}).status == 400
+    text, file = web("GET", api + "all").data
+    assert text["text"] == "https://example.com/x" and file["name"].endswith(name) and "/" not in file["name"] and file["size"] == 25
+    r = web("GET", api + "get?id=" + file["id"])
+    assert r.data == b"<script>alert(1)</script>" and r.getheader("Content-Type") == "application/octet-stream" and r.getheader("Content-Disposition").startswith("attachment;")
+    for id in (text["id"], "..", "../hub.json", ""):
+        assert web("GET", api + "get?id=" + urllib.parse.quote(id)).status == 404
+    assert web("POST", api + "add?name=x", b"").status == 413
+    assert web("POST", api + "add?name=x", b"x", {}).status == 403, "other web sites cannot put anything in"
+    assert os.listdir(hub.path("files")) == [file["id"]]
+    for x in (text, file):
+        assert web("POST", api + "remove", {"id": x["id"]}).status == 200
+    assert web("GET", api + "all").data == [] == os.listdir(hub.path("files")) and web("POST", api + "remove", {"id": file["id"]}).status == 404
+
+
+def test_file_box_leaves_room_on_the_disk(web, hub, monkeypatch):
+    import collections
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: collections.namedtuple("u", "total used free")(10 ** 12, 10 ** 12 - 10 ** 9, 10 ** 9))
+    assert web("POST", "/api/addons/files/add?name=x", b"x").status == 400 and os.listdir(hub.path("files")) == []
+
+
+def test_devices_on_the_network(web, hub, monkeypatch):
+    from homehub.addons import network
+    windows = "Interface: 10.0.0.2 --- 0x5\n  Internet Address      Physical Address      Type\n  10.0.0.1              a4-bb-cc-dd-ee-01     dynamic\n  10.0.0.255            ff-ff-ff-ff-ff-ff     static\n  224.0.0.22   01-00-5e-00-00-16   static"
+    mac = "? (10.0.0.1) at a4:bb:cc:d:ee:1 on en0 ifscope [ethernet]\n? (10.0.0.9) at (incomplete) on en0 ifscope [ethernet]"
+    linux = "IP address  HW type  Flags  HW address  Mask  Device\n10.0.0.1  0x1  0x2  a4:bb:cc:dd:ee:01  *  eth0\n10.0.0.7  0x1  0x0  00:00:00:00:00:00  *  eth0"
+    assert network.read_table(windows) == network.read_table(linux) == {"a4:bb:cc:dd:ee:01": "10.0.0.1"} and network.read_table(mac) == {"a4:bb:cc:0d:ee:01": "10.0.0.1"}
+    for away in ("8.8.8.8", "127.0.0.1", "169.254.1.1"):
+        with pytest.raises(HubError):
+            network.neighbours(away)
+
+    n = hub.addons["network"]
+    assert not hub.is_on(n), "it only looks around when somebody wants that"
+    real = sys.modules[type(n).__module__]
+    monkeypatch.setattr(real, "neighbours", lambda own: (_ for _ in ()).throw(HubError("not in a test")))
+    monkeypatch.setattr(real, "called", lambda ip: "printer" if ip.endswith(".1") else "")
+    hub.save_addon("network", on=True)
+    router, phone, now = "a4:bb:cc:dd:ee:01", "a6:bb:cc:dd:ee:02", time.time()
+    n.look({router: "10.0.0.1"}, now - 7200)
+    assert not n.card()["urgent"], "what is there at the first look is not new"
+    n.look({phone: "10.0.0.12"}, now)
+    api = "/api/addons/network/"
+    d = web("GET", api + "all").data["devices"]
+    assert [(x["label"], x["new"], x["here"]) for x in d] == [("Phone or tablet 12", True, True), ("printer", False, False)] and n.card()["urgent"]
+    assert web("POST", api + "name", {"id": phone, "name": " My  phone "}).status == 200 and not n.card()["urgent"]
+    n.look({phone: "10.0.0.13"}, now)
+    assert [(x["label"], x["ip"]) for x in web("GET", api + "all").data["devices"]][0] == ("My phone", "10.0.0.13")
+    assert web("POST", api + "forget", {"id": router}).status == 200 and web("POST", api + "forget", {"id": router}).status == 404
+
+
+def test_internet_speed(web, hub, monkeypatch):
+    status = hub.addons["status"]
+    monkeypatch.setattr(sys.modules[type(status).__module__], "measure", lambda: {"at": 1, "wait": 9, "down": 93.4, "up": 41.0})
+    assert web("GET", "/api/addons/status/all").data["speeds"] == []
+    assert web("POST", "/api/addons/status/speed", {}).data["down"] == 93.4
+    assert [s["up"] for s in web("GET", "/api/addons/status/all").data["speeds"]] == [41.0]
+    with status.measuring:
+        assert web("POST", "/api/addons/status/speed", {}).status == 400
+
+
+def test_every_photo_belongs_to_an_album(web, hub, tmp_path):
+    own = tmp_path / "Pictures"
+    for path in ("beach.jpg", "Italy 2024/a.jpg", "Italy 2024/Rome/b.jpg", "Cats/c.jpg"):
+        (own / path).parent.mkdir(parents=True, exist_ok=True)
+        (own / path).write_bytes(picture(400 + len(path), 300))
+    web("POST", "/api/addons/photos/add", picture(300, 200))
+    hub.save_addon("photos", settings={"pick": False, "folder": str(own)})
+    hub.addons["photos"].scan()
+    shown = [p["album"] for p in web("GET", "/api/frame").data["photos"]]
+    assert sorted(shown) == ["Added photos", "Cats", "Italy 2024", "Italy 2024", "Pictures"]
+    hub.addons["photos"].photos = lambda: [{"id": "x", "ar": 1.5, "taken": 0, "place": ""}]
+    assert [p["album"] for p in web("GET", "/api/frame").data["photos"]] == [hub.addons["photos"].name]
+
+
+def test_two_at_once_save_the_list_of_photos(hub):
+    photos, wrong = hub.addons["photos"], []
+
+    def save():
+        try:
+            for _ in range(40):
+                photos.remember()
+        except OSError as e:
+            wrong.append(e)
+    photos.known = {str(n): {"ar": 1} for n in range(3000)}
+    some = [threading.Thread(target=save) for _ in range(4)]
+    [t.start() for t in some], [t.join() for t in some]
+    assert not wrong and len(json.load(open(photos.index, encoding="utf-8"))) == 3000

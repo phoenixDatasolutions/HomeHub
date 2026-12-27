@@ -9,6 +9,7 @@ public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         String what = i.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(what) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(what)) return;
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(what)) Installer.done(c);
         if (HubService.wantsBoot(c)) HubService.start(c);
     }
 }

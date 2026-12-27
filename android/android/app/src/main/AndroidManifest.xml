@@ -62,6 +62,8 @@
          same setting through DevicePolicyManager.setSystemSetting() and no permission.
          Play-sensitive: removed in Play Store builds via the src/playstore overlay. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- The Update button of the hub (Installer.java). Android still asks the person each time. Removed in Play Store builds. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Declare camera and audio as optional features -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />

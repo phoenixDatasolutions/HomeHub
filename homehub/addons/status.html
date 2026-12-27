@@ -5,6 +5,7 @@
 <section class="card" id="wrong" hidden><ul id="troubles" class="rows"></ul></section>
 <section class="card"><h2>Devices</h2><ul id="devices" class="rows"></ul>
 <form id="add" class="line" style="margin-top:12px"><input name="name" placeholder="Name, such as Router" aria-label="Name of the device" maxlength="40" autocomplete="off"><input name="address" placeholder="192.168.1.1" aria-label="Address of the device" required autocomplete="off" autocapitalize="off"><button class="main">Watch it</button></form></section>
+<section class="card"><h2>Speed of the internet</h2><ul id="speeds" class="rows"></ul><div class="line" style="margin-top:12px"><button id="speed">Measure now</button><span class="soft">Loads about 30 MB from Cloudflare.</span></div></section>
 <section class="card"><h2>Open screens</h2><ul id="screens" class="rows"></ul></section>
 <section class="card"><h2>This computer</h2><ul id="computer" class="rows"></ul></section>
 <section class="card" id="past" hidden><h2>What happened</h2><ul id="events" class="rows"></ul></section>
@@ -21,11 +22,13 @@ async function load() {
   $('#devices').replaceChildren(...(d.internet == null ? [] : [li(d.internet, 'Internet', said(d.internet))]), ...d.devices.map(x => li(x.up, x.name, `${said(x.up)}, ${x.host}${x.port ? ':' + x.port : ''}`,
     h('button', {class: 'bare', 'aria-label': 'Stop watching ' + x.name, onclick: act(() => post(api + 'remove', {id: x.id}))}, icon('cross')))));
   if (!$('#devices').children.length) $('#devices').append(h('li', {class: 'soft'}, 'Add your router, a NAS or a camera, and the home page tells you when it stops answering.'));
+  $('#speeds').replaceChildren(...d.speeds.slice(0, 5).map(s => li(undefined, `${Math.round(s.down)} Mbit/s down, ${Math.round(s.up)} up`, `${new Date(s.at * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'})}, answers in ${s.wait} ms`)));
   $('#screens').replaceChildren(...(d.screens.length ? d.screens.map(s => li(undefined, s.name, s.kind === 'player' ? 'Plays the music' : s.kind === 'frame' && s.name !== 'Photo frame' && 'Photo frame')) : [h('li', {class: 'soft'}, 'No photo frame is open.')]));
   $('#computer').replaceChildren(li(undefined, 'Disk with your photos and settings', `${gb(d.disk.free)} free of ${gb(d.disk.total)}`), li(undefined, 'The hub has been running for', hours < 1 ? 'less than an hour' : hours < 48 ? Math.floor(hours) + ' h' : Math.floor(hours / 24) + ' days'));
   $('#past').hidden = !d.events.length;
   $('#events').replaceChildren(...d.events.map(e => li(e.up, e.name + (e.up ? ' answers again' : ' stopped answering'), new Date(e.at * 1000).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'}))));
 }
+$('#speed').onclick = act(async e => { const b = e.target; b.disabled = true; b.textContent = 'Measuring …'; try { await post(api + 'speed', {}); } finally { b.disabled = false; b.textContent = 'Measure now'; } });
 $('#add').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements, b = e.submitter; if (b) b.disabled = true; try { await post(api + 'add', {name: f.name.value, address: f.address.value}); e.target.reset(); } finally { if (b) b.disabled = false; } });
 const again = () => load().catch(e => toast(e.message));
 listen({open: again, status: again, music: again});

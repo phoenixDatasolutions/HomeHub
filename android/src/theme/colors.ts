@@ -33,7 +33,7 @@ export const Colors = {
   infoDark: '#143f86',
 
   // Neutral colors (soft blue-tinted, echoing cloud light theme)
-  background: '#f2f6fc',
+  background: '#e6edf8',
   surface: '#ffffff',
   surfaceVariant: '#f2f6fc',
 
@@ -81,9 +81,9 @@ export type Palette = { [K in ColorKey]: string };
  * All values are #RRGGBB, as some components append an alpha byte to them.
  */
 export const DarkColors: Palette = {
-  primary: '#8db9ff',
-  primaryLight: '#1f2f4b',
-  primaryDark: '#cfe0ff',
+  primary: '#ffbd72',
+  primaryLight: '#2b2a3d',
+  primaryDark: '#ffe0b5',
 
   secondary: '#76d2c4',
   secondaryLight: '#15312f',
@@ -101,36 +101,36 @@ export const DarkColors: Palette = {
   errorLight: '#3a201f',
   errorDark: '#ffcfc7',
 
-  info: '#8db9ff',
-  infoLight: '#1f2f4b',
-  infoDark: '#cfe0ff',
+  info: '#ffbd72',
+  infoLight: '#2b2a3d',
+  infoDark: '#ffe0b5',
 
-  background: '#0a111e',
-  surface: '#141d2e',
-  surfaceVariant: '#0d1524',
+  background: '#070b16',
+  surface: '#151c30',
+  surfaceVariant: '#0f1526',
 
-  textPrimary: '#e9eff9',
-  textSecondary: '#a0afc7',
-  textHint: '#93a3bd',
+  textPrimary: '#f1f5fd',
+  textSecondary: '#bcc7da',
+  textHint: '#a3afc6',
   textDisabled: '#56647c',
-  textOnPrimary: '#08234f',
+  textOnPrimary: '#2e1b00',
 
   border: '#4a5a76',
-  borderLight: '#273145',
-  divider: '#273145',
+  borderLight: '#2a3249',
+  divider: '#2a3249',
 
   switchTrackOff: '#4a5a76',
-  switchTrackOn: '#8db9ff',
+  switchTrackOn: '#ffbd72',
   switchThumbOff: '#ffffff',
 
   shadow: '#000000',
 
-  tabActive: '#cfe0ff',
-  tabInactive: '#a0afc7',
-  tabIndicator: '#8db9ff',
+  tabActive: '#ffe0b5',
+  tabInactive: '#bcc7da',
+  tabIndicator: '#ffbd72',
 
-  cardDefault: '#141d2e',
-  cardInfo: '#1f2f4b',
+  cardDefault: '#151c30',
+  cardInfo: '#2b2a3d',
   cardWarning: '#352a16',
   cardError: '#3a201f',
   cardSuccess: '#15312f',

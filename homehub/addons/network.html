@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Devices on the network</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--soft);flex:none}.dot.up{background:var(--leaf);border-color:var(--leaf)}</style></head><body><main>
+<h1>Devices on the network</h1><p class="soft">The hub looks every five minutes. It changes nothing on your network. New phones often use a made-up address, so the same phone can turn up twice.</p>
+<section class="card"><p id="wrong" class="bad" hidden></p><ul id="devices" class="rows"></ul></section>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/network/', when = t => new Date(t * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+async function load() {
+  const d = await get(api + 'all'); $('#wrong').hidden = !d.wrong; $('#wrong').textContent = d.wrong;
+  $('#devices').replaceChildren(...(d.devices.length ? d.devices.map(x => h('li', {}, h('span', {class: 'dot' + (x.here ? ' up' : ''), role: 'img', 'aria-label': x.here ? 'Here' : 'Away'}),
+    h('span', {class: 'grow'}, x.label, h('small', {}, [x.new && 'New', x.ip, x.here ? 'here now' : 'last seen ' + when(x.seen)].filter(Boolean).join(', '))),
+    x.new && h('button', {onclick: act(() => post(api + 'known', {id: x.id}))}, 'I know it'),
+    h('button', {class: 'bare', 'aria-label': 'Name ' + x.label, onclick: act(async () => { const name = prompt('Name of this device', x.name || x.label); if (name != null) await post(api + 'name', {id: x.id, name}); })}, icon('tune')),
+    !x.here && h('button', {class: 'bare', 'aria-label': 'Take ' + x.label + ' off the list', onclick: act(() => post(api + 'forget', {id: x.id}))}, icon('cross')))) : d.wrong ? [] : [h('li', {class: 'soft'}, 'The first look takes a few seconds.')]));
+}
+const again = () => load().catch(e => toast(e.message));
+listen({open: again, network: again});
+</script></body></html>

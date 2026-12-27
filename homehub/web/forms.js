@@ -15,14 +15,14 @@ export function form(list, save, {saved = () => {}, watch = () => {}} = {}) {
   const own = list.every(s => ['toggle', 'choice', 'number'].includes(s.kind) || s.key === 'home');
   const f = h('form', {class: 'fields' + (own ? '' : ' wide'),
     onsubmit: act(async e => { e.preventDefault(); if (own) return; await save(values(f, list)); toast('Saved'); saved(); }),
-    onchange: act(async e => { watch(f); if (!own || !f.reportValidity()) return; const s = list.find(s => s.key === e.target.name); await save({[s.key]: values(f, [s])[s.key]}); toast('Saved'); if (s.key === 'theme') location.reload(); })},
+    onchange: act(async e => { watch(f); if (!own || !f.reportValidity()) return; const s = list.find(s => s.key === e.target.name); await save({[s.key]: values(f, [s])[s.key]}); toast('Saved'); })},
   list.map(field), !own && h('div', {}, h('button', {class: 'main'}, 'Save')));
   watch(f);
   return f;
 }
 
 /** The settings of the hub itself, in the groups people think in. The empty one takes what is in no other. */
-export const GROUPS = [['Home', ['home', 'theme']], ['Photo frame', []], ['At night', ['night', 'night_level', 'night_from', 'night_to']]];
+export const GROUPS = [['Home', ['home', 'scene']], ['Photo frame', []], ['At night', ['night', 'night_level', 'night_from', 'night_to']]];
 const night = f => { for (const e of f.elements) if (e.name.startsWith('night_')) e.closest('label').hidden = !f.elements.night.checked; };
 export function group(name, all, save) {
   const named = GROUPS.flatMap(g => g[1]), keys = GROUPS.find(g => g[0] === name)[1];

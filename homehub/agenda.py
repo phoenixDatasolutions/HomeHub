@@ -17,7 +17,8 @@ COUNTRIES = {"indian": "India", "usa": "United States", "uk": "United Kingdom", 
              "german": "Germany", "austrian": "Austria", "french": "France", "italian": "Italy", "spain": "Spain", "portuguese": "Portugal", "dutch": "Netherlands", "swedish": "Sweden",
              "brazilian": "Brazil", "mexican": "Mexico", "japanese": "Japan", "singapore": "Singapore", "malaysia": "Malaysia", "philippines": "Philippines", "sa": "South Africa"}
 HOLIDAYS = "https://calendar.google.com/calendar/ical/en.%s%%23holiday%%40group.v.calendar.google.com/public/basic.ics"
-REPEATS = {"": None, "weekly": "WEEKLY", "monthly": "MONTHLY", "yearly": "YEARLY"}
+REPEATS = {"": None, "weekly": "WEEKLY", "monthly": "MONTHLY", "yearly": "YEARLY", "birthday": "YEARLY", "anniversary": "YEARLY"}
+PARTIES = ("birthday", "anniversary")            # own events that carry the name of a person
 DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 EVERY = 3 * 3600
 
@@ -317,9 +318,11 @@ class Agenda:
         last, out = first + timedelta(days - 1), []
         with self.lock:
             own = [{"start": (date.fromisoformat(o["date"]) if not o["time"] else datetime.fromisoformat(o["date"] + "T" + o["time"]), None), "zone": None, "skip": [],
-                    "summary": o["title"], "id": o["id"], **({"rule": {"FREQ": REPEATS[o["repeat"]]}} if o["repeat"] else {})} for o in self.data["own"]]
+                    "summary": f"{o['title']}'s {o['repeat']}" if o["repeat"] in PARTIES else o["title"], "id": o["id"], **({"rule": {"FREQ": REPEATS[o["repeat"]]}} if o["repeat"] else {})} for o in self.data["own"]]
+            parties = [e for e, o in zip(own, self.data["own"]) if o["repeat"] in PARTIES]
+            own = [e for e in own if e not in parties]
             yearly = [{"start": (date(2000, *map(int, m["md"].split("-"))), None), "zone": None, "skip": [], "summary": m["title"], "rule": {"FREQ": "YEARLY"}, "kind": m["kind"]} for m in self.more()]
-            sources = [("own", "", own), ("birthday", "", yearly)] + [("calendar", f["name"], self.feeds.get(f["id"], [])) for f in self.data["feeds"]]
+            sources = [("own", "", own), ("birthday", "", yearly + parties)] + [("calendar", f["name"], self.feeds.get(f["id"], [])) for f in self.data["feeds"]]
             sources.append(("holiday", "", self.feeds.get("holidays-" + self.data["country"], [])))
         for kind, of, events in sources:
             for d, a, b, e in spread(events, first, last):
@@ -332,6 +335,12 @@ class Agenda:
         """What is special about today, in a few words: holidays, festivals and birthdays."""
         titles = [e["title"] for e in self.between(now or date.today(), 1) if e["kind"] in ("holiday", "birthday", "observance")]
         return list(dict.fromkeys(titles))[:3]
+
+    def parties(self, now=None):
+        """Whose birthday or anniversary is today: (name, "birthday" or "anniversary")."""
+        ids = {e["id"] for e in self.between(now or date.today(), 1) if e["kind"] == "birthday" and e["id"]}
+        with self.lock:
+            return [(o["title"], o["repeat"]) for o in self.data["own"] if o["id"] in ids]
 
     def next(self, count=5, days=45, now=None):
         """What comes next. An event of today that is over does not count."""
@@ -356,7 +365,7 @@ class Agenda:
                     day = date.fromisoformat(str(v.get("date"))).isoformat()
                 except ValueError:
                     raise CalendarError("Pick a date")
-                at = str(v.get("time") or "")
+                at = "" if v.get("repeat") in PARTIES else str(v.get("time") or "")
                 if at and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at):
                     raise CalendarError("Pick a time, or leave it empty")
                 if len(self.data["own"]) >= 1000:

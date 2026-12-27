@@ -9,7 +9,7 @@ import { SettingsScreen } from '../screens/settings';
 import BlockingOverlaysScreen from '../screens/settings/BlockingOverlaysScreen';
 import SetupWizardScreen from '../screens/SetupWizardScreen';
 import { isFreshInstall } from '../utils/setupWizard';
-import { Colors, withAppTheme } from '../theme';
+import { DarkColors, withAppTheme } from '../theme';
 
 export type RootStackParamList = {
   Kiosk: undefined;
@@ -32,7 +32,7 @@ const ThemedSettingsScreen = withAppTheme(SettingsScreen);
 const ThemedBlockingOverlaysScreen = withAppTheme(BlockingOverlaysScreen);
 
 const styles = StyleSheet.create({
-  placeholder: { flex: 1, backgroundColor: Colors.background },
+  placeholder: { flex: 1, backgroundColor: DarkColors.background },
 });
 
 const AppNavigator: React.FC = () => {

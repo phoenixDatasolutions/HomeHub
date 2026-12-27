@@ -21,6 +21,10 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 - **StandBy**, a bedside screen for a phone on its charger: six clock faces in eight colours, red and dim in the dark, black after a while, awake again with a tap, a hand or a bump. It can wake you with a sunrise: the screen slowly gets light before the alarm.
 - **Calendar** with your own events, the holidays and festivals of 22 countries, and your Google, Apple or Outlook calendar by its link.
 - **World clock** with your own cities, on the home page and the photo frames.
+- **Routines** for morning, evening and good night, with an overview of the day on every photo frame.
+- **Birthdays**: the photo frame says "Happy birthday" and shows that person more often.
+- **File box** to pass files and texts between phones and computers at home.
+- **News** headlines, and a list of the **devices on your network**. Both are off until you switch them on.
 - **Messages** such as "Dinner is ready" on every photo frame, and your own **links** on the home page.
 - **Status:** see at once when a device stops answering, the disk is full or the kiosk phone runs low.
 - **Printer:** send a PDF or picture from any device.
@@ -77,7 +81,7 @@ If the hub opens on its own Windows computer but other devices get no answer, th
 
 A new version in a new folder may need step 1 again, because Windows remembers the place of the program.
 
-**Update:** your photos, music and settings always stay. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. The Mac app keeps the data in `Library/Application Support/HomeHub` in your home folder, and the Linux download in `~/.local/share/HomeHub`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
+**Update:** your photos, music and settings always stay. From 1.2.0 on, the **Update** button in Settings tells you whether there is a new version, and on Android it installs it too. On Windows, close Home Hub, extract the new version and start it. The data is outside the program folder, in `%LOCALAPPDATA%\HomeHub`. Coming from 0.7.2 or older, keep the old version until you have started the new one: it finds the old `data` folder next to itself or in a version beside it, and copies it. With git, run `git pull`. The Mac app keeps the data in `Library/Application Support/HomeHub` in your home folder, and the Linux download in `~/.local/share/HomeHub`. On Android, install the new version over the old one. The settings are backed up every day; put one back at the bottom of the settings page.
 
 **The Android app is built on [FreeKiosk](https://github.com/RushB-fr/freekiosk)** by Rushb (MIT licence), which looks after the screen, the lock, the camera and the way into Home Assistant. Its licence is in [THIRD-PARTY-NOTICES](android/THIRD-PARTY-NOTICES.md).
 

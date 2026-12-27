@@ -97,7 +97,10 @@ def clear():
 def healthy():
     """The messages about apps that stop or hang are hidden, so look for our own in the log."""
     log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "HomeHub:E", "ActivityManager:E")
-    assert "FATAL" not in log and f"ANR in {APP}" not in log, log[-3000:]
+    assert f"Process: {APP}" not in log and f"ANR in {APP}" not in log, log[-3000:]          # Android names the app in every crash
+    other = [line for line in log.splitlines() if "FATAL" in line or "Process: " in line]
+    if other:
+        print("Another program stopped, not Home Hub (uiautomator, which reads the screen for this test, does that):", *other[:4], sep="\n  ", flush=True)
 
 
 def gone():
@@ -151,10 +154,19 @@ def kept():
     """Everything an update must not change."""
     t, s, f = call("/api/addons/thisphone/state"), call("/api/settings"), call("/api/frame")
     alarms = call("/api/addons/timers/state")
-    return {**{k: t[k] for k in ("photos", "own", "shared", "start", "boot", "home")}, "names of the photos": sorted(p["id"] for p in f["photos"]), "settings of the hub": f["settings"], "clocks": f["clocks"],
+    return {**{k: t[k] for k in ("photos", "own", "shared", "start", "boot", "home")}, "names of the photos": sorted(p["id"] for p in f["photos"]), "settings of the hub": {k: v for k, v in f["settings"].items() if k != "theme"}, "clocks": f["clocks"],
             "add-ons that are on": sorted(a["id"] for a in s["addons"] if a["on"]), "backups": [b["name"] for b in s["backups"]], "alarms": alarms["alarms"], "timers": alarms["timers"],
             "lists": call("/api/addons/lists/all"), "Wi-Fi code": call("/api/addons/thisphone/wifi?show=1")["code"], "light of the screens": f["screens"]["brightness"],
             "brightness": {k: call("/api/addons/kiosk/status")[k] for k in ("brightness", "follow")}}
+
+
+def same(old, new):
+    """Every value is still there and unchanged. A new version may add settings of its own."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        return all(k in new and same(v, new[k]) for k, v in old.items())
+    if isinstance(old, list) and isinstance(new, list):
+        return len(old) == len(new) and all(map(same, old, new))
+    return old == new
 
 
 def words():
@@ -172,16 +184,55 @@ def press(text):
     adb("shell", "input", "tap", str((l + r) // 2), str((t + b) // 2))
 
 
-def kiosk_settings(look):
+def kiosk_settings():
     """Each group of the settings that come from FreeKiosk opens from the hub, and Back leaves it."""
     for group, title in (("display", "Screen"), ("security", "Lock"), ("assistant", "Home Assistant"), ("general", "Pages and apps"), ("dashboard", "Tiles"), ("advanced", "More")):
         call("/api/addons/thisphone/set", {"all": group})
         wait(lambda: {"This device", title} <= {t for t, _ in words()}, 30, f"the settings '{title}' open")
         time.sleep(1.5)
-        shot(f"8 settings {title}, {look}")
+        shot(f"8 settings {title}")
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         press("Leave without saving")
         time.sleep(3)
+
+
+def by_itself():
+    """The Update button: a new version waits in the File box, the hub hands it to Android, and the person agrees on the screen."""
+    with open(UPDATE, "rb") as f:
+        r = urllib.request.Request("http://127.0.0.1:18090/api/addons/files/add?name=HomeHub-new.apk", f.read(), {"X-Hub": "1"})
+    with urllib.request.urlopen(r, timeout=120):
+        pass
+    before, when = kept(), lambda: re.search(r"lastUpdateTime=(.*)", adb("shell", "dumpsys", "package", APP))[1].strip()
+    old, file = when(), call("/api/update")["files"][0]["id"]
+    adb("shell", "appops", "set", APP, "REQUEST_INSTALL_PACKAGES", "deny")
+    call("/api/update", {"install": file})
+    wait(lambda: "allow Home Hub" in call("/api/update")["problem"], 60, "the hub says that Android has to allow it once")
+    time.sleep(3)
+    shot("9 Android asks to allow it")
+    adb("shell", "appops", "set", APP, "REQUEST_INSTALL_PACKAGES", "allow")
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
+    time.sleep(3)
+    call("/api/update", {"install": file})
+    wait(lambda: any(t.casefold() == "update" for t, _ in words()), 60, "Android asks whether to update")
+    shot("9 Android asks to update")
+    assert when() == old, "nothing happens before the person agrees"
+    press("Update")
+    wait(lambda: when() != old, 90, "Android has put the new version over the old one")
+    time.sleep(12)
+    shot("9 after the update by itself")
+    step("it opened again by itself" if any(APP in x for x in adb("shell", "dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in x) else "Android did not let it open again by itself")
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/{MAIN}")
+    wait(lambda: call("/api/addons/thisphone/state")["photos"] == 3, 90, "the photos are still there after the update by itself")
+    wait(lambda: call("/api/addons/kiosk/status").get("brightness") is not None, 60, "the screen answers the hub after the update by itself")
+    wait(lambda: all(call("/api/addons/kiosk/status")[k] == v for k, v in before["brightness"].items()), 30, "the brightness is the same after the update by itself")      # the screen says 50 until it has read its settings
+    time.sleep(6)
+    shot("9 opened after the update by itself")
+    after = kept()
+    before.pop("timers")                    # the one from the start may be over by now, and the first update has checked it
+    lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else not same(v, after[k]))}
+    assert not lost_data, f"The update by itself changed this: {lost_data}"
+    call("/api/addons/files/remove", {"id": file})
+    step("the Update button puts a new version over this one, and everything stays")
 
 
 def tidy():
@@ -293,7 +344,7 @@ try:
         time.sleep(8)
         shot("7 after the update")
         after = kept()
-        lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else v != after[k])}
+        lost_data = {k: (v, after[k]) for k, v in before.items() if (not set(v) <= set(after[k]) if k in ("add-ons that are on", "backups") else not same(v, after[k]))}
         assert not lost_data, f"The update changed this: {lost_data}"
         step(f"the update from {old} to {version()} keeps everything: {', '.join(before)}")
         call("/api/addons/kiosk/set", {"on": False})
@@ -301,14 +352,14 @@ try:
         assert not call("/api/addons/kiosk/status")["on"]
         adb("shell", "input", "tap", "200", "300")
         wait(awake, 25, "a touch wakes the screen after the update")
-        for look in ("light", "dark"):
-            call("/api/settings", {"theme": look})
-            for page in ("home", "standby"):
-                call("/api/addons/thisphone/go", {"page": page})
-                time.sleep(6)
-                shot(f"7 {page}, {look}")
-            kiosk_settings(look)
-        step("all six groups of settings open in light and dark, and Back leaves them")
+        for page in ("home", "standby"):
+            call("/api/addons/thisphone/go", {"page": page})
+            time.sleep(6)
+            shot(f"7 {page}")
+        kiosk_settings()
+        step("all six groups of settings open, and Back leaves them")
+        healthy()
+        by_itself()
         healthy()
 
     if REAL:

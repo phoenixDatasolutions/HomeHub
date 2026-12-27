@@ -9,6 +9,7 @@ import os
 import queue
 import re
 import socket
+import socketserver
 import sys
 import time
 import traceback
@@ -187,10 +188,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ext = os.path.splitext(path)[1].lower()
         if not path.startswith(os.path.realpath(folder) + os.sep) or ext == ".py" or not os.path.isfile(path):
             raise HubError("Not found", 404)
-        theme = self.hub.hub_settings()["theme"] if ext == ".html" else "auto"
-        if theme != "auto":                 # written into the page, so that it never shows in the other colours first
-            with open(path, encoding="utf-8") as f:
-                return Response(f.read().replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1), TYPES[ext], headers={"Cache-Control": "no-cache"})
         return Response(file=path, type=TYPES.get(ext) or mimetypes.guess_type(path)[0] or "application/octet-stream",
                         headers={"Cache-Control": "no-cache"})
 
@@ -313,7 +310,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.remote(req)
 
     def get_api_home(self, req):
-        return {"remote": self.remote(req), "settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
+        weather = next((a for a in self.hub.active() if a.id == "weather"), None)
+        return {"remote": self.remote(req), "sky": getattr(weather, "facts", None), "settings": self.hub.hub_settings(), "cards": self.hub.cards(), "screens": self.hub.lights.state(), "now": time.time()}
 
     def get_api_settings(self, req):
         here = re.sub(r":\d+$", "", req.headers.get("Host") or "") in ("localhost", "127.0.0.1", "[::1]", "")
@@ -335,6 +333,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         name = req.json().get("restore")
         return {"made": self.hub.backups.make()} if name is None else self.hub.backups.restore(str(name))
 
+    def get_api_update(self, req):
+        return self.hub.update.state(ipaddress.ip_address(req.client).is_loopback)
+
+    def post_api_update(self, req):
+        """Look for a newer version. Installing one starts only on the device the hub runs on."""
+        b = req.json()
+        if "install" not in b:
+            self.hub.update.look()
+        elif not ipaddress.ip_address(req.client).is_loopback:
+            raise HubError("Open Settings on the device the hub runs on, and install it there", 403)
+        else:
+            self.hub.update.install(str(b["install"] or "") or None)
+        return self.get_api_update(req)
+
     def post_api_addon(self, req):
         b = req.json()
         self.hub.save_addon(str(b.get("id")), b.get("on"), b.get("settings"))
@@ -350,6 +362,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def post_api_screens(self, req):
         self.numbers(self.hub.lights.command, req.json())
+
+    def post_api_photos_mark(self, req):
+        b = req.json()
+        if b.get("do") == "caption":
+            return self.hub.caption_photo(b.get("id"), b.get("text"))
+        self.hub.mark_photo(b.get("id"), b.get("do"))
+
+    def get_api_photos_hidden(self, req):
+        return self.hub.hidden_photos()
 
     def post_api_frame_step(self, req):
         self.hub.emit("step", {"by": -1 if req.json().get("by") == -1 else 1})
@@ -433,6 +454,11 @@ class Server(http.server.ThreadingHTTPServer):
     def __init__(self, *args):
         self.open = {}                  # every connection, and who is at the other end
         super().__init__(*args)
+
+    def server_bind(self):
+        """Python asks the network for this computer's name here. Nobody needs it, and on a Mac the hub does not answer until that is over."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def process_request(self, request, client_address):
         self.open[request] = client_address[0]

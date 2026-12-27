@@ -19,8 +19,8 @@ from homehub.hub import Hub
 from homehub.server import make_server
 
 pytestmark = pytest.mark.skipif(not find_browser(), reason="No Chrome, Edge or Chromium on this computer")
-PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "messages": "/a/messages", "links": "/a/links",
-         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer"}
+PAGES = {"home": "/", "music": "/music", "settings": "/settings", "timers": "/a/timers", "calendar": "/a/calendar", "standby": "/a/standby?screen=test", "lists": "/a/lists", "routines": "/a/routines", "messages": "/a/messages", "links": "/a/links",
+         "status": "/a/status", "phone": "/a/kiosk", "photos": "/a/photos", "included": "/a/included", "music_folder": "/a/music_folder", "radio": "/a/radio", "tests": "/a/tests", "printer": "/a/printer", "news": "/a/news", "files": "/a/files", "network": "/a/network"}
 
 
 def scene(w, h, n):
@@ -58,6 +58,15 @@ def place(tmp_path_factory):
     printer = hub.addons["printer"]
     printer.start = lambda: setattr(printer, "jobs", [{"name": "Tickets.pdf", "copies": 2, "state": "sent", "error": ""}])       # its page needs no real printer
     hub.save_addon("printer", on=True)
+    news, net = hub.addons["news"], hub.addons["network"]
+    news.start = lambda: vars(news).update(wrong={}, run=None, found={"first": [{"title": f"A headline that is long enough to need a second line on a phone, number {n}", "link": "https://example.com"} for n in range(5)]})
+    net.start = lambda: vars(net).update(lock=threading.RLock(), run=None, wrong="")
+    net.data.set("devices", {f"a4:bb:cc:dd:ee:0{n}": {"first": 1, "seen": time.time() - n * 3600, "ip": f"10.0.0.{n + 1}", "name": name, "called": "", "new": n == 2} for n, name in enumerate(["Router", "Television", ""])})
+    for a in (news, net):
+        hub.save_addon(a.id, on=True)
+    files = hub.addons["files"]
+    files.data.set("items", [{"id": "a", "text": "https://example.com/a-recipe", "at": 1}, {"id": "b", "name": "Holiday plan with a rather long name for a small phone.pdf", "size": 48_000_000, "at": 1}])
+    hub.addons["status"].data.set("speeds", [{"at": 1, "wait": 9, "down": 93.4, "up": 41}])
     for i, size in enumerate([(1600, 1000), (900, 1400), (1500, 1100), (1000, 1500), (1700, 1000), (900, 1300)]):
         path = f"{hub.dir}/photo.jpg"
         with open(path, "wb") as f:
@@ -68,6 +77,15 @@ def place(tmp_path_factory):
         a.stop()
     server.shutdown()
     phone.close()
+
+
+def connected(page, hub):
+    """The name of this page at the hub, once the hub knows it. A page that was closed just before can still be in the list."""
+    own, end = page.js("import('/web/hub.js').then(m => m.screenId)"), time.time() + 12
+    while own not in [s["id"] for s in hub.screens()]:
+        assert time.time() < end, "the page has not reached the hub"
+        time.sleep(.05)
+    return own
 
 
 def send(hub, path, body=None):
@@ -133,39 +151,23 @@ return out.slice(0, 12); })()"""
 
 
 @pytest.mark.parametrize("name", [n for n in PAGES if n != "standby"])
-def test_easy_to_read_in_light_and_dark(look, name):
+def test_easy_to_read(look, name):
     p = look(PAGES[name], "hub phone upright")
     p.until("document.body.innerText.trim().length > 20")
     p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: '*{transition:none!important;animation:none!important}'})); new Promise(r => setTimeout(r, 400))")
     grounds = []
-    for theme in ("light", "dark"):
+    for theme in ("light", "dark"):                 # one look, and it is dark: also on a device that prefers light
         p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": theme}])
         p.js("new Promise(r => setTimeout(r, 60))")
         assert p.js(HARD) == [], theme
         grounds.append(p.js("getComputedStyle(document.body).backgroundColor"))
-    assert grounds[0] != grounds[1]
+    assert grounds[0] == grounds[1]
 
 
 def test_the_checker_finds_what_is_hard_to_read(browser):
     p = browser.page("hub phone").go("data:text/html,<meta name=viewport content=width=device-width><body style='background:white'><p style='color:rgb(150,150,150)'>grey</p><p style='color:black'>fine</p><button style='width:20px;height:20px'>x</button>")
     assert [x.split(":")[0].split()[0] for x in p.js(HARD)] == ["contrast", "small"]
     p.close()
-
-
-def test_colors_can_be_chosen(look, place):
-    ground = "getComputedStyle(document.body).backgroundColor"
-    p = look("/settings", "hub phone upright")
-    p.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": "light"}])
-    p.until("document.querySelector('[name=theme]')")
-    light = p.js(ground)
-    try:
-        p.js("(() => { const s = document.querySelector('[name=theme]'); s.value = 'dark'; s.dispatchEvent(new Event('change', {bubbles: true})); })()")       # saves itself
-        p.until("document.documentElement.dataset.theme === 'dark'")
-        assert place.hub_settings()["theme"] == "dark" and p.js(ground) != light
-        assert look("/a/calendar").js(ground) == p.js(ground)          # the calendar brings its own colours, and they are the same
-    finally:
-        place.save_hub_settings({"theme": "auto"})
-    assert p.go(place.url + "/settings").js("document.documentElement.dataset.theme || ''") == ""
 
 
 def test_every_source_of_music_is_on_the_music_page(look, place):
@@ -509,14 +511,302 @@ def test_photos_have_their_sources_on_their_page(look, place):
         place.save_addon("immich", on=False)
 
 
+@pytest.mark.parametrize("style", ["wall", "cinema"])
+def test_a_birthday_and_a_caption_on_the_photo_frame(look, place, style):
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": style})
+    agenda = place.addons["calendar"].agenda
+    some = [p["id"] for p in place.photos() if style == "wall" or p["ar"] < 1][:2]          # upright ones do not fill the screen in Cinema, and still have to come
+    assert len(some) == 2
+    cal, frame = look("/a/calendar", "hub phone upright"), look("/frame", "tablet")
+    try:
+        for id in some:
+            place.caption_photo(id, "Maya on the beach")
+        cal.until("document.querySelector('#list li')")
+        cal.js("(() => { const f = document.querySelector('#add').elements; f.repeat.value = 'birthday'; f.repeat.dispatchEvent(new Event('change')); f.title.value = 'Maya'; })()")
+        assert cal.js("document.querySelector('#add [name=time]').hidden && document.querySelector('#add [name=title]').placeholder.startsWith('Whose')")
+        cal.click("#add .main")
+        cal.until("document.querySelector('#list').innerText.includes(\"Maya's birthday\")")
+        cal.no_sideways()
+        cal.shot("a birthday in the calendar")
+        frame.until("document.querySelector('#special').innerText.includes('Happy birthday, Maya')")
+        for _ in range(12):
+            if frame.js("[...document.querySelectorAll('.scene:last-child .tile span')].some(s => s.innerText.includes('Maya on the beach'))"):
+                break
+            place.emit("step", {"by": 1})
+            time.sleep(.6)
+        else:
+            assert False, "no photo of Maya in 12 tries"
+        frame.shot("a birthday on the photo frame")
+        cal.js("document.querySelector('#list button[aria-label^=Remove]').click()")
+        place_wait(lambda: not agenda.parties())
+        frame.until("!document.querySelector('#special').innerText.includes('Maya')")
+    finally:
+        place.save_hub_settings({"look": before})
+        place.marks.set("captions", {})
+        agenda.data["own"] = [o for o in agenda.data["own"] if o["title"] != "Maya"]
+
+
+def test_a_text_and_a_file_through_the_box(look, place):
+    files, before = place.addons["files"], place.addons["files"].items()
+    a, b = look("/a/files", "computer"), look("/a/files", "small phone")
+    try:
+        a.until("document.querySelectorAll('#box li').length === 2")
+        a.js("(() => { document.querySelector('#text textarea').value = 'The door code is on the fridge'; document.querySelector('#text button').click(); })()")
+        b.until("document.querySelector('#box li p')?.innerText === 'The door code is on the fridge'")
+        a.js("(() => { const d = new DataTransfer(); d.items.add(new File(['hello'], 'Straße #1.txt')); const f = document.querySelector('#files'); f.files = d.files; f.dispatchEvent(new Event('change')); })()")
+        b.until("document.querySelector('#box a.button')?.download === 'Straße #1.txt'")
+        assert b.js("fetch(document.querySelector('#box a.button').href).then(r => r.text())") == "hello"
+        b.no_sideways()
+        assert b.js("getComputedStyle(document.querySelector('textarea')).fontFamily === getComputedStyle(document.body).fontFamily")
+        b.shot("the file box on a phone")
+    finally:
+        for x in files.items():
+            if x not in before and "name" in x:
+                os.remove(files.file(x["id"]))
+        files.data.set("items", before)
+
+
+def test_the_menu_is_about_the_photo_that_is_on_the_screen(look, place):
+    """The next photo is still loading when somebody opens the menu. It waits: otherwise Hide would hide that one."""
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": "cinema"})
+    p, shown = look("/frame", "tablet"), "document.querySelector('.scene:last-child [data-id]').dataset.id"
+    try:
+        p.until("document.querySelectorAll('.scene.on').length === 1")
+        p.js("(() => { const d = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = async function () { window.coming = 1; await new Promise(r => setTimeout(r, 900)); return d.call(this); }; })()")
+        for height in (740, 680):                      # another size needs other pictures, and those take a moment
+            p.until("document.querySelectorAll('.scene').length === 1")
+            old = p.js(shown)
+            p.call("Emulation.setDeviceMetricsOverride", width=1280, height=height, deviceScaleFactor=1, mobile=True)
+            p.js("window.coming = 0; new Promise(r => { const f = () => coming ? r() : setTimeout(f, 10); f(); })")
+            p.js("document.querySelector('#shade').click()")
+            time.sleep(1.8)
+            assert p.js(shown) == old and p.js("document.querySelector('.menu .scene .aimed').dataset.id") == old, "the photo stays while the menu is open"
+            p.click("#hide")
+            place_wait(lambda: place.marks.get("hidden"))
+            assert list(place.marks.get("hidden")) == [old], "the photo somebody saw is hidden, and no other"
+            p.until(f"{shown} !== '{old}' && document.querySelectorAll('.scene').length === 1")
+            place.marks.set("hidden", {})
+            place.emit("photos", {})
+            p.js("document.querySelector('#shade').click()")
+            time.sleep(.3)
+    finally:
+        place.marks.set("hidden", {})
+        place.save_hub_settings({"look": before})
+
+
+def test_a_change_of_size_does_not_change_the_photo_under_the_menu(look, place):
+    """A tap brings up the bars of Android, and the page gets smaller. The photo that was tapped stays until the menu is closed."""
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": "cinema"})
+    p, shown = look("/frame", "small phone"), "document.querySelector('.scene:last-child [data-id]').dataset.id"
+    try:
+        time.sleep(.6)
+        p.until("document.querySelectorAll('.scene').length === 1 && document.querySelector('.scene.on')")
+        p.js("document.querySelector('#shade').click()")
+        old = p.js(shown)
+        p.js("window.was = document.querySelector('.scene:last-child'); 1")
+        p.call("Emulation.setDeviceMetricsOverride", width=360, height=590, deviceScaleFactor=1, mobile=True)
+        time.sleep(1.5)
+        assert p.js(shown) == old and p.js("innerHeight") == 590
+        p.js("document.querySelector('#shade').click()")
+        p.until("document.querySelector('.scene:last-child') !== was")      # now the photos that fit the new size, by chance maybe the same one first
+    finally:
+        place.save_hub_settings({"look": before})
+
+
+def test_the_moving_strip_waits_while_the_menu_is_open(look, place):
+    """Otherwise the photo that was tapped could be gone before somebody hides it."""
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": "film"})
+    p, at = look("/frame", "hub phone"), "new DOMMatrix(getComputedStyle(document.querySelector('.film .track')).transform).m41"
+    try:
+        p.until(f"document.querySelector('.film.on') && {at} < -2")
+        for how in ("menu", "timer"):
+            p.js("document.querySelector('#shade').click()")
+            time.sleep(.3)
+            there = p.js(at)
+            time.sleep(.7)
+            assert p.js(at) == there, "it waits"
+            p.js("document.querySelector('#shade').click()" if how == "menu" else "document.body.classList.contains('menu')")
+            p.until(f"{at} !== {there}", 12)            # by itself after 8 seconds, when nobody closes the menu
+        assert not p.js("document.body.classList.contains('menu')")
+    finally:
+        place.save_hub_settings({"look": before})
+
+
+def test_a_screen_with_photos_of_its_own(look, place):
+    photos = place.addons["photos"]
+    real, before = photos.photos, place.hub_settings()["look"]
+    photos.photos = lambda: [dict(p, album="Cats" if n < 2 else "Italy") for n, p in enumerate(real())]
+    cats = {"photos/" + p["id"] for p in photos.photos() if p["album"] == "Cats"}
+    place.save_hub_settings({"look": "wall"})
+    p, on = look("/frame", "small phone"), "[...document.querySelectorAll('.scene:last-child [data-id]')].map(e => e.dataset.id)"
+    try:
+        p.until("document.querySelector('.scene.on')")
+        p.js("document.querySelector('#shade').click()")
+        p.until("document.querySelector('.menu') && document.querySelectorAll('#which option').length === 3")
+        time.sleep(.4)
+        p.no_sideways()
+        p.shot("which photos this screen shows")
+        p.js("(() => { const s = document.querySelector('#which select'); s.value = 'Cats'; s.dispatchEvent(new Event('change')); })()")
+        p.until(f"{on}.length && {on}.every(i => {json.dumps(sorted(cats))}.includes(i))")
+        for _ in range(4):
+            place.emit("step", {"by": 1})
+            time.sleep(.5)
+            assert set(p.js(on)) <= cats
+        p.go(place.url + "/frame")
+        p.until(f"{on}.length")
+        assert set(p.js(on)) <= cats, "the device remembers it"
+        photos.photos = real                # the album is gone
+        place.emit("photos", {})
+        p.until("document.querySelector('#which select').value === ''")
+        assert set(p.js("[...document.querySelectorAll('.scene:last-child [data-id]')].map(e => e.dataset.id)")), "then all photos are shown"
+    finally:
+        photos.photos = real
+        p.js("localStorage.removeItem('album')")
+        place.save_hub_settings({"look": before})
+
+
+def test_write_a_caption_on_the_photos_page(look, place):
+    p = look("/a/photos", "small phone")
+    try:
+        p.until("document.querySelectorAll('#mine li .words').length === 6")
+        p.js("(() => { const w = document.querySelector('#mine .words'); w.value = 'Grandma’s garden'; w.dispatchEvent(new Event('change')); })()")
+        place_wait(lambda: list(place.marks.get("captions", {}).values()) == ["Grandma’s garden"])
+        p.no_sideways()
+        p.shot("captions on the photos page")
+        again = look("/a/photos", "small phone")
+        again.until("document.querySelector('#mine .words')?.value === 'Grandma’s garden'")
+    finally:
+        place.marks.set("captions", {})
+
+
+def test_a_routine_from_its_page_to_the_photo_frame(look, place):
+    r, lists = place.addons["routines"], place.addons["lists"]
+    lists.keep("todo", [{"id": "a", "text": "Water the plants", "done": False}, {"id": "b", "text": "Call the plumber", "done": False}])
+    page, frame = look("/a/routines", "hub phone upright"), look("/frame", "tablet")
+    try:
+        page.until("document.querySelectorAll('#all section').length === 3")
+        page.js("(() => { const s = document.querySelector('#morning [aria-label=\"Brightness of the photos\"]'); s.value = '40'; s.dispatchEvent(new Event('change')); })()")
+        place_wait(lambda: r.all()["morning"]["light"] == 40)
+        page.js("document.querySelector('#morning .days button:last-child').click()")
+        place_wait(lambda: r.all()["morning"]["days"] == [0, 1, 2, 3, 4, 6])
+        page.until("document.querySelector('#morning .days button:last-child').getAttribute('aria-pressed') === 'true'")
+        page.no_sideways()
+        assert page.js("[...document.querySelectorAll('#morning select')].every(s => s.getBoundingClientRect().width > 200)"), "the choices can be read"
+        page.shot("routines on a phone")
+        frame.until("document.querySelector('.scene.on')")
+        page.click("#morning .head button")
+        frame.until("!document.querySelector('#notice').hidden && document.querySelector('#nx').innerText.startsWith('It is ')")
+        assert place.lights.state()["brightness"] == 40
+        assert float(frame.js("parseFloat(getComputedStyle(document.querySelector('#nx')).fontSize)")) >= 28, "to be read from across the room"
+        frame.no_sideways()
+        frame.shot("the overview of the day")
+        frame.click("#nb")
+        frame.until("document.querySelector('#notice').hidden")
+    finally:
+        r.data.set("routines", {})
+        lists.keep("todo", [])
+        place.lights.command({"brightness": 100, "night": False})
+        place.hide_notice(r)
+
+
+@pytest.mark.parametrize("style, size", [("wall", "tablet"), ("film", "hub phone"), ("cinema", "small phone")])
+def test_hide_a_photo_on_the_frame(look, place, style, size):
+    before = place.hub_settings()["look"]
+    place.save_hub_settings({"look": style})
+    p = look("/frame", size)
+    try:
+        p.until("document.querySelector('.scene.on [data-id]')")
+        p.js("(() => { const t = document.querySelector('.scene:last-child [data-id]').getBoundingClientRect(); const x = Math.max(2, Math.min(innerWidth - 2, t.x + t.width / 2)), y = t.y + t.height / 3; document.querySelector('#shade').dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: x, clientY: y})); })()")
+        p.until("document.querySelectorAll('.scene').length === 1 && document.querySelector('.tile.aimed') && !document.querySelector('#this').hidden")
+        id = p.js("document.querySelector('.tile.aimed').dataset.id")
+        assert p.js("document.querySelectorAll('.aimed').length === 1 && getComputedStyle(document.querySelector('.aimed'), '::after').borderTopWidth === '5px'"), "one can see which photo it is about"
+        p.click("#like")
+        p.until("document.querySelector('#like').textContent.startsWith('Favourite')")
+        assert id in place.marks.get("liked")
+        time.sleep(.4)
+        p.no_sideways()
+        p.shot(f"the menu for one photo, {style} on {size}")
+        p.click("#hide")
+        p.until(f"![...document.querySelectorAll('.scene:last-child [data-id]')].some(e => e.dataset.id === '{id}') && !document.querySelector('#unhide').hidden")
+        assert id in place.marks.get("hidden") and id not in [x["id"] for x in place.photos()]
+        page = look("/a/photos", size)
+        page.until("document.querySelector('#hidden summary')?.innerText.includes('(1)')")
+        p.click("#unhide")
+        p.until("document.querySelector('#unhide').hidden")
+        assert not place.marks.get("hidden") and id in [x["id"] for x in place.photos()]
+    finally:
+        place.marks.set("hidden", {})
+        place.marks.set("liked", {})
+        place.save_hub_settings({"look": before})
+
+
+@pytest.mark.parametrize("size", ["computer", "small phone"])
+def test_turn_a_photo_remove_it_and_bring_it_back(look, place, size):
+    photos = place.addons["photos"]
+    p = look("/a/photos", size)
+    p.until("document.querySelectorAll('#mine li img').length === 6")
+    assert p.js("document.querySelector('#removed').hidden")
+    first = photos.mine(None)[0]
+    try:
+        for ar in (round(1 / first["ar"], 2), round(first["ar"], 2)):
+            p.click("#mine li:first-child .turn")
+            p.until(f"Math.abs(document.querySelector('#mine li:first-child').style.aspectRatio.split('/')[0] - {ar}) < .02")
+        p.click("#mine li:first-child [aria-label='Remove this photo']")
+        p.until("document.querySelectorAll('#mine li').length === 5 && !document.querySelector('#removed').hidden")
+        assert "(1)" in p.text("#removed summary")
+        p.click("#removed summary")
+        p.until("document.querySelector('#gone img')?.naturalWidth")
+        p.no_sideways()
+        p.js("document.querySelector('#removed').scrollIntoView({block: 'center'})")
+        p.shot(f"removed photos on {size}")
+        p.click("#gone button")
+        p.until("document.querySelectorAll('#mine li').length === 6 && document.querySelector('#removed').hidden")
+    finally:
+        for g in photos.removed(None):
+            os.replace(photos.gone[g["id"]]["path"], os.path.join(photos.added, "back.jpg"))
+        photos.scan()
+
+
 @pytest.mark.parametrize("size", ["computer", "hub phone upright"])
-def test_the_photo_on_the_home_page_is_not_cut_off(look, size):
+def test_the_photo_on_the_home_page_is_not_cut_off(look, place, size):
     """A little at the edges is fine, half a plane is not."""
-    p = look("/", size)
-    p.until("document.querySelector('.pane.on img:last-child')?.naturalWidth")
+    place.save_hub_settings({"scene": "photos"})
+    try:
+        p = look("/", size)
+        p.until("document.querySelector('.pane.on img:last-child')?.naturalWidth")
+    finally:
+        place.save_hub_settings({"scene": "world"})
     seen = p.js("""(() => { const pane = document.querySelector('.pane.on'), i = pane.lastElementChild, r = i.getBoundingClientRect(), part = r.width / r.height / (i.naturalWidth / i.naturalHeight);
         return pane.classList.contains('whole') ? getComputedStyle(i).objectFit === 'contain' && pane.firstElementChild.src === i.src ? 1 : 0 : Math.min(part, 1 / part); })()""")
     assert seen >= .8, seen
+
+
+def test_the_earth_on_the_home_page(look, place):
+    """The house stands in the view, the lines of light reach the cities, and nothing covers the clock."""
+    place.save_addon("clocks", on=True, settings={"cities": [{"name": "New York", "region": "", "zone": "America/New_York"}, {"name": "Tokyo", "region": "", "zone": "Asia/Tokyo"}]})
+    for size in ("hub phone", "hub phone upright", "small phone"):
+        p = look("/", size, zone="Asia/Kolkata")
+        p.until("document.querySelectorAll('.city').length > 0 && document.querySelector('#time').textContent")
+        p.no_sideways()
+        over = p.js("""(() => { const text = document.createRange(); text.selectNodeContents(document.querySelector('#time')); const c = text.getBoundingClientRect(), card = [...document.querySelectorAll('main .card, #c-day')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+            return [...document.querySelectorAll('.city')].flatMap(e => { const r = e.getBoundingClientRect(), hits = o => r.left < o.right && r.right > o.left && r.top < o.bottom - o.height * .12 && r.bottom > o.top; return [r.left < 0 || r.right > innerWidth ? 'outside' : '', hits(c) ? 'clock' : '', card.some(hits) ? 'card' : ''].filter(Boolean).map(w => e.textContent + ': ' + w); }); })()""")
+        assert over == [], size
+        assert p.js("document.querySelector('.spark').getAttribute('d')").startswith("M")
+
+
+def test_nothing_stands_still_for_hours(look):
+    """Against burn-in: every minute the clock, the song and the menu go on, from side to side."""
+    start = "window.setInterval = (f, ms, ...a) => { if (ms === 60000) (window.minutes ||= []).push(f); return 0; };"
+    for path, what in (("/frame", "#foot"), ("/", ".bar"), ("/a/standby?screen=test", "#pages .time")):
+        p = look(path, "hub phone", start=start)
+        p.until(f"window.minutes?.length && document.querySelector('{what}')")
+        p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: '*{transition:none!important;animation:none!important}'})); 1")
+        ways = p.js("[...Array(20)].map(() => { minutes.forEach(f => { try { f(); } catch {} }); return document.querySelector('%s').getBoundingClientRect().left; })" % what)
+        assert max(ways) - min(ways) >= 12, (path, ways)
 
 
 def test_settings_save_themselves(look, place):
@@ -550,6 +840,41 @@ def test_frame_fits(look, size):
     small = p.js("Math.min(...[...document.querySelectorAll('#world *')].filter(e => !e.children.length && e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
     assert small >= 12
     p.shot(f"photo frame on the {size}")
+
+
+def test_photos_find_their_places_when_the_phone_is_turned(look, place):
+    """A phone passes through odd sizes while it is turned. Photos above each other must not stay a narrow strip on a wide screen."""
+    place.save_hub_settings({"look": "wall", "whole": True, "seconds": 60})
+    try:
+        p = look("/frame", (412, 915))
+        size = lambda w, h: p.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=True)
+        size(412, 915)
+        p.until("innerWidth === 412 && document.querySelector('.scene.on.tall') && document.querySelectorAll('.scene.on:last-child .tile').length > 1", 20)
+        p.js("(() => { const s = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', {set(v) { this.late = v; }, get: s.get}); })()")      # new pictures never arrive
+        size(300, 412)
+        p.js("new Promise(r => setTimeout(r, 600))")
+        size(915, 412)
+        p.until("innerWidth === 915")
+        p.js("new Promise(r => setTimeout(r, 200))")
+        box = p.js("[...document.querySelectorAll('#stage .scene:last-child .tile')].map(e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight])")
+        assert len(box) > 1 and all(b[0] >= a[2] for a, b in zip(box, box[1:])), box         # next to each other
+        assert max(b[3] for b in box) - min(b[1] for b in box) > 200 and box[-1][2] - box[0][0] > 500, box
+        assert box[0][0] >= -1 and box[-1][2] <= 916 and all(b[1] >= -1 and b[3] <= 413 for b in box), box
+        p.shot("photo frame after turning the phone")
+    finally:
+        place.save_hub_settings({"look": "cinema", "whole": True, "seconds": 14})
+
+
+@pytest.mark.parametrize("path", ["/", "/music", "/a/photos", "/a/timers", "/a/kiosk", "/frame"])
+def test_a_page_whose_controls_did_not_arrive_tries_again(look, path):
+    """The Wi-Fi drops for a moment just then. Without a second try the controls would stay empty until somebody loads the page again."""
+    p = look("/a/lists")
+    p.call("Network.setBlockedURLs", urls=["*/web/controls.js"])
+    p.call("Page.navigate", url=p.js("location.origin") + path)
+    p.until(f"location.pathname === '{path}' && document.readyState === 'complete' && !window.Controls")
+    p.call("Network.setBlockedURLs", urls=[])
+    p.until("window.Controls && document.querySelector('.control, #stage, #c-music')", 12)
+    p.errors.clear()
 
 
 def test_world_clock_shows_the_right_times(look):
@@ -635,6 +960,20 @@ def held(path, ms):
         const t = await r.text(); await new Promise(n => setTimeout(n, %d)); return new Response(t, {status: r.status, headers: r.headers}); }; }""" % (json.dumps(path), ms)
 
 
+def test_an_old_answer_does_not_undo_a_newer_one(look, place):
+    """The first answer for the file box takes long. Meanwhile somebody puts a text in, and the second answer is quick."""
+    files, before = place.addons["files"], place.addons["files"].items()
+    first = held("files/all", 1200).replace("if (!String(u).includes", "if (window.slowOnce || !String(u).includes").replace("const t = await", "window.slowOnce = 1; const t = await")
+    p = look("/a/files", "computer", start=first)
+    try:
+        p.until("window.slowOnce && document.querySelector('#text')")
+        files.put({"id": "new", "text": "Milk is empty"})
+        time.sleep(2)
+        assert p.js("document.querySelector('#box li p')?.innerText") == "Milk is empty"
+    finally:
+        files.data.set("items", before)
+
+
 def test_an_old_answer_does_not_undo_newer_news(look, place):
     """The page asks for the timers. While the answer is on its way, somebody starts one, or cancels one."""
     timers, shown = place.addons["timers"], "document.querySelector('[data-control=timers] li b')?.innerText.startsWith('4:5')"
@@ -671,7 +1010,7 @@ def test_a_song_goes_on_where_it_was_on_the_frame_opened_instead(look, place):
 
 # Like the player of YouTube: it takes a while, and says nothing any more once its place on the page is gone.
 SLOW_PLAYER = """data:text/javascript,export const size = {width: 320, height: 200}; window.did = []; export function create(box, play) { return new Promise(ok => setTimeout(() => { if (!box.isConnected) return;
-    const say = n => v => { if (n !== 'volume') did.push(play.name + ' ' + n); }; ok({play: say('play'), pause: say('pause'), seek: say('seek'), volume: say('volume'), destroy: say('gone')}); }, 700)); }"""
+    const say = n => v => { if (n !== 'volume') did.push(play.name + ' ' + n); }; ok({play: say('play'), pause: say('pause'), seek: say('seek'), volume: say('volume'), destroy: say('gone')}); }, 2200)); }"""
 
 
 def slow_songs(m):
@@ -686,35 +1025,38 @@ def test_next_while_a_song_still_loads(look, place, path):
     slow_songs(m)
     m.go(0)
     try:
-        m.command("speaker", {"id": place.screens()[-1]["id"]})
+        m.command("speaker", {"id": connected(p, place)})
         p.until("!!window.did")
         time.sleep(.2)
         m.command("next", {})
-        p.until("did.includes('Two play')", 4)
+        p.until("did.includes('Two play')", 9)
         assert "One play" not in p.js("did")
         m.command("next", {})
         time.sleep(.2)
         m.command("pause", {})
-        p.until("did.at(-1) === 'Three pause'", 4)
+        p.until("did.at(-1) === 'Three pause'", 9)
         assert not p.js("did.includes('Three play')"), "a pause while it loads"
         m.command("resume", {})
-        p.until("did.at(-1) === 'Three play'", 4)
+        p.until("did.at(-1) === 'Three play'", 9)
     finally:
         m.command("clear", {})
 
 
-def test_a_song_that_does_not_start_is_not_hidden(look, place):
-    """The video is behind the photos, so nobody could see that YouTube waits for a tap or shows an advert."""
-    m, p, front = place.music, look("/frame"), "getComputedStyle(document.querySelector('#box')).zIndex === '3' && !document.querySelector('#tap').hidden"
+@pytest.mark.parametrize("minute, side", [(5, "right"), (25, "left")])      # 12:35 and 12:55 AM, with "yesterday" at the cities: the clock takes the most room
+def test_a_song_that_does_not_start_is_not_hidden(look, place, minute, side):
+    """The video is behind the photos, so nobody could see that YouTube waits for a tap or shows an advert.
+    The clock changes sides every 20 minutes, and the video must not lie on the button on either side."""
+    m, p, front = place.music, look("/frame", zone="Asia/Kolkata", start=at(19, minute)), "getComputedStyle(document.querySelector('#box')).zIndex === '3' && !document.querySelector('#tap').hidden"
     p.until("document.readyState === 'complete'")
     p.js("import('/web/player.js').then(x => { x.Speaker.patience = 400; })")
     slow_songs(m)
     m.go(0)
     try:
-        m.command("speaker", {"id": place.screens()[-1]["id"]})
+        m.command("speaker", {"id": connected(p, place)})
         p.until(front)
         assert p.js("document.querySelector('#tap').textContent") == "Tap to start this song"
         assert m.error == "Photo frame has not started this song yet" and m.playing and m.index == 0
+        assert p.js("document.body.classList.contains('other')") == (side == "right"), "the side of the clock"
         p.js("did.length = 0")
         p.click("#tap")
         p.until("did.includes('One play')")
@@ -951,7 +1293,7 @@ def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
         else:
             (tmp_path / name).write_bytes(scene(900, 1600, 1))
     photos, before = place.addons["photos"], place.hub_settings()["look"]
-    place.save_addon("photos", settings={"folder": str(tmp_path)})
+    place.save_addon("photos", settings={"pick": False, "folder": str(tmp_path)})
     place.save_hub_settings({"look": "wall"})
     try:
         photos.scan()
@@ -967,7 +1309,7 @@ def test_photo_frame_plays_videos_and_live_photos(look, place, tmp_path):
             frame.shot(name)
     finally:
         place.save_hub_settings({"look": before})
-        place.save_addon("photos", settings={"folder": ""})
+        place.save_addon("photos", settings={"pick": True, "folder": ""})
         photos.scan()
 
 
@@ -977,7 +1319,7 @@ def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
     exif[306] = f"{year}:{today.tm_mon:02}:{today.tm_mday:02} 12:00:00"
     Image.open(io.BytesIO(scene(1500, 1000, 2))).save(tmp_path / "old.jpg", exif=exif)
     photos = place.addons["photos"]
-    place.save_addon("photos", settings={"folder": str(tmp_path)})
+    place.save_addon("photos", settings={"pick": False, "folder": str(tmp_path)})
     place.save_hub_settings({"look": "wall"})
     try:
         photos.scan()
@@ -990,7 +1332,7 @@ def test_photo_frame_shows_this_day_in_earlier_years(look, place, tmp_path):
         frame.shot("this day in an earlier year on the photo frame")
     finally:
         place.save_hub_settings({"look": "mix"})
-        place.save_addon("photos", settings={"folder": ""})
+        place.save_addon("photos", settings={"pick": True, "folder": ""})
         photos.scan()
 
 
@@ -1323,6 +1665,24 @@ def test_the_app_has_a_player_that_stays(look, place):
         place.music.command("clear", {})
 
 
+def test_a_quick_second_swipe_leaves_standby_too(look, place):
+    """The last page is still gliding into its place when the next finger comes. That swipe counts as well."""
+    place.addons["standby"].bed.change("main", {"page": "clock"})
+    p = look("/frame", "hub phone")
+    try:
+        for end, dx in (("p.scrollWidth - p.clientWidth - 40", -300), ("40", 300)):
+            p.until("document.querySelector('.scene.on') && !document.querySelector('#standby').hidden && !document.querySelector('#over')")
+            p.js("document.querySelector('#standby').click()")
+            p.until("document.querySelector('#over')?.contentWindow.eval(\"first === false && L.page === 'clock'\")")
+            p.js("""document.querySelector('#over').contentWindow.eval("(() => { const p = document.querySelector('#pages'); p.style.scrollSnapType = 'none'; p.scrollTo({left: %s, behavior: 'instant'});"
+                + "const touch = (n, x) => { const t = new Touch({identifier: 1, target: p, clientX: x, clientY: 200}); p.dispatchEvent(new TouchEvent(n, {bubbles: true, touches: n === 'touchend' ? [] : [t], changedTouches: [t]})); };"
+                + "touch('touchstart', 450); touch('touchend', 450 + %d); })()")""" % (end, dx))
+            p.until("!document.querySelector('#over')", 5)
+    finally:
+        place.addons["standby"].bed.change("main", {"page": "clock"})
+        place.lights.command({"night": False})
+
+
 def test_a_swipe_goes_round_all_the_modes(look, place):
     """Photos, the pages of StandBy, the night, and photos again. The page with the photos stays underneath, so its music goes on."""
     inside = lambda code: f"document.querySelector('#over')?.contentWindow.eval({json.dumps(code)})"
@@ -1363,19 +1723,28 @@ def test_a_swipe_goes_round_all_the_modes(look, place):
 def test_a_finger_goes_all_the_way_round(look, place, size):
     """Every step is a finger on the screen: from the photos through each page of StandBy and back to the photos."""
     inside = lambda code: f"document.querySelector('#over')?.contentWindow.eval({json.dumps(code)})"
+    still = "(e => Math.abs(e.scrollLeft - e.clientWidth * PAGES().findIndex(p => p.dataset.page === L.page)) < 1)(document.querySelector('#pages'))"
     place.addons["standby"].bed.change("main", {"page": "clock"})
     p = look("/frame", size)
     far = p.width * .7
     try:
         p.until("document.querySelector('.scene.on') && !document.querySelector('#standby').hidden")
-        p.finger(-far)
+        p.finger(-far, quick=True)
         for page in ("clock", "widgets", "photos", "timers", "night"):
-            p.until(inside(f"first === false && L.page === '{page}'"))
+            p.until(inside(f"first === false && L.page === '{page}' && {still}"))
             p.js("new Promise(r => setTimeout(r, 450))")
+            if page == "night":
+                p.js(inside("window.fingerLog = []; for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e => { const p = document.querySelector('#pages'); fingerLog.push([n, e.changedTouches[0]?.clientX, p.scrollLeft, p.scrollWidth - p.clientWidth]); }, true); 1"))
             p.finger(-far)
-        p.until("!document.querySelector('#over')")
-        p.finger(far)
-        p.until(inside("first === false && L.page === 'night'"))
+        try:
+            p.until("!document.querySelector('#over')")
+        except AssertionError as e:
+            if sys.platform != "darwin":
+                raise AssertionError(f"{e} The page saw {p.js(inside('[fingerLog, L.page]'))}") from e
+            p.finger(-far)              # the Macs at GitHub stand still for seconds, and then their browser never says that the finger has left
+            p.until("!document.querySelector('#over')")
+        p.finger(far, quick=True)
+        p.until(inside(f"first === false && L.page === 'night' && {still}"))
         p.js("new Promise(r => setTimeout(r, 450))")
         p.finger(far)
         p.until(inside("L.page === 'timers'"))

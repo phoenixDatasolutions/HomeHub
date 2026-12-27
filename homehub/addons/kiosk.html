@@ -13,7 +13,7 @@
 <div class="line"><button data-do="saver">Dark until touched</button><button data-do="wake">Wake it</button><button data-do="beep">Beep</button><button data-do="reload">Load the page again</button></div></section>
 </div>
 <p class="soft" style="margin-top:20px">Night dimming and the light sensor are in the <a href="/settings#kiosk">settings</a>.</p>
-</main><script src="/web/controls.js"></script><script type="module">
+</main><script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script><script type="module">
 import {$, h, get, post, act, bar, listen, toast, controls} from '/web/hub.js';
 import {camera} from '/web/camera.js';
 bar();

@@ -22,6 +22,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 
@@ -82,6 +83,7 @@ public class Device {
                 case "/app/battery": screen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))); break;
                 case "/app/home": home(b.getBoolean("on")); break;
                 case "/app/camera": HubModule.tell("camera", b.getBoolean("on")); break;
+                case "/app/install": Installer.install(c, new File(b.getString("path"))); break;
                 case "/app/settings": HubModule.tell("settings", true, b.getString("group")); break;
                 default: out.put("error", "This device cannot do that");
             }

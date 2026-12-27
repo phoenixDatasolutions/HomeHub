@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>News</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"></head><body><main>
+<h1>News</h1>
+<section class="card"><ul id="items" class="rows"></ul></section>
+<section class="card"><h2>Where the news comes from</h2><ul id="feeds" class="rows"></ul>
+<div id="more" class="line" style="margin-top:12px"></div>
+<form id="add" class="line" style="margin-top:12px"><input name="name" placeholder="Name (optional)" aria-label="Name" maxlength="40" autocomplete="off"><input name="url" placeholder="Address of an RSS feed" aria-label="Address of an RSS feed" maxlength="500" inputmode="url" autocapitalize="off" autocomplete="off" required><button class="main">Add</button></form></section>
+</main><script type="module">
+import {$, h, get, post, icon, act, bar, listen, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/news/';
+async function load() {
+  const d = await get(api + 'all');
+  $('#items').replaceChildren(...(d.items.length ? d.items.map(x => h('li', {}, h(x.link ? 'a' : 'span', {class: 'grow', style: 'text-decoration:none', ...(x.link && {href: x.link, target: '_blank', rel: 'noopener noreferrer'})}, x.title, h('small', {}, x.of)))) : [h('li', {class: 'soft'}, d.feeds.length ? 'The headlines are on their way.' : 'Add a newspaper below.')]));
+  $('#feeds').replaceChildren(...d.feeds.map(f => h('li', {}, h('span', {class: 'grow'}, f.name, f.wrong && h('small', {class: 'bad'}, f.wrong)), h('button', {class: 'bare', 'aria-label': 'Remove ' + f.name, onclick: act(() => post(api + 'remove', {id: f.id}))}, icon('cross')))));
+  $('#more').replaceChildren(...d.more.map(f => h('button', {type: 'button', onclick: act(async e => { e.target.disabled = true; try { await post(api + 'add', f); } finally { e.target.disabled = false; } })}, icon('plus'), f.name)));
+}
+$('#add').onsubmit = act(async e => { e.preventDefault(); const f = e.target.elements; await post(api + 'add', {name: f.name.value, url: f.url.value}); e.target.reset(); toast('Added'); });
+const again = () => load().catch(e => toast(e.message));
+listen({open: again, news: again});
+</script></body></html>

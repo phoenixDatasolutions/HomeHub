@@ -86,7 +86,7 @@ $('#open').onclick = act(async () => { await post('/api/addons/door/open', {seco
 
 Always change things with `POST` through `post()`; that keeps other web sites out.
 
-`hub.css` brings the look of the hub, light and dark. Put what belongs together in a `.card`, and lists in `ul.rows`. A checkbox in `label.tick` is a switch; with the class `check` it is a round box for things that get done. For colors of your own, use the names at the top of [hub.css](../homehub/web/hub.css), such as `var(--lamp)` for what can be touched and `var(--soft)` for small texts.
+`hub.css` brings the look of the hub: dark glass. Put what belongs together in a `.card`, and lists in `ul.rows`. A checkbox in `label.tick` is a switch; with the class `check` it is a round box for things that get done. For colors of your own, use the names at the top of [hub.css](../homehub/web/hub.css), such as `var(--lamp)` for what can be touched and `var(--soft)` for small texts.
 
 ## Tell the whole house
 

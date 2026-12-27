@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import Icon, { IconName } from './Icon';
-import { Colors } from '../theme';
+import { DarkColors as Colors } from '../theme';
 import { useTranslation } from 'react-i18next';
 
 const { AudioControlModule } = NativeModules;
@@ -145,13 +145,13 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#fff',
+    backgroundColor: '#151c30',
     borderRadius: 16,
     padding: 16,
     elevation: 8,
   },
   title: {
-    color: '#222',
+    color: '#f1f5fd',
     fontSize: 18,
     fontWeight: '700',
     marginBottom: 12,
@@ -164,12 +164,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f5',
-    backgroundColor: '#f8faff',
+    borderColor: '#2a3249',
+    backgroundColor: '#0f1526',
   },
   rowActive: {
-    borderColor: '#2b7fff',
-    backgroundColor: '#e8f1ff',
+    borderColor: '#ffbd72',
+    backgroundColor: '#2b2a3d',
   },
   rowIcon: {
     width: 36,
@@ -178,20 +178,20 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     flex: 1,
-    color: '#333',
+    color: '#f1f5fd',
     fontSize: 15,
     fontWeight: '600',
   },
   rowLabelActive: {
-    color: '#004f9e',
+    color: '#ffe0b5',
   },
   check: {
-    color: '#2b7fff',
+    color: '#ffbd72',
     fontSize: 18,
     fontWeight: '700',
   },
   empty: {
-    color: '#666',
+    color: '#bcc7da',
     fontSize: 14,
     paddingVertical: 12,
     textAlign: 'center',

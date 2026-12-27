@@ -4,6 +4,7 @@ import socket
 import threading
 import time
 import urllib.parse
+import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -35,6 +36,26 @@ def answers(host, port, wait=3):
         return False
 
 
+def measure(seconds=8):
+    """The speed of the internet connection in megabits per second, and how long an answer takes. Loads and sends up to about 30 MB of nothing at Cloudflare."""
+    def timed(body, path):
+        start, amount = time.time(), 0
+        ask = urllib.request.Request("https://speed.cloudflare.com/" + path, body, {"User-Agent": "HomeHub", **({"Content-Type": "application/octet-stream"} if body else {})})
+        with urllib.request.urlopen(ask, timeout=20) as r:
+            while time.time() - start < seconds and (part := r.read(65536)):
+                amount += len(part)
+        return round((len(body) if body else amount) * 8 / max(.001, time.time() - start) / 1e6, 1)
+    try:
+        waits = []
+        for _ in range(3):
+            start = time.time()
+            socket.create_connection(("1.1.1.1", 443), 3).close()
+            waits.append(time.time() - start)
+        return {"at": int(time.time()), "wait": round(min(waits) * 1000), "down": timed(None, "__down?bytes=25000000"), "up": timed(bytes(4_000_000), "__up")}
+    except (OSError, ValueError):
+        raise HubError("The speed could not be measured. Is the internet connection working?", 502)
+
+
 class Status(Addon):
     id = "status"
     name = "Status"
@@ -43,7 +64,7 @@ class Status(Addon):
     settings = [Setting("internet", "Check the internet connection", "toggle", False, help="Opens a connection to 1.1.1.1 every minute. Nothing is sent.")]
 
     def start(self):
-        self.up, self.missed, self.began, self.run = {}, {}, time.time(), object()
+        self.up, self.missed, self.began, self.run, self.measuring = {}, {}, time.time(), object(), threading.Lock()
         threading.Thread(target=self.watch, args=(self.run,), daemon=True).start()
 
     def stop(self):
@@ -104,10 +125,22 @@ class Status(Addon):
 
     @route("GET", "all")
     def all(self, req):
-        return {"troubles": self.troubles(), "disk": self.disk(), "since": self.began, "events": self.data.get("events", []),
+        return {"troubles": self.troubles(), "disk": self.disk(), "speeds": self.data.get("speeds", []), "since": self.began, "events": self.data.get("events", []),
                 "screens": [{"name": s["name"], "kind": s["kind"]} for s in self.hub.screens()],
                 "internet": self.up.get("internet") if self.setting("internet") else None,
                 "devices": [dict(d, up=self.up.get(d["id"])) for d in self.devices()]}
+
+    @route("POST", "speed")
+    def speed(self, req):
+        if not self.measuring.acquire(blocking=False):
+            raise HubError("It is being measured right now")
+        try:
+            got = measure()
+        finally:
+            self.measuring.release()
+        self.data.set("speeds", [got, *self.data.get("speeds", [])][:20])
+        self.hub.emit("status", {})
+        return got
 
     @route("POST", "add")
     def add(self, req):

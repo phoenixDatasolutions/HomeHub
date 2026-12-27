@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Routines</title>
+<link rel="icon" href="/web/icon.svg"><link rel="stylesheet" href="/web/hub.css"><style>.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.head h2{margin:0;flex:1}.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.days button{padding:8px 0;font-size:14px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:14px 0}.fields label:not(.tick){display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.fields :is(select,input[type=time]){width:100%;max-width:none}</style></head><body><main>
+<h1>Routines</h1>
+<p class="soft">Several things at once, at a set time or with one tap on the home page. Nothing starts by itself until you switch it on.</p>
+<div id="all"></div>
+<section class="card"><h2>The overview of the day</h2><p id="words"></p><p class="soft">It shows on every photo frame for three minutes.</p>
+<label class="tick" id="loud" hidden><input type="checkbox"><span>Also read it out on the hub phone</span></label></section>
+</main><script type="module">
+import {$, h, get, post, act, bar, listen, toast} from '/web/hub.js';
+bar();
+const api = '/api/addons/routines/', names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const pick = (label, value, options, save) => { const s = h('select', {'aria-label': label}, ...options.map(([v, n]) => h('option', {value: JSON.stringify(v)}, n))); s.value = JSON.stringify(value); s.onchange = act(() => save(JSON.parse(s.value))); return h('label', {}, h('span', {class: 'soft'}, label), s); };
+const part = (label, value, steps) => [[null, 'Leave as it is'], ...[...new Set([...steps, ...(value == null ? [] : [value])])].sort((a, b) => a - b).map(n => [n, n + '%'])];
+let songs = [];
+function one(id, r) {
+  const set = (k, v) => post(api + 'set', {id, [k]: v}).then(draw), time = h('input', {type: 'time', value: r.time, 'aria-label': `Time of ${r.name}`, required: true});
+  time.onchange = act(() => time.value && set('time', time.value));
+  const on = h('input', {type: 'checkbox', checked: r.on, onchange: act(e => set('on', e.target.checked))}), brief = h('input', {type: 'checkbox', checked: r.brief, onchange: act(e => set('brief', e.target.checked))});
+  const music = [['', 'Leave as it is'], ['stop', 'Stop'], ...songs]; if (!music.some(([k]) => k === r.music)) music.push([r.music, 'A favourite that is gone']);
+  return h('section', {class: 'card', id}, h('div', {class: 'head'}, h('h2', {}, r.name), h('button', {onclick: act(async () => { await post(api + 'start', {id}); toast(r.name + ' is on'); })}, 'Start now')),
+    h('div', {class: 'fields'}, h('label', {class: 'tick'}, on, h('span', {}, 'Start by itself')), h('label', {}, h('span', {class: 'soft'}, 'At'), time)),
+    h('div', {class: 'days', role: 'group', 'aria-label': 'On these days'}, ...names.map((n, d) => h('button', {type: 'button', 'aria-pressed': String(r.days.includes(d)), onclick: act(() => set('days', r.days.includes(d) ? r.days.filter(x => x !== d) : [...r.days, d]))}, n))),
+    h('div', {class: 'fields'},
+      pick('Night light', r.night, [[null, 'Leave as it is'], [true, 'Dim the screens'], [false, 'End the night']], v => set('night', v)),
+      pick('Brightness of the photos', r.light, part('', r.light, [20, 40, 60, 80, 100]), v => set('light', v)),
+      pick('Volume of the music', r.volume, part('', r.volume, [0, 20, 40, 60, 80, 100]), v => set('volume', v)),
+      pick('Music', r.music, music, v => set('music', v))),
+    h('label', {class: 'tick'}, brief, h('span', {}, 'Show the overview of the day')));
+}
+function draw(s) {
+  const was = document.activeElement?.getAttribute('aria-label'), card = document.activeElement?.closest?.('section')?.id;
+  $('#all').replaceChildren(...Object.entries(s.routines).map(([id, r]) => one(id, r))); $('#words').textContent = s.words.join(' ');
+  if (was && card) $('#' + card)?.querySelector(`[aria-label="${CSS.escape(was)}"]`)?.focus();
+  $('#loud').hidden = !s.can_speak; $('#loud input').checked = s.aloud;
+}
+$('#loud input').onchange = act(e => post(api + 'set', {aloud: e.target.checked}).then(draw));
+const load = async () => { const {liked} = await get('/api/music/lists').catch(() => ({liked: []})); songs = [...(liked.some(t => !t.list) ? [['songs', 'All favourite songs']] : []), ...liked.map(t => [t.source + ' ' + t.id, t.title])]; draw(await get(api + 'state')); };
+listen({open: () => load().catch(e => toast(e.message))});
+</script></body></html>

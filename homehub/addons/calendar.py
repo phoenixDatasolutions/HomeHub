@@ -23,16 +23,21 @@ class Calendar(Addon):
     def changed(self):
         self.hub.emit("cards", {})
         self.hub.emit("today", {"today": self.hub.today()})
+        self.hub.emit("photos", {})                 # on a birthday, photos of that person come up more often
 
     def today(self):
-        return self.agenda.today()
+        wishes = {f"{name}'s {kind}": f"Happy {kind}, {name}" for name, kind in self.agenda.parties()}
+        return [wishes.get(t, t) for t in self.agenda.today()]
+
+    def celebrated(self):
+        return [name for name, _ in self.agenda.parties()]
 
     def trouble(self):
         a = self.agenda
         return next((f"{f['name']} does not answer" for f in a.data["feeds"] if f["id"] in a.wrong), "")
 
     def card(self):
-        special, coming = self.today(), self.agenda.next(6)
+        special, coming = self.agenda.today(), self.agenda.next(6)
         now = date.today()
 
         def when(e):
@@ -40,7 +45,7 @@ class Calendar(Addon):
             day = "Today" if n == 0 else "Tomorrow" if n == 1 else date.fromisoformat(e["day"]).strftime("%A") if n < 7 else date.fromisoformat(e["day"]).strftime("%d %b").lstrip("0")
             return day + (", " + e["time"] if e["time"] else "")
         rows = [{"text": e["title"], "value": when(e)} for e in coming if not (e["title"] in special and e["day"] == now.isoformat())]
-        return {"icon": "calendar", "value": " and ".join(special[:2]) or "Calendar", "text": "" if rows else "Nothing is planned", "rows": rows[:4]}
+        return {"icon": "calendar", "value": " and ".join(self.today()[:2]) or "Calendar", "text": "" if rows else "Nothing is planned", "rows": rows[:4]}
 
     @route("GET", "month")
     def month(self, req):

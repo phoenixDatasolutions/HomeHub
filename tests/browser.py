@@ -193,14 +193,16 @@ class Page:
                 return
         raise AssertionError(f"{what} always moves away")
 
-    def finger(self, dx):
-        """Like a finger that takes its time, so that the browser itself scrolls. `swipe` is too quick for that."""
-        x, y = self.width / 2 - dx / 2, self.height / 2
-        self.call("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}])
+    def finger(self, dx, quick=False):
+        """Like a finger that takes its time, so that the browser itself scrolls. `swipe` is too quick for that.
+        `quick` says when the finger was there, so that a slow computer does not make a slow swipe of it. Only for pages that do not scroll."""
+        x, y, began = self.width / 2 - dx / 2, self.height / 2, time.time()
+        when = lambda i: {"timestamp": began + i * .02} if quick else {}
+        self.call("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}], **when(0))
         for i in range(1, 13):
             time.sleep(.016)
-            self.call("Input.dispatchTouchEvent", type="touchMove", touchPoints=[{"x": x + dx * i / 12, "y": y}])
-        self.call("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
+            self.call("Input.dispatchTouchEvent", type="touchMove", touchPoints=[{"x": x + dx * i / 12, "y": y}], **when(i))
+        self.call("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[], **when(13))
 
     def swipe(self, dx, dy=0):
         x, y = self.width / 2, self.height / 2
@@ -222,14 +224,14 @@ class Page:
         return self.js("(e => { if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })(document.querySelector(%s))" % json.dumps(selector))
 
     def fits(self, *selectors):
-        """Everything is inside the screen, and nothing covers anything else. StandBy moves by a few pixels every minute to protect
+        """Everything is inside the screen, and nothing covers anything else. StandBy moves from side to side to protect
         the screen, so there it has to be true at both ends of that movement, and not only in the minute of this test."""
         if not self.js("typeof drift === 'function' && !!document.querySelector('#pages')"):
             return self.fits_now(*selectors)
         try:
-            for x, y in ((-5, -3), (5, 3)):
+            for x, y in ((-1, -1), (1, 1)):
                 self.js("""(t => (document.querySelector('#step') || document.head.appendChild(Object.assign(document.createElement('style'), {id: 'step'}))).textContent = t)
-                    ('#pages{transform:translate(%dpx,%dpx)!important;transition:none!important}')""" % (x, y))
+                    ('#pages{--dx:%d!important;--dy:%d!important}#pages *{transition:none!important}')""" % (x, y))
                 boxes = self.fits_now(*selectors)
         finally:
             self.js("document.querySelector('#step')?.remove()")
