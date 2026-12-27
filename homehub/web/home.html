@@ -101,9 +101,12 @@ const WARM = {night: [1, .72, .78], dawn: [1, .74, .5], dusk: [1, .6, .5]};
 let globe, facts = null, sun = null;
 function view(kind) {
   const photos = kind === 'photos'; document.body.classList.toggle('world', !photos); document.body.classList.toggle('photos', photos);
-  if (photos) { globe?.stop(); globe = null; return; }
+  if (photos) { globe?.stop(); globe = undefined; return; }
   keepLight(null); if (globe !== undefined) return;
-  const c = $('.view canvas'); c.hidden = false; globe = world(c, () => ({warm: WARM[sky()], sun})); if (!globe) c.hidden = true;
+  globe = null; setTimeout(() => {              // the controls come first: a slow phone needs a moment to draw the land
+    if (document.body.classList.contains('photos')) { globe = undefined; return; }
+    const c = $('.view canvas'); c.hidden = false; globe = world(c, () => ({warm: WARM[sky()], sun})); if (!globe) c.hidden = true;
+  }, 400);
   get('/api/frame').then(({photos}) => { const p = photos.filter(p => !p.video)[Math.random() * photos.length | 0] || photos.find(p => !p.video); if (p) $('.wall i').style.backgroundImage = `url("/photo/${p.id}?w=240")`; }).catch(() => {});
 }
 /* The cities stand where there is room for them. Their lines start at the house. */
