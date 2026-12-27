@@ -802,6 +802,15 @@ def test_the_earth_on_the_home_page(look, place):
         place.save_addon("clocks", settings={"cities": was})
 
 
+def test_the_controls_come_before_the_earth(look):
+    """The hub answers late. The earth must not start before the controls are there: on a slow phone it keeps the page busy for seconds."""
+    late = """const real = window.fetch; window.fetch = async (u, o) => { if (String(u.url || u).includes('/api/home')) await new Promise(r => setTimeout(r, 1500)); return real(u, o); };
+        const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { if (/webgl/.test(k)) window.first ??= document.querySelector('.tiles').hidden; return get.call(this, k, o); };"""
+    p = look("/", "hub phone", start=late)
+    p.until("window.first !== undefined")
+    assert p.js("window.first") is False
+
+
 def test_a_page_that_stays_open_lets_the_phone_rest(look):
     """No movement without an end: the browser would draw at the full rate of the display, all day, and the phone gets warm."""
     count = "let n = 0; const real = window.requestAnimationFrame; window.requestAnimationFrame = f => { window.asked = ++n; return real(f); };"
