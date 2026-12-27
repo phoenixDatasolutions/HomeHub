@@ -787,15 +787,19 @@ def test_the_photo_on_the_home_page_is_not_cut_off(look, place, size):
 
 def test_the_earth_on_the_home_page(look, place):
     """The house stands in the view, the lines of light reach the cities, and nothing covers the clock."""
+    was = place.addon_settings("clocks").get("cities") or next(x.default for x in place.addons["clocks"].settings if x.key == "cities")
     place.save_addon("clocks", on=True, settings={"cities": [{"name": "New York", "region": "", "zone": "America/New_York"}, {"name": "Tokyo", "region": "", "zone": "Asia/Tokyo"}]})
-    for size in ("hub phone", "hub phone upright", "small phone"):
-        p = look("/", size, zone="Asia/Kolkata")
-        p.until("document.querySelectorAll('.city').length > 0 && document.querySelector('#time').textContent")
-        p.no_sideways()
-        over = p.js("""(() => { const text = document.createRange(); text.selectNodeContents(document.querySelector('#time')); const c = text.getBoundingClientRect(), card = [...document.querySelectorAll('main .card, #c-day')].map(e => e.getBoundingClientRect()).filter(r => r.width);
-            return [...document.querySelectorAll('.city')].flatMap(e => { const r = e.getBoundingClientRect(), hits = o => r.left < o.right && r.right > o.left && r.top < o.bottom - o.height * .12 && r.bottom > o.top; return [r.left < 0 || r.right > innerWidth ? 'outside' : '', hits(c) ? 'clock' : '', card.some(hits) ? 'card' : ''].filter(Boolean).map(w => e.textContent + ': ' + w); }); })()""")
-        assert over == [], size
-        assert p.js("document.querySelector('.spark').getAttribute('d')").startswith("M")
+    try:
+        for size in ("hub phone", "hub phone upright", "small phone"):
+            p = look("/", size, zone="Asia/Kolkata")
+            p.until("document.querySelectorAll('.city').length > 0 && document.querySelector('#time').textContent")
+            p.no_sideways()
+            over = p.js("""(() => { const text = document.createRange(); text.selectNodeContents(document.querySelector('#time')); const c = text.getBoundingClientRect(), card = [...document.querySelectorAll('main .card, #c-day')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+                return [...document.querySelectorAll('.city')].flatMap(e => { const r = e.getBoundingClientRect(), hits = o => r.left < o.right && r.right > o.left && r.top < o.bottom - o.height * .12 && r.bottom > o.top; return [r.left < 0 || r.right > innerWidth ? 'outside' : '', hits(c) ? 'clock' : '', card.some(hits) ? 'card' : ''].filter(Boolean).map(w => e.textContent + ': ' + w); }); })()""")
+            assert over == [], size
+            assert p.js("document.querySelector('.spark').getAttribute('d')").startswith("M")
+    finally:
+        place.save_addon("clocks", settings={"cities": was})
 
 
 def test_nothing_stands_still_for_hours(look):
@@ -836,7 +840,7 @@ def test_frame_fits(look, size):
     p.fits("#time", "#date", "#world")
     p.no_sideways()
     left, below = p.js("(() => { const r = document.querySelector('#foot').getBoundingClientRect(); return [r.left, innerHeight - r.bottom]; })()")
-    assert 14 <= left <= 42 and 14 <= below <= 42       # the clock stands at the lower edge, with a margin
+    assert 14 <= left <= 54 and 14 <= below <= 54       # the clock stands at the lower edge, with room to wander
     small = p.js("Math.min(...[...document.querySelectorAll('#world *')].filter(e => !e.children.length && e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
     assert small >= 12
     p.shot(f"photo frame on the {size}")

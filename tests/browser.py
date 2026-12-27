@@ -145,7 +145,9 @@ class Page:
     def heard(self, event, p):
         if event == "Runtime.exceptionThrown":
             d = p["exceptionDetails"]
-            self.errors.append((d.get("exception") or {}).get("description", d["text"])[:300])
+            what = (d.get("exception") or {}).get("description", d["text"])[:300]
+            if "Transition was" not in what:                # the browser left out the fade between two pages: nobody misses it
+                self.errors.append(what)
         elif event == "Network.responseReceived" and p["response"]["status"] >= 400:
             self.errors.append(f"{p['response']['status']} {p['response']['url']}")
 
@@ -176,7 +178,7 @@ class Page:
     def click(self, what):
         """Click the visible element with this selector, or with this text or label, in the middle, as a finger would."""
         find = """(async w => { let e; try { e = [...document.querySelectorAll(w)] } catch { e = [] }
-            if (!e.length) e = [...document.querySelectorAll('button,a,label,[role=button],[role=tab]')].filter(x => x.textContent.trim() === w || x.getAttribute('aria-label') === w);
+            if (!e.some(x => x.getClientRects().length)) e = [...document.querySelectorAll('button,a,label,[role=button],[role=tab]')].filter(x => x.textContent.trim() === w || x.getAttribute('aria-label') === w);
             e = e.find(x => x.getClientRects().length && !x.disabled); if (!e) return null; e.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
             const was = e.getBoundingClientRect(); await new Promise(n => setTimeout(n, 60)); const r = e.getBoundingClientRect();
             if (!e.isConnected || Math.abs(was.x - r.x) > 1 || Math.abs(was.y - r.y) > 1) return null;      // it still moves, so look again

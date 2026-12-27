@@ -25,7 +25,7 @@ body.day[data-color]{--ink:#2a1206;--soft:#55300f;--a:#6d2408;--b:#8f3a10;--c:#4
 #black{position:fixed;inset:0;background:#000;z-index:40;opacity:0;pointer-events:none;transition:opacity 1.5s}.asleep #black{opacity:1;pointer-events:auto}
 /* numerals, drawn as strokes: they fill any box and keep an even weight */
 .g{display:block;height:100%;width:100%;overflow:visible}.g path{fill:none;stroke:currentColor;stroke-width:var(--pen);stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.face>*:not(.sky),.w>*,#over{translate:calc(var(--dx,0)*var(--gap)*.95) calc(var(--dy,0)*var(--gap)*.7);transition:translate 20s ease-in-out}
+.face>*:not(.sky),.w>*,#over{translate:calc(var(--dx,0)*var(--gap)*var(--far,.95)) calc(var(--dy,0)*var(--gap)*.7);transition:translate 20s ease-in-out}.w{--far:.75}
 .face{padding:var(--gap);display:grid;grid-template-rows:minmax(0,1fr) auto;gap:var(--gap)}
 .time{display:flex;min-height:0;justify-content:center;align-items:stretch}.time>*{flex:0 1 auto;min-width:0}
 .digital{--pen:min(8.6cqh,4.1cqw)}.digital .time{padding:calc(var(--pen)/2);gap:calc(var(--pen)*1.5);color:var(--a)}
