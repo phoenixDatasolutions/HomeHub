@@ -815,6 +815,23 @@ def test_a_page_that_stays_open_lets_the_phone_rest(look):
         assert p.js("window.asked || 0") - before <= 32, path
 
 
+@pytest.mark.parametrize("whole", [True, False])
+def test_cinema_moves_and_lets_the_phone_rest(look, place, whole):
+    was = place.hub_settings()
+    try:
+        place.save_hub_settings({"look": "cinema", "whole": whole, "seconds": 14})
+        p = look("/frame", "hub phone")
+        p.until("document.querySelector('.scene.cinema img')?.complete")
+        p.js("new Promise(r => setTimeout(r, 2600))")         # until the photo has faded in
+        assert p.js("document.getAnimations().filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty || a.effect.target.className)") == []
+        where = f"new DOMMatrix(getComputedStyle(document.querySelector('.scene.cinema .tile{'' if whole else ' img'}')).transform).a"
+        before = p.js(where)
+        p.js("new Promise(r => setTimeout(r, 1500))")
+        assert p.js(where) != before, "it still moves"
+    finally:
+        place.save_hub_settings({k: was[k] for k in ("look", "whole", "seconds")})
+
+
 def test_nothing_stands_still_for_hours(look):
     """Against burn-in: every minute the clock, the song and the menu go on, from side to side."""
     start = "window.setInterval = (f, ms, ...a) => { if (ms === 60000) (window.minutes ||= []).push(f); return 0; };"

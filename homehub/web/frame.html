@@ -15,7 +15,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 .gallery .tile img{transform-origin:50% 50%}.gallery .tile{box-shadow:inset 0 1px 0 #ffffff59,0 3vmin 7vmin #000a}
 .tile.alone img:first-child{filter:blur(40px) brightness(.55);transform:scale(1.2)}.tile.alone img:nth-child(2),.tile.alone video{object-fit:contain}.clip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(40px) brightness(.5);transform:scale(1.2)}.clip .tile video{opacity:1}.clip .fits video{object-fit:contain}
 .gallery{padding:4.6vmin;gap:3.2vmin;background:radial-gradient(90% 80% at 50% -10%,hsl(var(--tint) 46%),transparent 75%),linear-gradient(170deg,hsl(var(--tint) 24%),hsl(var(--tint) 7%))}.gallery .tile{border-radius:2vmin}
-.cinema .tile img{will-change:transform}
+.cinema .tile,.cinema .tile img{will-change:transform}
 .whole{justify-content:center;align-items:center}.back{position:absolute;inset:0;width:100%;height:100%;filter:blur(40px) brightness(.5);transform:scale(1.25)}
 .film .track{display:flex;gap:3px;height:100%;will-change:transform}.film .tile{flex:none;height:100%}
 #shade{background:linear-gradient(transparent 58%,#000a),linear-gradient(#0006,transparent 16%)}
@@ -216,6 +216,15 @@ function fit(el, got, k) {
   el.classList.add('whole');
   tiles.forEach((t, i) => { t.style.flex = `0 0 ${takes(got[i].p) * size}px`; t.style[wide() ? 'height' : 'width'] = size + 'px'; });
 }
+/* A slow movement in small steps. Left to the browser it is drawn at the full rate of the display, all day, and the phone gets warm. */
+function calm(a, step) {
+  a.pause(); const from = performance.now(), end = a.effect.getComputedTiming().endTime;
+  const timer = setInterval(() => {
+    const at = performance.now() - from;
+    if (a.playState !== 'paused' || at >= end || !a.effect.target.isConnected && at > 5000) return clearInterval(timer);
+    a.currentTime = at;
+  }, step);
+}
 async function show(view) {
   const me = ++turn, {g, k} = view;
   if (k === 'film') return film(g[0], me);
@@ -231,12 +240,12 @@ async function show(view) {
   const need = got.reduce((s, x) => s + takes(x.p), 0);
   if (whole()) { fit(el, got, k); el.lay = () => { el.classList.toggle('tall', !wide()); fit(el, got, k); }; }
   else if (got.length === 1 && k !== 'cinema' && need < room() * .6) { const t = el.firstChild; t.classList.add('alone'); t.prepend(got[0].im.cloneNode()); }
-  if (k === 'cinema' && whole()) el.querySelector('.tile').animate([{transform: 'scale(.93)'}, {transform: 'none'}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
+  if (k === 'cinema' && whole()) calm(el.querySelector('.tile').animate([{transform: 'scale(.93)'}, {transform: 'none'}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'}), 50);
   else if (k === 'cinema') {
     // One wide photo and a slow camera. The picture is as tall as its shape asks for, and glides from its lower part to where faces usually are.
     const im = got[0].im, tall = Math.max(innerWidth / got[0].p.ar, innerHeight * 1.05), spare = tall - innerHeight;
     Object.assign(im.style, {inset: '0 0 auto', width: '100%', height: tall + 'px'});
-    im.animate([{transform: `translate3d(0,${-spare * .75}px,0) scale(1.07)`}, {transform: `translate3d(0,${-spare * .25}px,0) scale(1)`}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
+    calm(im.animate([{transform: `translate3d(0,${-spare * .75}px,0) scale(1.07)`}, {transform: `translate3d(0,${-spare * .25}px,0) scale(1)`}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'}), 33);
   }
   if (k === 'gallery' && !still) [...el.querySelectorAll('.tile')].forEach((t, i) => t.animate([{rotate: `y ${i % 2 ? 7 : -7}deg`}, {rotate: `y ${i % 2 ? -3 : 3}deg`}], {duration: Math.min(seconds() + 3, 9) * 1000, easing: 'ease-out', fill: 'both'}));
   put(el);
