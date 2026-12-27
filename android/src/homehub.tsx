@@ -100,8 +100,8 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   if (state !== 'ready') {
     return (
-      <View style={[styles.wait, dark && styles.night]}>
-        <Text style={[styles.say, dark && styles.pale]}>{state === 'starting' ? 'Starting your hub' : state}</Text>
+      <View style={styles.wait}>
+        <Text style={styles.say}>{state === 'starting' ? 'Starting your hub' : state}</Text>
         {state !== 'starting' && (
           <TouchableOpacity accessibilityRole="button" style={styles.again} onPress={begin}>
             <Text style={styles.againWord}>Try again</Text>
@@ -151,10 +151,8 @@ const styles = StyleSheet.create({
   aside: { left: -340, top: 0 },
   inView: { right: 16, top: 16, borderRadius: 12 },
   film: { flex: 1, backgroundColor: '#000000' },
-  wait: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: '#E6EDF8' },
-  night: { backgroundColor: '#070B16' },
-  say: { fontSize: 21, textAlign: 'center', color: '#13203A' },
-  pale: { color: '#E9EFF9' },
+  wait: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: '#070B16' },
+  say: { fontSize: 21, textAlign: 'center', color: '#E9EFF9' },
   again: { marginTop: 24, borderRadius: 24, paddingVertical: 14, paddingHorizontal: 28, backgroundColor: '#1C5DD0' },
   againWord: { fontSize: 18, fontWeight: '600', color: '#FFFFFF' },
   sign: { position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 24, paddingVertical: 10, paddingLeft: 20, paddingRight: 10, backgroundColor: '#1C5DD0' },
