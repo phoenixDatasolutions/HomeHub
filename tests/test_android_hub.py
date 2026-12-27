@@ -456,7 +456,9 @@ def test_joining_on_the_page_of_the_phone(phone, main, browser, size):
         p.no_sideways()
         p.js("document.querySelector('#role').scrollIntoView()")
         p.shot(f"joining a main hub on the {size}")
+        java.asked.clear()
         p.click("Yes, join")
+        until(lambda: ("/app/role", {}) in java.asked)
         p.until("document.body.classList.contains('linked') && document.querySelector('#how').textContent.startsWith('Screen of')", 15)
         assert not p.js("[...document.querySelectorAll('main>.card')].some(c => c.offsetParent && !['role', 'device'].includes(c.id))"), "only what still works"
         p.go(f"http://127.0.0.1:{PORT}/a/thisphone").until("!document.querySelector('#joined').hidden")
@@ -482,7 +484,9 @@ def test_the_page_of_the_main_hub(phone, main, browser, size):
         p.no_sideways()
         p.shot(f"the code for a screen on the {size}")
         call("/api/addons/thisphone/link", {"address": main.address, "letters": p.js("document.querySelector('#letters').textContent")})
+        java.asked.clear()
         call("/api/addons/thisphone/link", {"join": True})
+        until(lambda: ("/app/role", {}) in java.asked)                  # both changes of the role tell the app, a moment later
         p.until("document.querySelector('#code').hidden && document.querySelector('[data-screen] .who p')?.textContent.includes('Battery 64%')")
         p.no_sideways()
         p.js("document.querySelector('[data-screen]').scrollIntoView()")
