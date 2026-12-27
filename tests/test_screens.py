@@ -833,6 +833,7 @@ def test_cinema_moves_and_lets_the_phone_rest(look, place, whole):
         p.until("document.querySelector('.scene.cinema img')?.complete")
         p.js("new Promise(r => setTimeout(r, 2600))")         # until the photo has faded in
         assert p.js("document.getAnimations().filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty || a.effect.target.className)") == []
+        assert p.js("[...document.querySelectorAll('.scene.cinema, .scene.cinema *')].filter(e => getComputedStyle(e).filter !== 'none').length") == 0, "a blur would be worked out again for every step"
         where = f"new DOMMatrix(getComputedStyle(document.querySelector('.scene.cinema .tile{'' if whole else ' img'}')).transform).a"
         before = p.js(where)
         p.js("new Promise(r => setTimeout(r, 1500))")
