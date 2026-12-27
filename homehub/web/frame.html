@@ -21,7 +21,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 #shade{background:linear-gradient(transparent 58%,#000a),linear-gradient(#0006,transparent 16%)}
 /* The clock and the song share the lower edge. When both do not fit next to each other, the song goes above the clock. */
 /* They glide from side to side all the time, a little further every minute, and change sides every 20 minutes. */
-#foot{position:absolute;inset:auto calc(var(--edge) + var(--way)*.6) calc(var(--edge) + var(--way)*.4);translate:calc(var(--dx)*var(--way)) calc(var(--dy)*var(--way)*.6);transition:translate 20s ease-in-out,opacity .8s;display:flex;flex-wrap:wrap-reverse;justify-content:space-between;align-items:flex-start;gap:14px 24px;pointer-events:none}.other #foot{flex-direction:row-reverse}#corner>*{pointer-events:auto}
+#foot{position:absolute;inset:auto calc(var(--edge) + var(--way)*.6) calc(var(--edge) + var(--way)*.4);translate:calc(var(--dx)*var(--way)) calc(var(--dy)*var(--way)*.6);transition:opacity .8s;display:flex;flex-wrap:wrap-reverse;justify-content:space-between;align-items:flex-start;gap:14px 24px;pointer-events:none}.other #foot{flex-direction:row-reverse}#corner>*{pointer-events:auto}
 #clock{max-width:100%;margin-bottom:-4px;color:var(--glow,#fff);text-shadow:0 1px 14px #0009;transition:color 2s}
 #here b{display:block;font-weight:200;font-size:clamp(58px,17vmin,190px);line-height:.95;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#here span{font-size:clamp(16px,3.2vmin,34px)}
 .other #clock{text-align:right}

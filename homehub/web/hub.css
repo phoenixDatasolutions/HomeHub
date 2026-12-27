@@ -27,7 +27,7 @@ a{color:inherit}main p a,.link{color:var(--lamp);text-underline-offset:3px}
 
 /* The menu floats at the bottom, where the thumb is. On a wide or a low screen it stands at the side. */
 .framed{padding-bottom:104px}
-.bar{position:fixed;z-index:20;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;width:min(440px,calc(100vw - 24px));padding:6px;border-radius:30px;background:var(--sheet);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:var(--float);view-transition-name:bar;translate:calc(var(--dx)*8px) calc(var(--dy)*6px);transition:translate 6s ease-in-out,opacity 2s}.idle .bar{opacity:.45}
+.bar{position:fixed;z-index:20;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;width:min(440px,calc(100vw - 24px));padding:6px;border-radius:30px;background:var(--sheet);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:var(--float);view-transition-name:bar;translate:calc(var(--dx)*8px) calc(var(--dy)*6px);transition:opacity 2s}.idle .bar{opacity:.45}
 .bar a{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:2px;padding:7px 2px 6px;border-radius:24px;color:var(--soft);font-size:12.5px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap}
 .bar .icon{width:24px;height:24px}.bar a:hover{color:var(--ink)}.bar a[aria-current]{background:var(--tone);color:var(--on-tone);box-shadow:var(--edge-light)}
 @media(min-width:900px),(min-width:560px) and (max-height:500px){.framed{padding:0 env(safe-area-inset-right) 0 calc(104px + env(safe-area-inset-left))}

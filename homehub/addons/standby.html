@@ -25,7 +25,7 @@ body.day[data-color]{--ink:#2a1206;--soft:#55300f;--a:#6d2408;--b:#8f3a10;--c:#4
 #black{position:fixed;inset:0;background:#000;z-index:40;opacity:0;pointer-events:none;transition:opacity 1.5s}.asleep #black{opacity:1;pointer-events:auto}
 /* numerals, drawn as strokes: they fill any box and keep an even weight */
 .g{display:block;height:100%;width:100%;overflow:visible}.g path{fill:none;stroke:currentColor;stroke-width:var(--pen);stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.face>*:not(.sky),.w>*,#over{translate:calc(var(--dx,0)*var(--gap)*var(--far,.95)) calc(var(--dy,0)*var(--gap)*.7);transition:translate 20s ease-in-out}.w{--far:.75}
+.face>*:not(.sky),.w>*,#over{translate:calc(var(--dx,0)*var(--gap)*var(--far,.95)) calc(var(--dy,0)*var(--gap)*.7)}.w{--far:.75}
 .face{padding:var(--gap);display:grid;grid-template-rows:minmax(0,1fr) auto;gap:var(--gap)}
 .time{display:flex;min-height:0;justify-content:center;align-items:stretch}.time>*{flex:0 1 auto;min-width:0}
 .digital{--pen:min(8.6cqh,4.1cqw)}.digital .time{padding:calc(var(--pen)/2);gap:calc(var(--pen)*1.5);color:var(--a)}
@@ -237,7 +237,7 @@ function dress(){
 }
 const asleep=()=>document.body.classList.contains('asleep'),wake=()=>{touched=Date.now();document.body.classList.remove('asleep')};
 function rest(){if(rising()){document.body.classList.remove('asleep');return}const quiet=L.sleep&&Date.now()-touched>L.sleep*60000&&(L.sleep_when==='always'||dark)&&!(S&&(S.call||S.timers.length&&L.page==='timers'))&&!$('#sheet').open;if(quiet)document.body.classList.add('asleep')}
-let went=0;const wave=(t,long)=>{t=(t/long+.25)%1;return (1-4*Math.abs(t-.5)).toFixed(3)},drift=()=>{const r=$('#pages').style;r.setProperty('--dx',wave(went,10));r.setProperty('--dy',wave(went,7));went++};       // from side to side, so that nothing burns into the screen
+let went=0;const wave=(t,long)=>{t=(t/long+.25)%1;return (1-4*Math.abs(t-.5)).toFixed(3)},drift=()=>{const r=$('#pages').style;r.setProperty('--dx',wave(went,10));r.setProperty('--dy',wave(went,7));went+=1/30};       // from side to side, so that nothing burns into the screen
 /* ---- moving between pages and faces ---- */
 const at=(e,x)=>Math.round(x?e.scrollLeft/e.clientWidth:e.scrollTop/e.clientHeight),PAGES=()=>[...$('#pages').children],stackOf=()=>PAGES()[at($('#pages'),true)]?.querySelector('.stack');
 function goTo(e,i,x,smooth){const o={behavior:smooth?'smooth':'instant'};o[x?'left':'top']=i*(x?e.clientWidth:e.clientHeight);e.scrollTo(o)}
@@ -288,7 +288,7 @@ async function load(){
   clearTimeout(load.t);load.t=setTimeout(load,missed>3?10000:asleep()?1000:3000)}
 const beat=()=>{tick();rest();photos();setTimeout(beat,1000-now()%1000+5)};
 if(API.startsWith('/api/addons')){const es=new EventSource('/api/events?kind=standby&name=StandBy&id=standby-'+encodeURIComponent(SCREEN));for(const k of['notice','timers','lists','screens','music'])es.addEventListener(k,()=>load());addEventListener('pagehide',()=>es.close())}
-addEventListener('resize',()=>{tick(true);show()});tick(true);show();beat();drift();setInterval(drift,60000);load();
+addEventListener('resize',()=>{tick(true);show()});tick(true);show();beat();drift();setInterval(drift,2000);load();
 if(parent!==window){parent.postMessage({hub:'ready'},'*');addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.hub){document.body.classList.toggle('corner',e.data.hub==='corner');first||(tick(true),show())}})}        // the hub phone shows this page on top of the music
 let lock;const stay=async()=>{try{lock=await navigator.wakeLock?.request('screen')}catch(e){}};stay();document.addEventListener('visibilitychange',()=>{if(!document.hidden){stay();load()}});
 </script></body></html>

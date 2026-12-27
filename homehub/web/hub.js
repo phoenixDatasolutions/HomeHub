@@ -165,11 +165,12 @@ export function cover(url) {
 /** What can be touched keeps one colour while a page is open: amber, or the strongest colour of the photo. */
 export function lamp(l = lastLight()) { const [c, a] = !l ? [.12, 66] : l.reduce((x, y) => y[0] > x[0] ? y : x), r = document.documentElement.style; r.setProperty('--hue', a); r.setProperty('--k', Math.max(.35, Math.min(1.3, c / .09)).toFixed(2)); }
 
-/** Nothing may stand on the same spot for hours, or it burns into an OLED screen. Every minute --dx and --dy go on, between -1 and 1, side to side more than up and down.
+/** Nothing may stand on the same spot for hours, or it burns into an OLED screen. Every two seconds --dx and --dy go on by about half a pixel, between -1 and 1, side to side more than up and down:
+    ten minutes to and fro. No transition for it: that would draw at the full rate of the display for as long as it takes.
     A page says how far that is: translate: calc(var(--dx) * 20px) calc(var(--dy) * 12px). It starts in the middle. */
 export function roam(root = document.documentElement) {
   let n = 0; const wave = (t, long) => { t = (t / long + .25) % 1; return +(1 - 4 * Math.abs(t - .5)).toFixed(3); };
-  return setInterval(() => { n++; root.style.setProperty('--dx', wave(n, 10)); root.style.setProperty('--dy', wave(n, 7)); }, 60000);
+  return setInterval(() => { n += 1 / 30; root.style.setProperty('--dx', wave(n, 10)); root.style.setProperty('--dy', wave(n, 7)); }, 2000);
 }
 
 /** A tile gives way where the finger presses it, like a pane that hangs in the air. */

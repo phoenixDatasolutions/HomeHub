@@ -843,14 +843,16 @@ def test_cinema_moves_and_lets_the_phone_rest(look, place, whole):
 
 
 def test_nothing_stands_still_for_hours(look):
-    """Against burn-in: every minute the clock, the song and the menu go on, from side to side."""
-    start = "window.setInterval = (f, ms, ...a) => { if (ms === 60000) (window.minutes ||= []).push(f); return 0; };"
+    """Against burn-in: the clock, the song and the menu go on all the time, from side to side, in steps too small to see."""
+    start = "window.setInterval = (f, ms, ...a) => { if (String(f).includes('--dx')) (window.steps ||= []).push(f); return 0; };"
     for path, what in (("/frame", "#foot"), ("/", ".bar"), ("/a/standby?screen=test", "#pages .time")):
         p = look(path, "hub phone", start=start)
-        p.until(f"window.minutes?.length && document.querySelector('{what}')")
+        p.until(f"window.steps?.length && document.querySelector('{what}')")
         p.js("document.head.append(Object.assign(document.createElement('style'), {textContent: '*{transition:none!important;animation:none!important}'})); 1")
-        ways = p.js("[...Array(20)].map(() => { minutes.forEach(f => { try { f(); } catch {} }); return document.querySelector('%s').getBoundingClientRect().left; })" % what)
-        assert max(ways) - min(ways) >= 12, (path, ways)
+        assert p.js("document.getAnimations().filter(a => a.transitionProperty === 'translate').length") == 0
+        ways = p.js("[...Array(600)].map(() => { steps.forEach(f => f()); return document.querySelector('%s').getBoundingClientRect().left; })" % what)      # 20 minutes
+        assert max(ways) - min(ways) >= 12, path
+        assert max(abs(a - b) for a, b in zip(ways, ways[1:])) < 1.1, path
 
 
 def test_settings_save_themselves(look, place):
