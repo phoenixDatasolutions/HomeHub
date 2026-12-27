@@ -15,14 +15,14 @@
 /* Your home, seen from above: a small house of glass. Its large window shows one of your photos, and lines of light go to the cities of your world clock. */
 #home{position:absolute;left:57%;top:65%;width:0;height:0;perspective:760px;pointer-events:none}
 #home:before{content:"";position:absolute;left:-190px;top:-62px;width:380px;height:170px;border-radius:50%;background:radial-gradient(closest-side,#ffb45e8c,#ff9a3d38 45%,transparent)}
-.house{--w:104px;--d:74px;--h:52px;position:absolute;left:0;top:0;transform-style:preserve-3d;animation:look 26s ease-in-out infinite alternate}@keyframes look{from{transform:rotateX(-24deg) rotateY(-44deg)}to{transform:rotateX(-24deg) rotateY(34deg)}}
+.house{--w:104px;--d:74px;--h:52px;position:absolute;left:0;top:0;transform-style:preserve-3d;transform:rotateX(-24deg) rotateY(-32deg);will-change:transform}
 .house b{position:absolute;left:50%;top:50%;display:block;backface-visibility:visible;border:1px solid #ffffff52}
 .wall{width:var(--w);height:var(--h);margin:calc(var(--h)/-2) calc(var(--w)/-2);background:linear-gradient(#26305ce6,#141a38e6);transform:rotateY(var(--y,0deg)) translateZ(calc(var(--d)/2))}
 .wall.end{width:var(--d);margin-left:calc(var(--d)/-2);margin-right:calc(var(--d)/-2);transform:rotateY(var(--y)) translateZ(calc(var(--w)/2))}
 .wall i{position:absolute;inset:9px 10px;border-radius:3px;background:linear-gradient(160deg,#fff1cf,#ffb650 70%) center/cover;box-shadow:0 0 18px #ffae4ab3}.wall.back i{inset:14px 56px 14px 14px}.wall.end i{inset:12px 22px 0;border-radius:3px 3px 0 0}
 .house .gable{border:0;width:var(--d);height:32px;margin:calc(var(--h)/-2 - 32px) calc(var(--d)/-2);background:linear-gradient(#3a4680,#26305c);clip-path:polygon(50% 0,100% 100%,0 100%);transform:rotateY(var(--y)) translateZ(calc(var(--w)/2))}
 .roof{width:calc(var(--w) + 12px);height:52px;margin:calc(var(--h)/-2 - 32px) calc(var(--w)/-2 - 6px);transform-origin:50% 0;background:linear-gradient(120deg,#ffffff59,#ffffff14 34%,#ffffff26 60%,#ffffff0a),linear-gradient(#5160a6f2,#2b3569f2);transform:rotateY(var(--y,0deg)) rotateX(49.200deg)}
-.ways{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.ways path{fill:none;stroke:url(#ray);stroke-width:2;stroke-linecap:round}.ways .spark{stroke:#fff6e4;stroke-width:3;stroke-dasharray:3 97;animation:go 5s linear infinite}@keyframes go{from{stroke-dashoffset:3}to{stroke-dashoffset:-97}}.idle :is(.house,.spark){animation-play-state:paused}
+.ways{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.ways path{fill:none;stroke:url(#ray);stroke-width:2;stroke-linecap:round}.ways .spark{stroke:#fff6e4;stroke-width:3;stroke-dasharray:3 97}
 .city{position:absolute;translate:calc(-50% + var(--s,0px)) -34px;padding:4px 12px;border-radius:14px;background:#0b1222b3;box-shadow:inset 0 0 0 1px #ffffff1f;font-size:var(--t4);white-space:nowrap}.city:after{content:"";position:absolute;left:calc(50% - var(--s,0px));bottom:-13px;width:9px;height:9px;translate:-50% 0;border-radius:50%;background:#ffc981;box-shadow:0 0 0 4px #ffc98140,0 0 16px #ffb14f}.city b{font-weight:600}
 .photos :is(canvas,#home,.ways,.city),.world .pane{display:none}.world .view:after{background:linear-gradient(#050a1859,transparent 40%)}
 a.see{position:absolute;inset:0 calc(50% - 50vw) 72px}
@@ -35,7 +35,8 @@ a.see{position:absolute;inset:0 calc(50% - 50vw) 72px}
 #home{animation:rise 1.5s cubic-bezier(.16,1,.3,1) both}@keyframes rise{from{opacity:0;transform:translateY(64px) scale(.35)}}
 .fresh :is(.tiles>*,.part){animation:land .7s ease-out both;animation-delay:calc(var(--n,0)*55ms)}@keyframes land{from{opacity:0}}
 .fresh .tiles>:nth-child(2){--n:1}.fresh .tiles>:nth-child(3){--n:2}.fresh .tiles>:nth-child(n+4){--n:3}.fresh .part{--n:4}
-#c-day,#c-music{-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
+/* No blur over the moving view: it would be worked out again for every picture. */
+#c-day{background:linear-gradient(165deg,#ffffff21,#ffffff0d 45%,#ffffff08),#0b1222d1}.world :is(.bar,.pill,#out){-webkit-backdrop-filter:none;backdrop-filter:none}.world .bar{background:#0b1222fa}.world :is(.pill,#out){background:#0b1222a6}
 /* The way of the sun over the day, and of the moon over the night. */
 #c-day{grid-column:1/-1;position:relative;padding:16px 20px 18px;border-radius:28px;background:var(--raised);box-shadow:var(--lift);font-variant-numeric:tabular-nums}
 .arc{display:block;width:100%;max-height:150px;overflow:visible}.arc path{fill:none;stroke:var(--rim);stroke-width:2;stroke-dasharray:.6 1.8;stroke-linecap:round}.arc .past{stroke:var(--lamp);stroke-width:3.500;stroke-dasharray:var(--p) 100}.arc circle{fill:var(--lamp)}.arc .halo{opacity:.22}
@@ -54,7 +55,7 @@ a.see{position:absolute;inset:0 calc(50% - 50vw) 72px}
 /* On its side the window is the left of the screen and stays, and the panes pass on the right. */
 @media(min-width:720px) and (orientation:landscape){.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:0 24px;max-width:1500px;padding-top:16px}
   .window{position:sticky;top:16px;height:calc(100vh - 32px);min-height:0;margin:0}.view{position:fixed;inset:0 34% 0 0;-webkit-mask:linear-gradient(90deg,#000 58%,transparent);mask:linear-gradient(90deg,#000 58%,transparent)}.see{inset:60px 0 0}.top{inset:0 0 auto}.now{top:64px}#c-day,#c-music{-webkit-backdrop-filter:none;backdrop-filter:none}#home{left:64%;top:76%}}
-@media(prefers-reduced-motion:reduce){.pane{transform:none}.view,.far,.house,.spark{animation:none}.house{transform:rotateX(-24deg) rotateY(-32deg)}}
+@media(prefers-reduced-motion:reduce){.pane{transform:none}.view,.far{animation:none}}
 </style></head><body class="fresh world">
 <div class="split"><div class="window"><div class="view"><div class="far"><div class="earth"></div><canvas hidden></canvas><div class="pane"><img alt=""><img alt=""></div><div class="pane"><img alt=""><img alt=""></div><svg class="ways" aria-hidden="true"><defs><linearGradient id="ray" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb14f"/><stop offset="1" stop-color="#ffe3b8" stop-opacity=".55"/></linearGradient></defs><g></g></svg><div id="cities"></div><div id="home" aria-hidden="true"><div class="house"><b class="wall"><i></i></b><b class="wall back" style="--y:180deg"><i></i></b><b class="wall end" style="--y:90deg"><i></i></b><b class="wall end" style="--y:-90deg"></b><b class="gable" style="--y:90deg"></b><b class="gable" style="--y:-90deg"></b><b class="roof"></b><b class="roof" style="--y:180deg"></b></div></div></div></div><a class="see" href="/frame" aria-label="Open the photo frame"></a><header class="top"><div class="pill"><i></i><h1 id="house"></h1></div><a id="out" hidden></a></header><div class="now"><span id="date"></span><b id="time"></b><span id="sky" hidden></span></div></div><div><section class="tiles" hidden aria-label="Controls"><div id="c-day" hidden></div><div id="c-music"></div><div id="c-photos"></div><div id="c-phone"></div><div id="c-camera" hidden></div><div id="c-timers"></div></section><div id="parts"></div></div></div>
 <script src="/web/controls.js" onerror="setTimeout(() => location.reload(), 3000)"></script><script type="module">
@@ -99,13 +100,18 @@ setTimeout(() => document.body.classList.remove('fresh'), 1300);
 /* ---- the view: the earth, or the photos ---- */
 const WARM = {night: [1, .72, .78], dawn: [1, .74, .5], dusk: [1, .6, .5]};
 let globe, facts = null, sun = null;
+/* The house turns to and fro, and a spark runs along each line, in the rhythm of the earth. */
+function move(now) {
+  $('.house').style.transform = `rotateX(-24deg) rotateY(${(-5 - 39 * Math.cos(now / 26000 * Math.PI)).toFixed(2)}deg)`;
+  document.querySelectorAll('.spark').forEach((p, i) => p.setAttribute('stroke-dashoffset', (3 - (now / 50 + i * 46) % 100).toFixed(1)));
+}
 function view(kind) {
   const photos = kind === 'photos'; document.body.classList.toggle('world', !photos); document.body.classList.toggle('photos', photos);
   if (photos) { globe?.stop(); globe = undefined; return; }
   keepLight(null); if (globe !== undefined) return;
   globe = null; setTimeout(() => {              // the controls come first: a slow phone needs a moment to draw the land
     if (document.body.classList.contains('photos')) { globe = undefined; return; }
-    const c = $('.view canvas'); c.hidden = false; globe = world(c, () => ({warm: WARM[sky()], sun})); if (!globe) c.hidden = true;
+    const c = $('.view canvas'); c.hidden = false; globe = world(c, () => ({warm: WARM[sky()], sun}), move); if (!globe) c.hidden = true;
   }, 400);
   get('/api/frame').then(({photos}) => { const p = photos.filter(p => !p.video)[Math.random() * photos.length | 0] || photos.find(p => !p.video); if (p) $('.wall i').style.backgroundImage = `url("/photo/${p.id}?w=240")`; }).catch(() => {});
 }
@@ -115,7 +121,7 @@ function cities() {
   const box = $('.far'), w = box.clientWidth, y = box.clientHeight, list = (C.find(c => c.id === 'clocks')?.rows || []).filter(r => there(r.zone)?.ahead).slice(0, SPOTS().length), home = $('#home'), from = [home.offsetLeft, home.offsetTop + 8], NS = 'http://www.w3.org/2000/svg';
   const key = JSON.stringify([w, y, from, list.map(r => [r.text, there(r.zone).time])]); if (cities.was === key || !w) return; cities.was = key;
   const ray = $('#ray'); ray.setAttribute('y1', from[1]); ray.setAttribute('y2', y * .5);
-  $('.ways g').replaceChildren(...list.flatMap((r, i) => { const [a, b, up] = SPOTS()[i], x = a * w, at = b * y; return ['', 'spark'].map(c => { const p = document.createElementNS(NS, 'path'); if (c) { p.setAttribute('class', c); p.setAttribute('pathLength', 100); p.style.animationDelay = -i * 2.3 + 's'; } p.setAttribute('d', `M${from[0]} ${from[1]}Q${(from[0] * .55 + x * .45).toFixed(0)} ${(at - (from[1] - at) * up).toFixed(0)} ${x.toFixed(0)} ${at.toFixed(0)}`); return p; }); }));
+  $('.ways g').replaceChildren(...list.flatMap((r, i) => { const [a, b, up] = SPOTS()[i], x = a * w, at = b * y; return ['', 'spark'].map(c => { const p = document.createElementNS(NS, 'path'); if (c) { p.setAttribute('class', c); p.setAttribute('pathLength', 100); } p.setAttribute('d', `M${from[0]} ${from[1]}Q${(from[0] * .55 + x * .45).toFixed(0)} ${(at - (from[1] - at) * up).toFixed(0)} ${x.toFixed(0)} ${at.toFixed(0)}`); return p; }); }));
   $('#cities').replaceChildren(...list.map((r, i) => { const e = h('div', {class: 'city'}, r.text + ' ', h('b', {}, there(r.zone).time)); e.style.left = SPOTS()[i][0] * 100 + '%'; e.style.top = SPOTS()[i][1] * 100 + '%'; return e; }));
   for (const e of $('#cities').children) { const at = parseFloat(e.style.left) / 100 * w, half = e.offsetWidth / 2 + 6 + w * .05; e.style.setProperty('--s', Math.max(half - at, Math.min(0, w - half - at)) + 'px'); }        // a long name moves in from the edge, also when the view is at its nearest
 }

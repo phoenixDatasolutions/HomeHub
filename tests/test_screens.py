@@ -802,6 +802,19 @@ def test_the_earth_on_the_home_page(look, place):
         place.save_addon("clocks", settings={"cities": was})
 
 
+def test_a_page_that_stays_open_lets_the_phone_rest(look):
+    """No movement without an end: the browser would draw at the full rate of the display, all day, and the phone gets warm."""
+    count = "let n = 0; const real = window.requestAnimationFrame; window.requestAnimationFrame = f => { window.asked = ++n; return real(f); };"
+    for path in ("/", "/music", "/frame", "/a/standby?screen=test"):
+        p = look(path, "hub phone", start=count)
+        p.until("document.readyState === 'complete'")
+        p.js("new Promise(r => setTimeout(r, 1500))")
+        assert p.js("document.getAnimations().filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).map(a => a.animationName || a.id)") == [], path
+        before = p.js("window.asked || 0")
+        p.js("new Promise(r => setTimeout(r, 1000))")
+        assert p.js("window.asked || 0") - before <= 32, path
+
+
 def test_nothing_stands_still_for_hours(look):
     """Against burn-in: every minute the clock, the song and the menu go on, from side to side."""
     start = "window.setInterval = (f, ms, ...a) => { if (ms === 60000) (window.minutes ||= []).push(f); return 0; };"

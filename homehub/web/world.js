@@ -32,8 +32,8 @@ else{float up=clamp(v.y,-1.,1.);vec3 high=vec3(.018,.026,.085),low=vec3(.10,.13,
 if(sun<2.){float line=abs(over);o+=vec3(1.,.8,.6)*(exp(-line*150.-far*far*26.)*.9+exp(-(far*far*130.+over*over*5200.))*1.3+exp(-sqrt(far*far+over*over*9.)*11.)*.42);}
 o+=(hash(gl_FragCoord.xy)-.5)/170.;gl_FragColor=vec4(o,1);}`;
 
-/** Draws into the canvas until stop() is called. `mood` gives {warm: [r, g, b], sun: from 0 to 1, or null at night}. Gives null where the device cannot do it. */
-export function world(canvas, mood) {
+/** Draws into the canvas until stop() is called. `mood` gives {warm: [r, g, b], sun: from 0 to 1, or null at night}. `move(now)` is called with each picture, for what moves along with it. Gives null where the device cannot do it. */
+export function world(canvas, mood, move) {
   const gl = canvas.getContext('webgl', {alpha: false, antialias: false, depth: false, powerPreference: 'low-power'}); if (!gl) return null;
   const program = f => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, CORNERS], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); } gl.linkProgram(p); return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null; };
   const land = program(LAND), ball = program(BALL); if (!land || !ball) return null;
@@ -55,11 +55,12 @@ export function world(canvas, mood) {
     if (frames++ < 6) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); if (frames > 2) slow += performance.now() - began; }
   }
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  /* 24 pictures a second while somebody is there, 2 when nobody has touched the page for a while. A device that needs too long for one keeps a still picture. */
+  /* About 24 pictures a second while somebody is there, one when nobody has touched the page for a while. A device that needs too long for one keeps a still picture.
+     A timer asks for each picture: a phone that is asked at every beat of its display never comes to rest. */
   function step(now) {
-    if (!on) return; requestAnimationFrame(step);
-    if (!seen || document.hidden || now - last < (document.body.classList.contains('idle') ? 500 : 41) || frames >= 6 && (still || slow / 4 > 28) && now - last < 60000) return;
-    last = now; draw(now);
+    if (!on) return; const idle = document.body.classList.contains('idle'); setTimeout(requestAnimationFrame, idle ? 1000 : 36, step);
+    if (!seen || document.hidden || frames >= 6 && (still || slow / 4 > 28) && now - last < 60000) return;
+    last = now; draw(now); if (!idle && !still) move?.(now);
   }
   const eye = new IntersectionObserver(x => { seen = x.at(-1).isIntersecting; }); eye.observe(canvas);
   canvas.addEventListener('webglcontextlost', () => { on = false; canvas.hidden = true; });

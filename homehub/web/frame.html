@@ -11,7 +11,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh;user-select:none;-
 .tile span{position:absolute;left:14px;top:12px;font-size:clamp(13px,1.9vmin,20px);text-shadow:0 1px 3px #000c,0 0 12px #000a}
 .tile span b{display:block;font-weight:600;font-size:1.5em;line-height:1.2;color:var(--glow,#fff)}
 .wall .tile,.gallery .tile{animation:rise 1.9s cubic-bezier(.16,.9,.25,1) both}.scene{perspective:1400px}@keyframes rise{from{opacity:0;transform:translateZ(-340px) rotateY(24deg)}}.tall .tile{animation-name:tip}@keyframes tip{from{opacity:0;transform:translateZ(-340px) rotateX(-20deg)}}
-/* The gallery hangs in the room: its pictures turn very slowly in the light. */
+/* The gallery hangs in the room: its pictures turn slowly in the light, and then hang still. */
 .gallery .tile img{transform-origin:50% 50%}.gallery .tile{box-shadow:inset 0 1px 0 #ffffff59,0 3vmin 7vmin #000a}
 .tile.alone img:first-child{filter:blur(40px) brightness(.55);transform:scale(1.2)}.tile.alone img:nth-child(2),.tile.alone video{object-fit:contain}.clip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(40px) brightness(.5);transform:scale(1.2)}.clip .tile video{opacity:1}.clip .fits video{object-fit:contain}
 .gallery{padding:4.6vmin;gap:3.2vmin;background:radial-gradient(90% 80% at 50% -10%,hsl(var(--tint) 46%),transparent 75%),linear-gradient(170deg,hsl(var(--tint) 24%),hsl(var(--tint) 7%))}.gallery .tile{border-radius:2vmin}
@@ -238,7 +238,7 @@ async function show(view) {
     Object.assign(im.style, {inset: '0 0 auto', width: '100%', height: tall + 'px'});
     im.animate([{transform: `translate3d(0,${-spare * .75}px,0) scale(1.07)`}, {transform: `translate3d(0,${-spare * .25}px,0) scale(1)`}], {duration: (Math.max(seconds(), 14) + 3) * 1000, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both'});
   }
-  if (k === 'gallery' && !still) [...el.querySelectorAll('.tile')].forEach((t, i) => t.animate([{rotate: `y ${i % 2 ? 7 : -7}deg`}, {rotate: `y ${i % 2 ? -3 : 3}deg`}], {duration: (seconds() + 3) * 1000, easing: 'ease-in-out', fill: 'both'}));
+  if (k === 'gallery' && !still) [...el.querySelectorAll('.tile')].forEach((t, i) => t.animate([{rotate: `y ${i % 2 ? 7 : -7}deg`}, {rotate: `y ${i % 2 ? -3 : 3}deg`}], {duration: Math.min(seconds() + 3, 9) * 1000, easing: 'ease-out', fill: 'both'}));
   put(el);
   plan();
 }
