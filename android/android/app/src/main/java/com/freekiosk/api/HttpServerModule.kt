@@ -214,9 +214,9 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                 sendEvent("onCameraStreamMotion", Arguments.createMap())
             }
 
-            // Home Hub: never open to the network without a key
-            val key = if (apiKey.isNullOrEmpty()) null else apiKey
-            val host = if (key == null) "127.0.0.1" else io.github.phoenixdatasolutions.homehub.Device.door(reactContext.applicationContext)
+            // Home Hub: never without a key, not even for the other apps on this device
+            val key = io.github.phoenixdatasolutions.homehub.Device.key(reactContext.applicationContext, apiKey)
+            val host = io.github.phoenixdatasolutions.homehub.Device.door(reactContext.applicationContext)
             server = KioskHttpServer(
                 host = host,
                 port = port,

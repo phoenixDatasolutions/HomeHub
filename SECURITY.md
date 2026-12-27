@@ -11,6 +11,8 @@ What is in place:
 - **Only the files it should serve.** Pages, photos and music are looked up by id; paths from a request are never used to open a file outside the web folders.
 - **Your own files are only read.** The hub can remove photos that were added through the hub, nothing else.
 - **Uploaded photos lose their GPS position**, are decoded and saved again, and have a size limit.
+- **Screens of another hub are linked with a key.** The code for it shows only on the main hub's own device, works once and for ten minutes, and after ten wrong tries in a minute the hub waits. Every message between the two is signed for that one device, and an old message sent again is refused. A screen does only what is on its own short list: brightness, volume, screen on or off, which page of the hub it shows, a sentence to say, a sound to find it. Remove it on the main hub, and its key is worthless at once. The key is in no backup.
+- **These messages are signed, not encrypted**, like the pages of the hub themselves. Somebody in your network could read them, for example the battery level or a sentence to say, but not change them. Keys and settings are never sent.
 - **Few dependencies:** Python's standard library, Pillow for photos and segno for the code with the address.
 
 Add-ons are programs. One in `data/addons` can do everything your user account can do, so only use add-ons you have read or trust. They can only be put there on the computer itself, never through the web pages.

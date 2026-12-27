@@ -49,6 +49,9 @@ public class Device {
     /** The address FreeKiosk's REST API listens at: only this device, or the home network too. */
     public static String door(Context c) { return get(c).open() ? "0.0.0.0" : "127.0.0.1"; }
 
+    /** FreeKiosk's REST API never runs without a key: other apps on this device could use it too. */
+    public static String key(Context c, String chosen) { return chosen == null || chosen.isEmpty() ? get(c).key() : chosen; }
+
     /** Home Assistant takes a photo with the camera of this device: say so on the screen, when Home Hub is open there. */
     public static void photoSign() {
         try {
@@ -82,6 +85,10 @@ public class Device {
                     break;
                 case "/app/battery": screen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))); break;
                 case "/app/home": home(b.getBoolean("on")); break;
+                case "/app/scan": HubModule.tell("scan", true); break;
+                case "/app/role": HubModule.tell("role", true); break;
+                case "/app/page": HubModule.tell("page", true); break;
+                case "/app/main": HubModule.tell("main", b.getString("text").isEmpty(), b.getString("text")); break;
                 case "/app/camera": HubModule.tell("camera", b.getBoolean("on")); break;
                 case "/app/install": Installer.install(c, new File(b.getString("path"))); break;
                 case "/app/settings": HubModule.tell("settings", true, b.getString("group")); break;

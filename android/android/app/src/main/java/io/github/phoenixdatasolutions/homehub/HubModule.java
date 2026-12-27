@@ -31,6 +31,8 @@ public class HubModule extends ReactContextBaseJavaModule {
                 WritableMap m = Arguments.createMap();
                 m.putString("url", "http://127.0.0.1:" + HubService.PORT);
                 m.putString("start", Python.getInstance().getModule("phonehub").callAttr("first_page").toString());
+                m.putString("main", Python.getInstance().getModule("phonehub").callAttr("main_hub").toString());
+                m.putString("trouble", Python.getInstance().getModule("phonehub").callAttr("trouble").toString());
                 m.putInt("port", Device.get(getReactApplicationContext()).port());
                 m.putString("key", Device.get(getReactApplicationContext()).key());
                 SharedPreferences old = getReactApplicationContext().getSharedPreferences("screen", 0);        // where 1.1.0 kept the brightness
@@ -47,6 +49,20 @@ public class HubModule extends ReactContextBaseJavaModule {
 
     /** The Stop on the sign of the camera. */
     @ReactMethod public void cameraOff() { new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("camera_off")).start(); }
+
+    /** The code of a main hub, read by the scanner. The page of this device then asks the person. */
+    @ReactMethod public void scanned(String code) { new Thread(() -> Python.getInstance().getModule("phonehub").callAttr("scanned", code)).start(); }
+
+    /** The page of this device, also while it shows another hub. */
+    @ReactMethod public void thisDevice() {
+        new Thread(() -> {
+            try {
+                Python.getInstance().getModule("phonehub").callAttr("own_page");
+            } catch (Exception e) {
+                android.util.Log.w(HubService.TAG, "The page of this device does not open", e);
+            }
+        }).start();
+    }
 
     /** Whether other devices reach FreeKiosk's REST API, for Home Assistant. Closed until somebody opens it on this device. */
     @ReactMethod public void door(Promise answer) {

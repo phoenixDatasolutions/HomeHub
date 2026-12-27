@@ -36,6 +36,7 @@ class Request:
     def __init__(self, handler, path, query):
         self._handler, self.path, self.query = handler, path, query
         self.method, self.headers, self.client = handler.command, handler.headers, handler.client_address[0]
+        self.port, self.left, self.here = handler.server.server_address[1], handler.left, "%s:%s" % handler.connection.getsockname()[:2]       # here: the address it came in at
 
     @property
     def length(self):
@@ -226,6 +227,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def find(self, req):
         hub, p = self.hub, req.path
+        if hub.only is not None and not re.match(r"/web/|/(a|api/addons)/(%s)(/|$)" % "|".join(hub.only), p):
+            if p in PAGES:
+                return Response(b"", "text/html", 302, headers={"Location": "/a/" + min(hub.only)})
+            raise HubError("This device is a screen of another hub", 409)
         if req.method == "POST":
             # Other web sites cannot send this header, so they cannot press buttons in the hub.
             if self.headers.get("X-Hub") != "1":

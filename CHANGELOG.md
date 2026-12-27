@@ -2,6 +2,14 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on a branch of its own and comes to `main` with each version. A short description of each version is in the [README](README.md#versions).
 
+## 1.3.0, in preparation
+
+### Added
+
+- **Several phones and tablets, one hub.** A phone or tablet with the Android app can become a screen of another Home Hub: on the main hub open Screens, press "Add a screen", and scan the code with the other device. The page Screens then shows its battery and controls its brightness, volume and what it shows. The photos, lists and settings of the device itself stay, and on its page "This phone" it becomes its own hub again. Before it joins, it says which alarms, timers and routines rest in that time.
+- The screen finds the main hub again by itself when the router has given that one another address.
+- The functions of the device can no longer be used by other apps on it, also when no key is set.
+
 ## 1.2.0, in preparation
 
 ### Added

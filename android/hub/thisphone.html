@@ -10,6 +10,8 @@
 #url{font-size:17px}
 .cover{display:grid;place-content:center;justify-items:center;width:100%;max-width:230px;aspect-ratio:1;border-radius:20px;padding:14px;text-align:center}
 #wifi{display:grid;gap:12px;margin:14px 0}#wifi[hidden]{display:none}
+#role form{display:grid;gap:12px;margin-top:14px}#role [hidden]{display:none}#role .line{margin-top:14px}
+.linked main>:not(#hello):not(#role):not(#device):not(.by){display:none}
 </style></head><body><main>
 <h1 id="hello">Your hub is ready</h1>
 <p class="soft" id="about">This phone runs it and shows it. Nothing leaves the phone.</p>
@@ -35,7 +37,8 @@
   <p class="soft">The password stays on this phone. Whoever scans the code can join your Wi-Fi.</p>
 </form>
 <p class="soft">Scan with the camera of the other device, or type the whole address, also the number at the end. Everybody on this Wi-Fi can then see the photos and use the controls, so switch it on only at home.</p></div>
-<p class="soft" id="offline" hidden>This phone is not on a Wi-Fi network.</p></section>
+<p class="soft" id="offline" hidden>This phone is not on a Wi-Fi network.</p>
+<p id="screens" hidden><a class="button" href="/a/screens">Add a phone or tablet as a screen</a></p></section>
 <section class="card"><h2>Always on</h2>
 <label><span>When the app opens, show</span><select id="start"><option value="welcome">This page</option><option value="frame">Photo frame</option><option value="standby">StandBy</option><option value="home">Home page</option></select></label>
 <label class="tick" style="margin-top:10px"><input type="checkbox" id="boot"><span>Start the hub again after the phone restarts<small>If this phone has a PIN, the hub starts after you have unlocked it once. Until then no alarm rings.</small></span></label>
@@ -45,12 +48,24 @@
 <label class="tick"><input type="checkbox" id="camera"><span>Let the other devices look through this camera<small>Off until you switch it on here. While somebody looks, this device shows a sign with Stop. No picture is kept.</small></span></label>
 <p class="soft" id="blind" hidden>Android does not let Home Hub use the camera yet. Allow it in the Android settings of this app.</p>
 </section>
+<section class="card" id="role" hidden>
+<div id="alone"><h2>Show another hub here</h2><p class="soft">Is there a Home Hub on another device? Then this one can be a screen of it, with the same photos, music and lists.</p>
+<div class="line"><button class="main" id="scan">Scan its code</button><button type="button" id="type">Type it</button></div>
+<form id="typed" hidden><label><span>Address of the other hub</span><input name="address" placeholder="192.168.1.10:8090" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label><span>The 16 letters under its code</span><input name="letters" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><div><button class="main">Go on</button></div></form>
+<p id="wrong" role="alert" hidden></p></div>
+<div id="offer" hidden><h2 id="which"></h2><p class="soft">This device then shows that hub, and that hub can set its brightness, its volume and what it shows.</p><p id="rests"></p>
+<p class="soft">Photos, lists and settings on this device stay. You can make it its own hub again on this page. To open it, go back until it shows.</p>
+<div class="line"><button class="main" id="yes">Yes, join</button><button id="no">No</button></div></div>
+<div id="joined" hidden><h2 id="how"></h2><p class="soft">The hub on this device rests. Its photos, lists and settings are kept.</p>
+<div class="line"><button class="main" id="back"></button><button id="leave">Its own hub again</button></div></div>
+</section>
 <section class="card" id="device" hidden></section>
 <p><a class="button" href="/settings">Weather, calendar and all settings</a></p>
 </main><script type="module">
 import {$, h, icon, get, post, act, bar, signature, drawing} from '/web/hub.js';
 import {device} from '/web/device.js';
-bar(); document.querySelector('main').append(signature()); for (const b of document.querySelectorAll('[data-icon]')) b.prepend(h('span', {class: 'round'}, icon(b.dataset.icon))); const api = '/api/addons/thisphone/';
+document.querySelector('main').append(signature()); for (const b of document.querySelectorAll('[data-icon]')) b.prepend(h('span', {class: 'round'}, icon(b.dataset.icon))); const api = '/api/addons/thisphone/';
 const draw = (box, svg, label) => box.replaceChildren(drawing(svg, label));
 const form = $('#wifi'), cover = $('#show'); let known = null, later = 0;
 const hide = () => { clearTimeout(later); $('#wificode').replaceChildren(cover); };          // it is the key to the Wi-Fi, so it does not stay on the screen
@@ -69,8 +84,25 @@ async function load() {
   $('#start').value = s.start; $('#boot').checked = s.boot; $('#home').checked = s.home; $('#only').hidden = !s.here; $('#camera').checked = s.camera; $('#blind').hidden = !s.camera || s.sees; $('#saver').hidden = !s.saver;
   $('#count').textContent = s.own ? s.photos + (s.photos === 1 ? ' photo' : ' photos') + ' on the photo frame' : 'From this phone. Until then the included photos show.';
   $('#about').textContent = s.shared ? 'This phone runs it and shows it, for every screen on this Wi-Fi.' : 'This phone runs it and shows it. Nothing leaves the phone.';
+  $('#screens').hidden = !s.here || !s.shared || !s.online; role(s);
   return s.ready;                    // not while the hub starts again for other devices, or without them
 }
+let nav = false, quick = 0;
+/* This device as a screen of another hub. Only somebody at the device can change that, and nothing happens before "Yes, join". */
+function role(s) {
+  const m = s.main; if (!m && !nav) { nav = true; bar(); }
+  document.body.classList.toggle('linked', !!m); $('#role').hidden = !s.here; if (!s.here) return;
+  $('#alone').hidden = !!m || !!s.offer; $('#offer').hidden = !!m || !s.offer; $('#joined').hidden = !m; $('#wrong').hidden = !s.wrong; $('#wrong').textContent = s.wrong || '';
+  if (s.offer) { $('#which').textContent = `Join \u201c${s.offer.name}\u201d?`; $('#rests').hidden = !s.offer.rests; $('#rests').textContent = `Set on this device: ${s.offer.rests}. That rests while the other hub shows, so nothing rings. Afterwards it works again.`; }
+  if (m) { $('#hello').textContent = 'This device'; $('#how').textContent = m.trouble || (m.ok ? `Screen of \u201c${m.name}\u201d` : `Looking for \u201c${m.name}\u201d`); $('#back').textContent = `Show \u201c${m.name}\u201d`; }
+}
+const link = o => post(api + 'link', o), soon = () => { quick = Date.now() + 90000; };
+setInterval(() => { if (!document.hidden && Date.now() < quick) load().catch(() => {}); }, 1000);
+$('#scan').onclick = act(async () => { await link({scan: true}); soon(); }); $('#type').onclick = () => { $('#typed').hidden = !$('#typed').hidden; };
+$('#typed').onsubmit = e => { e.preventDefault(); act(async () => { const f = e.target.elements; await link({address: f.address.value, letters: f.letters.value}); await load(); })(); };
+$('#yes').onclick = act(async () => { $('#yes').disabled = true; try { await link({join: true}); soon(); } finally { $('#yes').disabled = false; } }); $('#no').onclick = act(async () => { await link({join: false}); await load(); });
+$('#back').onclick = act(() => post(api + 'go', {page: 'frame'}));
+$('#leave').onclick = act(async () => { if (confirm('Make this device its own hub again? To show the other hub once more, it needs a new code.')) { await link({leave: true}); soon(); } });
 const set = o => act(async () => { await post(api + 'set', o()); });
 $('#shared').onchange = act(async () => { await post(api + 'set', {shared: $('#shared').checked}); for (let i = 0; i < 40; i++) { await new Promise(n => setTimeout(n, 250)); try { if (await load()) break; } catch {} } });
 $('#start').onchange = set(() => ({start: $('#start').value})); $('#boot').onchange = set(() => ({boot: $('#boot').checked})); $('#home').onchange = set(() => ({home: $('#home').checked})); $('#allow').onclick = set(() => ({saver: true})); $('#camera').onchange = set(() => ({camera: $('#camera').checked})); device($('#device'));

@@ -1,4 +1,5 @@
 """Only in the Android app: the phone that shows the hub also runs it. Start page, sharing with the other devices at home, and staying on."""
+from homehub import link
 from homehub.addon import Addon, HubError, route
 from homehub.server import lan_address
 from homehub.tools import qr_code
@@ -34,6 +35,8 @@ class ThisPhone(Addon):
         d = self.hub.device
         if not d:
             return None
+        if d.role.main:
+            return {"icon": "phone", "value": "Screen of " + d.role.main["name"], "text": d.role.trouble() or "Connected"}
         return {"icon": "phone", "value": "Running on this phone", "text": f"Other devices: {self.address()}" if d.get("shared") else "Only this phone can open it"}
 
     def address(self):
@@ -42,10 +45,34 @@ class ThisPhone(Addon):
     @route("GET", "state")
     def state(self, req):
         d, url, photos = self.hub.device, self.address(), self.hub.photos()
-        out = {"shared": d.get("shared"), "ready": bool(d.get("shared")) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "camera": d.get("camera"), "sees": d.get("sees"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
+        out = {"shared": d.get("shared"), "ready": bool(d.get("shared") and not d.role.main) == (self.hub.listens == "0.0.0.0"), "url": url, "online": "127.0.0.1" not in url, "start": d.get("start"), "boot": d.get("boot"), "saver": d.get("saver"), "home": d.get("home"), "camera": d.get("camera"), "sees": d.get("sees"), "photos": len(photos), "own": any(not p["id"].startswith("included/") for p in photos), "code": "", "here": req.client in ("127.0.0.1", "::1")}
         if out["shared"] and out["online"]:
             out["code"] = qr_code(url)
+        if out["here"]:
+            r = d.role
+            out.update(main=r.main and {"name": r.main["name"], "url": r.main["url"], "me": r.main["me"], "ok": r.screen.ok, "trouble": r.trouble()},
+                       offer=r.screen.offer and {"name": r.screen.offer["name"], "url": r.screen.offer["url"], "rests": r.rests()}, wrong=r.wrong)
         return out
+
+    @route("POST", "link")
+    def link(self, req):
+        """This device becomes a screen of another hub, or its own hub again. Only somebody at the device can do that."""
+        only_here(req)
+        b, r = req.json(), self.hub.device.role
+        if b.get("scan") is True:
+            r.wrong = ""
+            self.hub.device.ask("/app/scan", {})
+        elif isinstance(b.get("letters"), str) and isinstance(b.get("address"), str):
+            address = b["address"].strip()
+            r.read(link.write_code(address if "://" in address else "http://" + address, address.split("://")[-1].strip("/"), "".join(b["letters"].split()).upper()))
+        elif b.get("join") is True:
+            r.join()
+        elif b.get("join") is False:
+            r.screen.offer = None
+        elif b.get("leave") is True:
+            r.leave()
+        else:
+            raise HubError("Could not read the request")
 
     # The Wi-Fi password stays on this phone: it is in no backup, and other devices get neither the password nor the code.
     @route("GET", "wifi")
@@ -100,4 +127,5 @@ class ThisPhone(Addon):
         page = req.json().get("page")
         if page not in PAGES:
             raise HubError("Unknown page")
-        self.hub.device.ask("/api/url", {"url": PAGES[page]})
+        d = self.hub.device
+        d.role.open(page) if d.role.main else d.ask("/api/url", {"url": PAGES[page]})

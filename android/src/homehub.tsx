@@ -11,6 +11,7 @@ import { saveSecureApiKey } from './utils/secureStorage';
 import { SETUP_DONE_KEY } from './utils/setupWizard';
 import { askPermissions } from './utils/runtimePermissions';
 import { ApiService } from './utils/ApiService';
+import QrScannerModal from './components/QrScannerModal';
 
 const Hub = NativeModules.HomeHub;
 const START = '@homehub_start';
@@ -19,14 +20,24 @@ const START = '@homehub_start';
 let group: string | undefined;
 export const askedGroup = (): string | undefined => { const g = group; group = undefined; return g; };
 
-/** Is this a page of the hub on this device? */
-export const isHubPage = (url: string | null | undefined): boolean => /^http:\/\/127\.0\.0\.1:8090(\/|$)/.test(url ?? '');
+/** The address of the main hub, while this device is a screen of it. */
+let main = '';
+
+/** Is this a page of the hub on this device, or of the main hub it belongs to? */
+export const isHubPage = (url: string | null | undefined): boolean =>
+  /^http:\/\/127\.0\.0\.1:8090(\/|$)/.test(url ?? '') || (main !== '' && (url ?? '').startsWith(`${main}/`));
+/** Back on the first page of the main hub opens the page of this device. There it can be its own hub again. */
+export const ownPage = (url: string): boolean => {
+  if (!main || !url.startsWith(`${main}/`)) return false;
+  Hub.thisDevice();
+  return true;
+};
 export const hubPath = (url: string): string => url.replace(/^http:\/\/[^/]+/, '').split(/[?#]/)[0] || '/';
 export const hubHome = (url: string): string => `${url.split('/').slice(0, 3).join('/')}/`;
 
 /** Once the hub runs: what FreeKiosk needs to know about it. Settings that somebody changed in FreeKiosk stay. */
-async function prepare(): Promise<string> {
-  const hub: { url: string; start: string; port: number; key: string; follow?: boolean; light?: number } = await Hub.ready();
+async function prepare(): Promise<{ url: string; main: string; trouble: string }> {
+  const hub: { url: string; start: string; main: string; trouble: string; port: number; key: string; follow?: boolean; light?: number } = await Hub.ready();
   const K = StorageService.KEYS;
   const before = await AsyncStorage.getItem(START);
   if (before === null) {
@@ -42,12 +53,14 @@ async function prepare(): Promise<string> {
       [K.INACTIVITY_RETURN_DELAY, '300'],
     ]);
   }
-  const first = hub.url + hub.start;
+  main = hub.main;
+  const first = main ? hub.start : hub.url + hub.start;
   if (before !== first) {
     // Another first page was chosen. After five minutes without a touch the photo frame or StandBy comes back.
     await StorageService.saveUrl(first);
     await AsyncStorage.multiSet([
-      [K.INACTIVITY_RETURN_ENABLED, JSON.stringify(/^\/(frame|a\/standby)/.test(hub.start))],
+      [K.INACTIVITY_RETURN_ENABLED, JSON.stringify(main !== '' || /^\/(frame|a\/standby)/.test(hub.start))],
+      ...(main !== '' ? [[K.AUTO_RELOAD, 'true'] as [string, string]] : []), // the main hub may start later than this device
       [START, first],
     ]);
   }
@@ -55,7 +68,7 @@ async function prepare(): Promise<string> {
   await StorageService.saveRestApiPort(hub.port);
   await StorageService.saveRestApiAllowControl(true);
   await StorageService.saveRestApiEnabled(true);
-  return hub.url;
+  return hub;
 }
 
 async function camera(on: boolean): Promise<void> {
@@ -72,10 +85,12 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const [hub, setHub] = useState('');
   const [video, setVideo] = useState(false);
   const [lives, setLives] = useState(0);
+  const [scan, setScan] = useState(false);
+  const [lost, setLost] = useState('');
 
   const begin = () => {
     setState('starting');
-    prepare().then((url) => { setHub(url); setState('ready'); }).catch((e) => setState(String(e?.message ?? 'The hub could not start.').replace(/^\w+Error: /, '')));
+    prepare().then((h) => { setHub(h.main ? '' : h.url); setLost(h.trouble); setState('ready'); }).catch((e) => setState(String(e?.message ?? 'The hub could not start.').replace(/^\w+Error: /, '')));
   };
   useEffect(() => {
     begin();
@@ -83,6 +98,10 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
       if (e.what === 'settings') group = e.text;
       if (e.what === 'photo') setPhoto(Date.now());
       if (e.what === 'camera') camera(e.on).catch(() => {});
+      if (e.what === 'scan') setScan(true);
+      if (e.what === 'role') begin(); // a screen of another hub now, or its own hub again, or the main hub has another address
+      if (e.what === 'page') prepare().catch(() => {});
+      if (e.what === 'main') setLost(e.text ?? '');
     });
     const looks = DeviceEventEmitter.addListener('onCameraStreamState', (e: { streaming: boolean }) => setSeen(e.streaming));
     return () => {
@@ -115,8 +134,8 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
       {children}
       {/* The music has a page of its own, so that a song goes on while the page in front changes. It stands next to the
           screen, and comes into view only for a video on the photo frame. It has to come after the kiosk's own WebView,
-          because FreeKiosk takes the first one it finds. */}
-      <View style={[styles.player, video ? styles.inView : styles.aside]} pointerEvents={video ? 'auto' : 'none'} importantForAccessibility={video ? 'auto' : 'no-hide-descendants'}>
+          because FreeKiosk takes the first one it finds. On a screen of another hub, the page of that hub plays by itself. */}
+      {hub !== '' && <View style={[styles.player, video ? styles.inView : styles.aside]} pointerEvents={video ? 'auto' : 'none'} importantForAccessibility={video ? 'auto' : 'no-hide-descendants'}>
         <WebView
           key={lives}
           source={{ uri: `${hub}/web/speaker.html` }}
@@ -132,7 +151,21 @@ export const HomeHub: React.FC<{ children: React.ReactNode }> = ({ children }) =
           }}
           onRenderProcessGone={() => setLives((n) => n + 1)}
         />
-      </View>
+      </View>}
+      <QrScannerModal
+        visible={scan}
+        hint="Point the camera at the code on the main hub: Screens, then Add a screen"
+        onClose={() => setScan(false)}
+        onScanned={(code) => { setScan(false); Hub.scanned(code); }}
+      />
+      {lost !== '' && !seen && photo === 0 && (
+        <View style={styles.sign}>
+          <Text style={styles.words}>{lost}</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.stop} onPress={() => Hub.thisDevice()}>
+            <Text style={styles.stopWord}>This device</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       {(seen || photo > 0) && (
         <View style={styles.sign}>
           <Text style={styles.words}>{seen ? 'Somebody is looking through the camera of this device' : 'Home Assistant takes a photo with the camera of this device'}</Text>

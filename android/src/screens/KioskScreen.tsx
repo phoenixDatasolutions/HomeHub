@@ -45,7 +45,7 @@ import { revokeSettingsAccess } from '../utils/authState';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { CloudSyncService, CONFIG_UPDATED_EVENT, FORCE_UNENROLL_EVENT } from '../utils/CloudSyncService';
 import { CLOUD_ENABLED } from '../config/features';
-import { isHubPage, hubPath, hubHome, askedGroup } from '../homehub';
+import { isHubPage, hubPath, hubHome, ownPage, askedGroup } from '../homehub';
 import { armScheduledReboot } from '../utils/scheduledReboot';
 
 const { HttpServerModule } = NativeModules;
@@ -498,7 +498,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
       if (displayModeRef.current === 'webview' && isHubPage(page)) {
         if (canGoBackRef.current) webViewRef.current?.goBack();
         else if (hubPath(page) !== '/') webViewRef.current?.openHubPage(hubHome(page));
-        else return kioskEnabledRef.current;
+        else if (!ownPage(page!)) return kioskEnabledRef.current;
         return true;
       }
       // Consume the back gesture: it never leaves the kiosk screen

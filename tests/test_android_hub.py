@@ -265,6 +265,242 @@ def test_a_photo_for_home_assistant_shows_a_sign():
     assert len(asks) == 3 and sum("stays = true" in line for line in asks) == 1, "only motion detection, whose pictures stay on the device"
 
 
+@pytest.fixture
+def main(phone, tmp_path):
+    """Another hub at home, the main one."""
+    from homehub.hub import Hub
+    from homehub.server import make_server
+    keep = {k: v for k, v in sys.modules.items() if k.startswith("homehub.addons")}
+    h = Hub(tmp_path / "main")
+    h.config.set("settings", {"home": "Our home"})
+    h.load_addons()
+    sys.modules.update(keep)
+    s = make_server(h, "127.0.0.1", 0)
+    h.listens, h.url = "0.0.0.0", f"http://127.0.0.1:{s.server_address[1]}"
+    threading.Thread(target=s.serve_forever, args=(.05,), daemon=True).start()
+
+    def letters():
+        from homehub import link
+        screens = h.addons["screens"]
+        secret = link.new_secret()
+        screens.code = {"id": link.name_of(secret), "secret": secret, "until": time.monotonic() + 60}
+        return secret
+    h.letters, h.address = letters, h.url[7:]
+    h.ask = lambda path, body=None: json.loads(urllib.request.urlopen(urllib.request.Request(h.url + path, None if body is None else json.dumps(body).encode(), {"X-Hub": "1"}), timeout=5).read())
+    yield h
+    role = phone[0].run["hub"].device.role
+    role.screen.offer = None
+    if role.main:
+        phone[1].asked.clear()
+        role.leave()
+        until(lambda: ("/app/role", {}) in phone[1].asked)              # its server has started again
+    for a in h.active():
+        a.stop()
+    s.shutdown()
+    s.leave()
+    s.server_close()
+
+
+def link_it(phone, main):
+    hub, java, where = phone
+    java.asked.clear()
+    call("/api/addons/thisphone/link", {"address": main.address, "letters": main.letters()})
+    call("/api/addons/thisphone/link", {"join": True})
+    until(lambda: hub.run["hub"].device.role.screen.ok and ("/app/role", {}) in java.asked)
+
+
+def test_the_phone_becomes_a_screen_and_its_own_hub_again(phone, main):
+    hub, java, where = phone
+    own, role, api = hub.run["hub"], hub.run["hub"].device.role, "/api/addons/thisphone/"
+    call("/api/addons/timers/alarm", {"time": "03:33", "days": [], "label": "Far away"})
+    call("/api/addons/timers/timer", {"seconds": 5000, "label": "Bread"})
+    before = {a.id for a in own.active()}
+    try:
+        assert hub.main_hub() == "" and call(api + "state")["main"] is None, "nobody becomes a screen by an update"
+        java.asked.clear()
+        call(api + "link", {"scan": True})
+        assert ("/app/scan", {}) in java.asked
+        hub.scanned("https://example.com/")
+        assert "not the code of a hub" in call(api + "state")["wrong"] and not call(api + "state")["offer"]
+        call(api + "link", {"address": main.address, "letters": main.letters().lower()})
+        s = call(api + "state")
+        assert s["offer"]["name"] == main.address
+        assert s["offer"]["rests"] == "1 alarm and 1 timer" and s["wrong"] == "" and s["main"] is None, "it says what will not ring, and nothing has happened yet"
+        call(api + "link", {"join": False})
+        assert call(api + "state")["offer"] is None
+
+        class Other:                    # somebody else in the Wi-Fi
+            client = "192.168.1.55"
+        with pytest.raises(Exception) as e:
+            own.addons["thisphone"].link(Other())
+        assert e.value.code == 403
+
+        link_it(phone, main)
+        until(lambda: call(api + "state")["main"]["ok"])
+        assert hub.first_page() == main.url + "/frame?name=phone" and hub.main_hub() == main.url and hub.trouble() == ""
+        assert {a.id for a in own.active()} == {"thisphone"} and hub.run["server"].server_address[0] == "127.0.0.1"
+        assert "This device" in call("/") and "This device" in call("/frame"), "the pages of its own hub lead to the page of this device"
+        for path in ("/api/home", "/api/settings", "/api/addons/photos/mine"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                call(path)
+            assert e.value.code == 409
+        with open(where / "screen.json", encoding="utf-8") as f:
+            key = json.load(f)["hub"]["key"]
+        own.backups.make()
+        with open(own.backups.path(own.backups.list()[0]["name"]) if hasattr(own.backups, "path") else next((where / "hub").rglob("*.zip")), "rb") as f:
+            z = zipfile.ZipFile(io.BytesIO(f.read()))
+        assert len(key) == 64 and not any(key.encode() in z.read(n) for n in z.namelist()), "the key is in no backup"
+        assert not any(key.encode() in p.read_bytes() for p in (where / "hub").rglob("*.json"))
+
+        # the main hub sees it and can control it, with FreeKiosk's functions
+        until(lambda: main.ask("/api/addons/screens/list")["screens"][0]["state"].get("battery") == 64)
+        id, k = main.ask("/api/addons/screens/list")["screens"][0]["id"], java.kiosk
+        do = lambda **o: main.ask("/api/addons/screens/set", {"id": id, **o})
+        do(light=22, volume=11, say="Dinner is ready")
+        until(lambda: ("/api/tts", {"text": "Dinner is ready"}) in k.asked)
+        assert k.state["screen"]["brightness"] == 22 and k.state["audio"]["volume"] == 11
+        do(page="standby")
+        until(lambda: ("/api/url", {"url": main.url + "/a/standby"}) in k.asked)
+        assert ("/app/page", {}) in java.asked and hub.first_page() == main.url + "/a/standby"
+        until(lambda: main.ask("/api/addons/screens/list")["screens"][0]["state"].get("page") == "standby")
+        do(setup=True)
+        until(lambda: k.asked[-1] == ("/api/url", {"url": f"http://127.0.0.1:{PORT}/a/thisphone"}))
+        call(api + "go", {"page": "frame"})
+        assert k.asked[-1] == ("/api/url", {"url": main.url + "/frame?name=phone"})
+        k.down = True                   # the app is not open on the screen: it stays connected
+        do(volume=50)
+        time.sleep(.5)
+        assert role.screen.ok
+        k.down = False
+
+        java.asked.clear()
+        call(api + "link", {"leave": True})
+        until(lambda: ("/app/role", {}) in java.asked)
+        assert hub.main_hub() == "" and hub.first_page() == "/a/thisphone" and {a.id for a in own.active()} == before
+        t = call("/api/addons/timers/state")
+        assert [a["label"] for a in t["alarms"]] == ["Far away"] and [x["label"] for x in t["timers"]] == ["Bread"], "they are back"
+        until(lambda: main.ask("/api/addons/screens/list")["screens"][0]["left"])
+    finally:
+        java.kiosk.down = False
+        t = own.addons["timers"]
+        for x in [*t.alarms(), *t.timers]:
+            t.drop(x["id"])
+
+
+def test_the_phone_says_when_the_main_hub_is_gone(phone, main, monkeypatch):
+    hub, java, where = phone
+    import homehub.screen
+    monkeypatch.setattr(homehub.screen, "PAUSE", .2)
+    link_it(phone, main)
+    role = hub.run["hub"].device.role
+    role.screen.near = lambda: []
+    java.asked.clear()
+    main.ask("/api/addons/screens/remove", {"id": role.main["screen"]})
+    until(lambda: hub.trouble() == "Our home has removed this device")
+    until(lambda: ("/app/main", {"text": "Our home has removed this device"}) in java.asked)
+    assert role.main, "anybody could say that, so the person decides"
+
+
+def test_a_shared_hub_closes_while_it_is_a_screen(phone, main):
+    """Other devices used the hub of this phone. While it is a screen of another one, nobody reaches it, and afterwards they can again."""
+    hub, java, where = phone
+    at = lambda: hub.run["server"].server_address[0]
+    call("/api/addons/thisphone/set", {"shared": True})
+    until(lambda: at() == "0.0.0.0")
+    try:
+        java.asked.clear()
+        link_it(phone, main)
+        assert at() == "127.0.0.1"
+        java.asked.clear()
+        call("/api/addons/thisphone/link", {"leave": True})
+        until(lambda: ("/app/role", {}) in java.asked)
+        assert at() == "0.0.0.0"
+    finally:
+        call("/api/addons/thisphone/set", {"shared": False})
+        until(lambda: at() == "127.0.0.1")
+        until(lambda: call("/api/settings")["address"] == "")
+
+
+def test_after_a_restart_it_is_still_a_screen(phone, main):
+    hub, java, where = phone
+    link_it(phone, main)
+    own = hub.run["hub"]
+    own.device.role.screen.stop()
+    from homehub.hub import Store
+    again = hub.Role(own, Store(str(where / "screen.json")))
+    assert again.main["url"] == main.url and again.url() == main.url + "/frame?name=phone"
+
+
+def test_freekiosk_never_listens_without_a_key():
+    """The app itself runs only on a phone, so this reads its code."""
+    root = os.path.join(ROOT, "android", "android", "app", "src", "main", "java")
+    with open(os.path.join(root, "com", "freekiosk", "api", "HttpServerModule.kt"), encoding="utf-8") as f:
+        code = f.read()
+    assert code.count("KioskHttpServer(") == 1 and "val key = io.github.phoenixdatasolutions.homehub.Device.key(" in code and "apiKey = key," in code
+
+
+@pytest.mark.skipif(not find_browser(), reason="needs Chrome or Edge")
+@pytest.mark.parametrize("size", ["hub phone upright", "small phone", "hub phone"])
+def test_joining_on_the_page_of_the_phone(phone, main, browser, size):
+    hub, java, where = phone
+    java.asked.clear()
+    p = browser.page(size).go(f"http://127.0.0.1:{PORT}/a/thisphone")
+    try:
+        p.until("!document.querySelector('#role').hidden && document.querySelector('nav')")
+        p.click("Type it")
+        p.fill("#typed input[name=address]", main.address)
+        p.fill("#typed input[name=letters]", main.letters())
+        p.no_sideways()
+        p.click("Go on")
+        p.until("document.querySelector('#which').textContent.includes('127.0.0.1:') && !document.querySelector('#offer').hidden")
+        p.no_sideways()
+        p.js("document.querySelector('#role').scrollIntoView()")
+        p.shot(f"joining a main hub on the {size}")
+        p.click("Yes, join")
+        p.until("document.body.classList.contains('linked') && document.querySelector('#how').textContent.startsWith('Screen of')", 15)
+        assert not p.js("[...document.querySelectorAll('main>.card')].some(c => c.offsetParent && !['role', 'device'].includes(c.id))"), "only what still works"
+        p.go(f"http://127.0.0.1:{PORT}/a/thisphone").until("!document.querySelector('#joined').hidden")
+        assert not p.js("!!document.querySelector('nav')"), "the pages of its own hub rest"
+        p.no_sideways()
+        p.shot(f"a screen of another hub on the {size}")
+    finally:
+        errors = [e for e in p.errors if "409" not in e]
+        p.close()
+    assert not errors
+
+
+@pytest.mark.skipif(not find_browser(), reason="needs Chrome or Edge")
+@pytest.mark.parametrize("size", ["hub phone upright", "small phone", "computer"])
+def test_the_page_of_the_main_hub(phone, main, browser, size):
+    pytest.importorskip("segno")
+    hub, java, where = phone
+    p = browser.page(size).go(main.url + "/a/screens")
+    try:
+        p.until("!document.querySelector('#none').hidden && document.querySelector('#new').offsetParent")
+        p.click("#new")
+        p.until("document.querySelector('#code svg path') && document.querySelector('#letters').textContent.length >= 16")
+        p.no_sideways()
+        p.shot(f"the code for a screen on the {size}")
+        call("/api/addons/thisphone/link", {"address": main.address, "letters": p.js("document.querySelector('#letters').textContent")})
+        call("/api/addons/thisphone/link", {"join": True})
+        p.until("document.querySelector('#code').hidden && document.querySelector('[data-screen] .who p')?.textContent.includes('Battery 64%')")
+        p.no_sideways()
+        p.js("document.querySelector('[data-screen]').scrollIntoView()")
+        p.shot(f"a screen on the page of the main hub on the {size}")
+        p.click("[data-screen] [data-page=standby]")
+        until(lambda: ("/api/url", {"url": main.url + "/a/standby"}) in java.kiosk.asked)
+        p.until("document.querySelector('[data-screen] [data-page=standby]').getAttribute('aria-pressed') === 'true'", 15)
+        java.asked.clear()
+        call("/api/addons/thisphone/link", {"leave": True})
+        until(lambda: ("/app/role", {}) in java.asked)
+        p.until("document.querySelector('[data-screen] .who p').textContent.startsWith('It left')")
+        p.no_sideways()
+    finally:
+        errors = list(p.errors)
+        p.close()
+    assert not errors
+
+
 @pytest.mark.skipif(not find_browser(), reason="needs Chrome or Edge")
 @pytest.mark.parametrize("path", ["/settings", "/a/thisphone"])
 def test_every_group_of_settings_of_the_device_opens(phone, browser, path):
