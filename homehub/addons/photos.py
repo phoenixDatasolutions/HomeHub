@@ -159,6 +159,8 @@ class Photos(PhotoSource):
                     if run and time.time() - shown > 10:                # the first look at a large folder takes minutes, so show what is there
                         self.found, shown = dict(found), time.time()
                         self.hub.emit("photos", {})
+        if run and self.run is not run:             # also without a single file: a newer look has the say
+            return
         poor = self.not_worth_it(found) if self.setting("pick") else ()
         found = {k: v for k, v in found.items() if k not in poor}
         changed = {(k, v.get("clip")) for k, v in found.items()} != {(k, v.get("clip")) for k, v in self.found.items()}

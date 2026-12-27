@@ -1663,8 +1663,18 @@ def test_every_photo_belongs_to_an_album(web, hub, tmp_path):
     assert [p["album"] for p in web("GET", "/api/frame").data["photos"]] == [hub.addons["photos"].name]
 
 
+def test_an_old_look_at_an_empty_folder_changes_nothing(hub, tmp_path):
+    """The folder was changed while the hub still looked at the old one, which is empty. Its result comes last and must not count."""
+    photos = hub.addons["photos"]
+    old, photos.run = photos.run, object()
+    photos.found, photos.known = {"new": {"path": "x", "ar": 1}}, {"x|1": {"ar": 1}}
+    photos.look_around(old or object())
+    assert list(photos.found) == ["new"] and photos.known == {"x|1": {"ar": 1}}
+
+
 def test_two_at_once_save_the_list_of_photos(hub):
     photos, wrong = hub.addons["photos"], []
+    photos.run = object()                   # the look around from the start of the hub must not bring its own list now
 
     def save():
         try:
