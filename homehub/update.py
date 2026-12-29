@@ -13,7 +13,7 @@ from .tools import fetch, fetch_json
 
 NEWEST = "https://api.github.com/repos/phoenixDatasolutions/HomeHub/releases/latest"
 FILES = "https://github.com/phoenixDatasolutions/HomeHub/releases/download/"
-PAGE = "https://phoenixdatasolutions.github.io/HomeHub/versions.html"
+PAGE = "https://homehub.smitchandarana.com/versions.html"
 APP, LARGEST = "HomeHub-android.apk", 400 * 1024 ** 2
 
 

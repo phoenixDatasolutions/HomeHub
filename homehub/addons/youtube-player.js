@@ -1,5 +1,5 @@
 // Plays one track with the official YouTube player, which is in youtube-frame.html. See "Your own player" in docs/ADDONS.md.
-const FILE = '/addon-files/youtube/youtube-frame.html', SITE = 'https://phoenixdatasolutions.github.io/HomeHub/player.html';
+const FILE = '/addon-files/youtube/youtube-frame.html', SITE = 'https://homehub.smitchandarana.com/player.html';
 
 /** Where the page with the player can be. YouTube refuses most well-known songs on a page whose address is only a number, so it gets an address with a name. */
 export function places({protocol, hostname, port, origin} = location) {

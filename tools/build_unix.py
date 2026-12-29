@@ -69,7 +69,7 @@ inside "data" to ~/.local/share/HomeHub before you start this version the first 
 It needs a 64-bit system from 2019 or newer, for example Ubuntu 20.04, Debian 11 or Raspberry Pi OS (64-bit).
 If your other devices get no answer, a firewall on this computer may be blocking port 8090.
 
-Guide: https://phoenixdatasolutions.github.io/HomeHub/
+Guide: https://homehub.smitchandarana.com/
 """
 MAC = """Home Hub {version} for Mac
 
@@ -88,7 +88,7 @@ inside "data" to Library/Application Support/HomeHub before you open the app the
 
 It needs macOS 11 or newer.
 
-Guide: https://phoenixdatasolutions.github.io/HomeHub/
+Guide: https://homehub.smitchandarana.com/
 """
 
 

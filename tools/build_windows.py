@@ -48,7 +48,7 @@ README = """Home Hub
    - Another security program may have its own firewall. Allow the same file there.
    A new version in a new folder may need this again, because Windows remembers the place of the program.
 
-Guide: https://phoenixdatasolutions.github.io/HomeHub/
+Guide: https://homehub.smitchandarana.com/
 """
 
 

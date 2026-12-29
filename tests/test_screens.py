@@ -483,7 +483,7 @@ def test_the_youtube_player_has_an_address_with_a_name(look, place):
     p = look("/music", "hub phone upright")
     try:
         assert p.js("""import('/addon-files/youtube/youtube-player.js').then(m => ['http://127.0.0.1:8090', 'http://192.168.1.10:8090', 'http://homehub.local:8090', 'http://localhost'].map(a => m.places(new URL(a))[0]))""") == [
-            "http://localhost:8090/addon-files/youtube/youtube-frame.html", "https://phoenixdatasolutions.github.io/HomeHub/player.html",
+            "http://localhost:8090/addon-files/youtube/youtube-frame.html", "https://homehub.smitchandarana.com/player.html",
             "http://homehub.local:8090/addon-files/youtube/youtube-frame.html", "http://localhost/addon-files/youtube/youtube-frame.html"]
         # The tests have no internet, so YouTube does not answer. That this comes back shows that the page with the player opened and talks to this one.
         said = p.js("""import('/addon-files/youtube/youtube-player.js').then(m => { const box = document.createElement('div'); document.body.append(box);
