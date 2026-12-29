@@ -5,7 +5,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = "https://github.com/phoenixDatasolutions/HomeHub"
-SITE = "https://phoenixdatasolutions.github.io/HomeHub/"
+SITE = "https://homehub.smitchandarana.com/"
 TEST_APP = "0.7.2"                      # the only version that had a test version of the Android app
 
 

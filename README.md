@@ -2,11 +2,11 @@
 
 Turn an old tablet, phone, TV or laptop into a **digital photo frame**, music player and home screen. It is free, runs on your own computer, needs no account or subscription, and you can build on it.
 
-**[Website and download](https://phoenixdatasolutions.github.io/HomeHub/)** | **[How to use it, with pictures](https://phoenixdatasolutions.github.io/HomeHub/how-to-use.html)**
+**[Website and download](https://homehub.smitchandarana.com/)** | **[How to use it, with pictures](https://homehub.smitchandarana.com/how-to-use.html)**
 
 ![A photo frame with a wooden boathouse on a mountain lake, and a large clock over the photo](docs/frame.jpg)
 
-Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/HomeHub/old-tablet-photo-frame.html), [Immich photo frame](https://phoenixdatasolutions.github.io/HomeHub/immich-photo-frame.html), [old phone as a bedside clock](https://phoenixdatasolutions.github.io/HomeHub/old-phone-bedside-clock.html)
+Guides: [old tablet as a photo frame](https://homehub.smitchandarana.com/old-tablet-photo-frame.html), [Immich photo frame](https://homehub.smitchandarana.com/immich-photo-frame.html), [old phone as a bedside clock](https://homehub.smitchandarana.com/old-phone-bedside-clock.html)
 
 ## What it does
 
@@ -87,7 +87,7 @@ A new version in a new folder may need step 1 again, because Windows remembers t
 
 ## Versions
 
-Every version, the newest first. The [changelog](CHANGELOG.md) has every change, and [All versions](https://phoenixdatasolutions.github.io/HomeHub/versions.html) has the files to download.
+Every version, the newest first. The [changelog](CHANGELOG.md) has every change, and [All versions](https://homehub.smitchandarana.com/versions.html) has the files to download.
 
 | Version | What it brings |
 |---|---|
