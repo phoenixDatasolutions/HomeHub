@@ -354,7 +354,7 @@ try:
         wait(awake, 25, "a touch wakes the screen after the update")
         for page in ("home", "standby"):
             call("/api/addons/thisphone/go", {"page": page})
-            time.sleep(6)
+            time.sleep(20)          # a virtual tablet draws without a graphics chip
             shot(f"7 {page}")
         kiosk_settings()
         step("all six groups of settings open, and Back leaves them")
