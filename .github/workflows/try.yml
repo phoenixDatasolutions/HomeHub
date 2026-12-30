@@ -50,13 +50,19 @@ jobs:
           path: HomeHub-android-unsigned.apk
           retention-days: 14
           if-no-files-found: error
-  before:                               # 1.1.0, the version people have
+  before:                               # 1.0.0 is the version people have, 1.1.0 was only on our own phone
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: 1.0.0, commit: 8514b96fe6cc60cea022154b55c1a2636f0ea99b}
+          - {version: 1.1.0, commit: 5845b7f2f041b4c39f3f6ee25ceaed8490de4351}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 5845b7f2f041b4c39f3f6ee25ceaed8490de4351
+          ref: ${{ matrix.commit }}
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -64,18 +70,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: "9.4.1"
-      - run: gradle --no-daemon --stacktrace assembleRelease && mv app/build/outputs/apk/release/app-release-unsigned.apk ../HomeHub-before-unsigned.apk
+      - run: gradle --no-daemon --stacktrace assembleRelease && mv app/build/outputs/apk/release/app-release-unsigned.apk ../HomeHub-before-${{ matrix.version }}-unsigned.apk
         working-directory: android
       - uses: actions/upload-artifact@v7
         with:
-          name: HomeHub-before-unsigned
-          path: HomeHub-before-unsigned.apk
+          name: HomeHub-before-${{ matrix.version }}-unsigned
+          path: HomeHub-before-${{ matrix.version }}-unsigned.apk
           retention-days: 14
           if-no-files-found: error
   update:
     needs: [app, before]
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {screen: phone, profile: pixel_7, before: 1.1.0}
+          - {screen: tablet, profile: pixel_tablet, before: 1.0.0}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,6 +103,7 @@ jobs:
         run: |
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           keytool -genkeypair -keystore once.p12 -storetype PKCS12 -storepass android -alias once -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Home Hub Once"
+          mv HomeHub-before-${{ matrix.before }}-unsigned.apk HomeHub-before-unsigned.apk
           for a in android before; do "$signer" sign --ks once.p12 --ks-pass pass:android --out $a.apk HomeHub-$a-unsigned.apk; done
           rm once.p12
       - run: |
@@ -104,7 +117,7 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          profile: pixel_7
+          profile: ${{ matrix.profile }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python android/test_app.py before.apk shots --update=android.apk
@@ -118,6 +131,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures-update
+          name: pictures-update-${{ matrix.screen }}
           path: shots
           retention-days: 14
