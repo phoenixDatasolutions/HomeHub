@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://homehub.smitchandarana.com/sitemap.xml
