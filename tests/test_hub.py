@@ -459,7 +459,7 @@ def test_photos_in_the_persons_own_folder_cannot_be_removed(web, hub, tmp_path):
     own = tmp_path / "own"
     own.mkdir()
     (own / "a.jpg").write_bytes(picture(100, 100))
-    hub.save_addon("photos", settings={"folder": str(own)})
+    hub.save_addon("photos", settings={"pick": False, "folder": str(own)})         # a plain blue picture is not a good photo
     hub.addons["photos"].scan()
     id = next(iter(hub.addons["photos"].found))
     assert web("POST", "/api/addons/photos/remove", {"id": id}).status == 404
