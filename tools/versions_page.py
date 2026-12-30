@@ -57,7 +57,7 @@ def page():
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="guide.css">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Home Hub">
+<meta property="og:site_name" content="Home Hub by Phoenix Solutions">
 <meta property="og:title" content="All versions of Home Hub">
 <meta property="og:description" content="{about}">
 <meta property="og:url" content="{SITE}versions.html">

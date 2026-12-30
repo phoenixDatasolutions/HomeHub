@@ -2,11 +2,11 @@
 
 Turn an old tablet, phone, TV or laptop into a **digital photo frame**, music player and home screen. It is free, runs on your own computer, needs no account or subscription, and you can build on it.
 
-**[Website and download](https://phoenixdatasolutions.github.io/HomeHub/)** | **[How to use it, with pictures](https://phoenixdatasolutions.github.io/HomeHub/how-to-use.html)**
+**[Website and download](https://homehub.smitchandarana.com/)** | **[How to use it, with pictures](https://homehub.smitchandarana.com/how-to-use.html)**
 
 ![A photo frame with a wooden boathouse on a mountain lake, and a large clock over the photo](docs/frame.jpg)
 
-Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/HomeHub/old-tablet-photo-frame.html), [Immich photo frame](https://phoenixdatasolutions.github.io/HomeHub/immich-photo-frame.html), [old phone as a bedside clock](https://phoenixdatasolutions.github.io/HomeHub/old-phone-bedside-clock.html)
+Guides: [old tablet as a photo frame](https://homehub.smitchandarana.com/old-tablet-photo-frame.html), [Immich photo frame](https://homehub.smitchandarana.com/immich-photo-frame.html), [old phone as a bedside clock](https://homehub.smitchandarana.com/old-phone-bedside-clock.html)
 
 ## What it does
 
@@ -32,7 +32,7 @@ Guides: [old tablet as a photo frame](https://phoenixdatasolutions.github.io/Hom
 
 The photo frame and the music player are the core. The photo and music sources and everything else are add-ons: switch off what you do not need, and [write your own](docs/ADDONS.md) in one Python file.
 
-![The home page with the controls for music and photos](docs/home.jpg)
+![The home page: the time over the earth at night, a small glass house, and the controls for music](docs/home.jpg)
 
 ![Six StandBy screens for the bedside](docs/standby.jpg)
 
@@ -40,11 +40,13 @@ The photo frame and the music player are the core. The photo and music sources a
 
 Install it on a computer that is usually on, or use one spare Android phone or tablet as the hub and the screen in one. Every other screen only needs a browser.
 
-> This page describes version 1.2.0, which is nearly ready. Until it is published, the two downloads below give you version 1.0.0. With 1.2.0 come an app for Mac (Apple and Intel chips) and a download for Linux (PC and ARM, such as a Raspberry Pi) that need nothing else.
-
 **Windows 10 and 11:** [download HomeHub-windows.zip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-windows.zip), extract it, and double-click **Start Home Hub**. There is nothing else to install. The file is not signed, so Windows may warn you: choose More info, then Run anyway.
 
-**Mac and Linux**, with [Python](https://www.python.org/downloads/) 3.10 or newer. This gives you version 1.2.0 already:
+**Mac**, macOS 11 or newer: download it for an [Apple chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-apple.dmg) or an [Intel chip](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-mac-intel.dmg), and drag Home Hub into Applications. The app is not registered with Apple, so the first time choose Open Anyway in System Settings, Privacy & Security.
+
+**Linux**, 64-bit: download it for a [PC](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-x64.tar.gz) or for [ARM](https://github.com/phoenixDatasolutions/HomeHub/releases/latest/download/HomeHub-linux-arm64.tar.gz), extract it and run `./start-home-hub`.
+
+**From the source**, with [Python](https://www.python.org/downloads/) 3.10 or newer:
 
 ```
 git clone https://github.com/phoenixDatasolutions/HomeHub
@@ -85,7 +87,7 @@ A new version in a new folder may need step 1 again, because Windows remembers t
 
 ## Versions
 
-Every version, the newest first. The [changelog](CHANGELOG.md) has every change, and [All versions](https://phoenixdatasolutions.github.io/HomeHub/versions.html) has the files to download.
+Every version, the newest first. The [changelog](CHANGELOG.md) has every change, and [All versions](https://homehub.smitchandarana.com/versions.html) has the files to download.
 
 | Version | What it brings |
 |---|---|
