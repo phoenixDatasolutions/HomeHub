@@ -11,8 +11,12 @@ Home Hub: a photo frame, music player and home screen for a spare phone, tablet,
 **Docker:** see [the guide](https://github.com/phoenixDatasolutions/HomeHub#get-it).
 
 New in 1.2.0:
+- **A new look:** dark glass over the earth at night, with your home in the middle. The clock and the controls move a little, so that nothing burns into the screen.
+- **Well-known songs from YouTube play.** YouTube refused most of them in 1.0.0.
+- **An Update button** in Settings. On Android it loads and installs the next version.
+- **Photos from an iPhone** are the right way up.
 - **One Android app** that is hub, screen and kiosk in one, built on FreeKiosk. It installs over the version before and keeps everything.
-- **The camera** of the Android hub on the home page. Off until you switch it on at that device.
+- **The camera** of the Android hub on the home page. Off until you switch it on at that device, also for Home Assistant.
 - **An app for Mac and a download for Linux** that need nothing else.
 - **Swipe** between the photo frame, StandBy and the night, and between the photo styles. The music goes on.
 - **Home Assistant:** the Android hub appears there through MQTT, when you switch it on.
@@ -23,7 +27,6 @@ Also new since 1.0.0, from 1.1.0:
 - **Playlists, favourites, played lately** and similar songs that keep the music going.
 - **Photo frame:** the name of the song and its buttons in a corner. Tap the name for the large player.
 - **The code for your other devices** is on the home page, and on the photo frame and StandBy after a tap.
-- **Fixed:** well-known songs that YouTube refused before now play.
 - **Fixed:** in StandBy on a phone, the edge of the buttons for timer, stopwatch and alarms was cut off a little in some minutes.
 - **Fixed:** in the Android app, the codes for other devices come when the hub is ready for them.
 

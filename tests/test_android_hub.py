@@ -261,6 +261,11 @@ def test_a_photo_for_home_assistant_shows_a_sign():
     assert sorted(n for n, t in code.items() if ".openCamera(" in t) == ["Camera2MjpegSource.kt", "CameraPhotoModule.kt"]
     body = code["CameraPhotoModule.kt"].split("fun capturePhoto(", 1)[1]
     assert "stays: Boolean = false" in body.split("{")[0] and 0 < body.index("if (!stays) io.github.phoenixdatasolutions.homehub.Device.photoSign()") < body.index(".openCamera(")
+    # Off means off, also for Home Assistant and for other devices that ask for the live picture.
+    off = "homehub.Device.looks("
+    assert 0 < body.index("if (!stays && !io.github.phoenixdatasolutions." + off) < body.index("Device.photoSign()")
+    streams = [t.split("cameraStreamProvider = {", 1)[1].split("},")[0] for t in code.values() if "cameraStreamProvider = {" in t]
+    assert len(streams) == 1 and streams[0].index(off) < streams[0].index("openClient("), "the live picture asks first"
     asks = [line for t in code.values() for line in t.splitlines() if ".capturePhoto(" in line]
     assert len(asks) == 3 and sum("stays = true" in line for line in asks) == 1, "only motion detection, whose pictures stay on the device"
 

@@ -67,6 +67,10 @@ class CameraPhotoModule(private val context: Context) {
      */
     fun capturePhoto(cameraFacing: String = "back", quality: Int = 80, rotation: Int = 0, stays: Boolean = false): ByteArrayInputStream? {
         lastError = null
+        if (!stays && !io.github.phoenixdatasolutions.homehub.Device.looks(context)) {
+            lastError = io.github.phoenixdatasolutions.homehub.Device.BLIND
+            return null
+        }
         if (!stays) io.github.phoenixdatasolutions.homehub.Device.photoSign()
         // Check camera permission
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) 

@@ -2,13 +2,14 @@
 
 Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutions/HomeHub). New work happens on a branch of its own and comes to `main` with each version. A short description of each version is in the [README](README.md#versions).
 
-## 1.2.0, in preparation
+## 1.2.0, 30 December 2026
 
 ### Added
 
 - **A new look: layers of glass in ambient light.** The home page shows your home from above: a small house of glass over the turning earth at night, with one of your photos in its window and lines of light to the cities of your world clock. The way of the sun shows how far the day is. There is one look now, and it is dark: the light colours are gone. Settings, Home can show your photos instead of the earth.
 - **Protection against burn-in** on OLED screens: the clock, the player and the menu wander from side to side, a little further every minute.
 - **The camera of the phone on the home page.** One tap for the front or the back camera, and one tap from one to the other. It is off until you switch it on at the phone, and the phone shows a sign with Stop while somebody looks.
+- **Search YouTube Music** on the music page, with playlists, favourites and similar songs. It came with 1.1.0, which was never published on its own: see below.
 - **An Update button** in Settings. In the Android app it loads the new version over Wi-Fi, checks it, and Android asks you before it goes over the old one. Photos and settings stay. You can also put a version in the File box from another device and install it on the phone. On a computer the button shows whether there is something newer. Nothing is looked up before you tap.
 - **Turning the phone** gives the photos on the frame their new places at once. Before, two photos could stay above each other in a narrow strip for a while.
 - Repaired: photos of a birthday, of this day in other years and favourites also come more often in the Cinema style.
@@ -18,7 +19,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 - **Music goes on** when you leave the photo frame for the home page, the music page or the settings of the phone that runs the hub.
 - **Swipe on the photo frame**: to the side for StandBy and the night, up or down for another photo style. The music goes on.
 - **Settings of this device**: brightness, screensaver, waking by movement, times for a dark screen, lock, PIN, other pages and apps, printing and more, in Settings on the phone and in the look of Home Hub.
-- **Home Assistant**: the phone appears there with its sensors and buttons through MQTT, or answers its commands. Both are off until you switch them on.
+- **Home Assistant**: the phone appears there with its sensors and buttons through MQTT, or answers its commands. Both are off until you switch them on. While the camera is off, Home Assistant gets no photo either.
 - **An app for Mac**, for Apple and Intel chips, and **a download for Linux**, for PCs and ARM computers such as a Raspberry Pi. There is nothing else to install, and updates keep your photos, music and settings.
 - **Photos by date**: a setting shows them from the oldest to the newest instead of mixed.
 - **Your own songs by folder and by artist** on the music page, or all of them mixed.
@@ -47,6 +48,7 @@ Repository: [phoenixDatasolutions/HomeHub](https://github.com/phoenixDatasolutio
 
 ### Fixed
 
+- **Well-known songs from YouTube play.** YouTube refused most of them in 1.0.0.
 - **Photos you add are the right way up.** Portraits from an iPhone and many other phones lay on their side. Photos that were added before stay as they were saved: turn them with one tap on the Photos page.
 - On a Mac the hub answers at once when you share it with other devices. It could take more than a minute.
 - A quick swipe on the photo frame counts on a slow or busy device too.

@@ -23,6 +23,8 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 
@@ -48,6 +50,20 @@ public class Device {
 
     /** The address FreeKiosk's REST API listens at: only this device, or the home network too. */
     public static String door(Context c) { return get(c).open() ? "0.0.0.0" : "127.0.0.1"; }
+
+    public static final String BLIND = "The camera is off. Switch it on in Home Hub on this device.";
+
+    /** May a picture of the camera leave this device? Only while somebody has switched it on here. When in doubt, no. */
+    public static boolean looks(Context c) {
+        try (InputStream in = new FileInputStream(new File(c.getFilesDir(), "hub/thisphone_app.json"))) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            return new JSONObject(out.toString("UTF-8")).optBoolean("camera", false);
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     /** Home Assistant takes a photo with the camera of this device: say so on the screen, when Home Hub is open there. */
     public static void photoSign() {

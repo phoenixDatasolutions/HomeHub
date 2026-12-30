@@ -101,7 +101,7 @@ const HomeAssistantTab: React.FC = () => {
             {row('Key (X-Api-Key)', key)}
             <SettingsInfoBox variant="info">
               <Text style={styles.note}>
-                Whoever has the key can change the screen, the sound and the page on this device, and take photos with its camera, also while the camera is switched off in Home Hub. The live picture works only while it is switched on. Use this only in your home network.
+                Whoever has the key can change the screen, the sound and the page on this device, and see through its camera while the camera is switched on in Home Hub. While it is off, nobody gets a photo or the live picture. Use this only in your home network.
               </Text>
             </SettingsInfoBox>
           </>

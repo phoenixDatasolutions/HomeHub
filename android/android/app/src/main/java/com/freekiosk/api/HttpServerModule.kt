@@ -228,7 +228,10 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                 screenshotErrorProvider = { ScreenCapture.lastError },
                 cameraPhotoProvider = { camera, quality, rotation -> cameraPhotoModule?.capturePhoto(camera, quality, rotation) },
                 cameraPhotoErrorProvider = { cameraPhotoModule?.lastError },
-                cameraStreamProvider = { params -> streamManager.openClient(params) },
+                cameraStreamProvider = { params ->
+                    if (io.github.phoenixdatasolutions.homehub.Device.looks(reactContext.applicationContext)) streamManager.openClient(params)
+                    else CameraStreamManager.StreamResult.Error(io.github.phoenixdatasolutions.homehub.Device.BLIND)
+                },
                 cameraStreamDefaults = {
                     CameraStreamManager.StreamParams(
                         facing = streamManager.defaultFacing,
